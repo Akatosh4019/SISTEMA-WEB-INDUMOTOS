@@ -13,6 +13,8 @@ interface Perfil {
   rolNombre: string;
   estado: string;
   tiendaNombre: string | null;
+  documento: string | null;
+  telefono: string | null;
   creadoEn: string;
   actualizadoEn: string;
 }
@@ -32,11 +34,13 @@ export class PerfilModalComponent implements OnInit {
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   readonly error = signal('');
-  readonly editando = signal<'usuario' | 'clave' | null>(null);
+  readonly editando = signal<'usuario' | 'clave' | 'telefono' | null>(null);
+  readonly usuarioConfirmado = signal(false);
   nombreUsuario = '';
   claveActual = '';
   claveNueva = '';
   confirmarClave = '';
+  telefono = '';
 
   ngOnInit(): void {
     this.http.get<Perfil>('/api/v1/auth/perfil').subscribe({
@@ -45,18 +49,21 @@ export class PerfilModalComponent implements OnInit {
     });
   }
 
-  editar(tipo: 'usuario' | 'clave'): void {
+  editar(tipo: 'usuario' | 'clave' | 'telefono'): void {
     this.error.set('');
     this.editando.set(tipo);
+    this.usuarioConfirmado.set(false);
     this.nombreUsuario = this.perfil()?.nombreUsuario ?? '';
     this.claveActual = '';
     this.claveNueva = '';
     this.confirmarClave = '';
+    this.telefono = this.perfil()?.telefono ?? '';
   }
 
   cancelarEdicion(): void {
     if (this.guardando()) return;
     this.editando.set(null);
+    this.usuarioConfirmado.set(false);
     this.error.set('');
     this.claveActual = '';
     this.claveNueva = '';
@@ -67,7 +74,7 @@ export class PerfilModalComponent implements OnInit {
     if (this.guardando()) return;
     this.error.set('');
     const nombre = this.nombreUsuario.trim();
-    if (!/^[A-Za-z0-9._-]{3,80}$/.test(nombre) || !this.claveActual) {
+    if (!this.usuarioConfirmado() || !/^[A-Za-z0-9._-]{3,80}$/.test(nombre) || !this.claveActual) {
       this.error.set('Revisa el nombre de usuario y escribe tu contraseña actual.'); return;
     }
     this.guardando.set(true);
@@ -75,6 +82,18 @@ export class PerfilModalComponent implements OnInit {
       nombreUsuario: nombre, claveActual: this.claveActual
     }).subscribe({
       next: () => this.volverAlLogin('Nombre de usuario actualizado. Ingresa de nuevo.'),
+      error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
+    });
+  }
+
+  confirmarUsuario(): void {
+    if (this.guardando() || !this.claveActual) {
+      this.error.set('Escribe tu contraseña actual para continuar.'); return;
+    }
+    this.error.set('');
+    this.guardando.set(true);
+    this.http.post<void>('/api/v1/auth/perfil/confirmar-clave', {claveActual: this.claveActual}).subscribe({
+      next: () => { this.usuarioConfirmado.set(true); this.guardando.set(false); },
       error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
     });
   }
@@ -93,6 +112,20 @@ export class PerfilModalComponent implements OnInit {
       claveActual: this.claveActual, claveNueva: this.claveNueva
     }).subscribe({
       next: () => this.volverAlLogin('Contraseña actualizada. Ingresa de nuevo.'),
+      error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
+    });
+  }
+
+  guardarTelefono(): void {
+    if (this.guardando()) return;
+    this.error.set('');
+    const telefono = this.telefono.trim();
+    if (!this.claveActual || (telefono && !/^[+0-9 -]{6,30}$/.test(telefono))) {
+      this.error.set('Escribe tu contraseña actual y revisa el teléfono.'); return;
+    }
+    this.guardando.set(true);
+    this.http.put<Perfil>('/api/v1/auth/perfil/telefono', {telefono, claveActual: this.claveActual}).subscribe({
+      next: perfil => { this.perfil.set(perfil); this.claveActual = ''; this.editando.set(null); this.guardando.set(false); },
       error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
     });
   }
