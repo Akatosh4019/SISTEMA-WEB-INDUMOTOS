@@ -4,8 +4,11 @@ import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { LucideCamera, LucideCheck, LucideChevronDown, LucideEye, LucideFileImage,
-  LucideFilter, LucidePencil, LucidePlus, LucideRotateCcw, LucideTrash2, LucideX } from '@lucide/angular';
+import {
+  LucideArrowRight, LucideCalendarCheck, LucideCalendarDays, LucideCamera, LucideCheck, LucideChevronLeft, LucideChevronRight, LucideClipboardList, LucideExternalLink, LucideEye, LucideFileText, LucideHistory, LucideImageUp, LucideInfo, LucideMessageSquareText, LucidePackage, LucidePackageCheck, LucidePencil, LucidePlus, LucideRotateCcw, LucideShieldCheck, LucideTrash2, LucideTriangleAlert, LucideTruck, LucideUserRound, LucideX, LucideBike, LucideHash, LucideScanSearch, LucideMaximize2
+} from '@lucide/angular';
+import { ModalComponent } from '../../shared/modal/modal.component';
+import { FilterBarComponent, FilterChip } from '../../shared/filter-bar/filter-bar.component';
 
 interface Llegada {
   id: number;
@@ -44,9 +47,8 @@ interface RetiroHistorico { llegadaId: number; numeroGuia: string; usuario: stri
 
 @Component({
   selector: 'app-llegadas-page',
-  imports: [CommonModule, FormsModule, RouterLink, LucideCamera, LucideCheck,
-    LucideChevronDown, LucideEye, LucideFileImage, LucideFilter, LucidePencil,
-    LucidePlus, LucideRotateCcw, LucideTrash2, LucideX],
+  imports: [CommonModule, FormsModule, RouterLink, ModalComponent, FilterBarComponent,
+    LucideArrowRight, LucideCalendarCheck, LucideCalendarDays, LucideCamera, LucideCheck, LucideChevronLeft, LucideChevronRight, LucideClipboardList, LucideExternalLink, LucideEye, LucideFileText, LucideHistory, LucideImageUp, LucideInfo, LucideMessageSquareText, LucidePackage, LucidePackageCheck, LucidePencil, LucidePlus, LucideRotateCcw, LucideShieldCheck, LucideTrash2, LucideTriangleAlert, LucideUserRound, LucideX, LucideBike, LucideHash, LucideScanSearch, LucideMaximize2],
   templateUrl: './llegadas.page.html',
   styleUrl: './llegadas.page.css'
 })
@@ -80,6 +82,18 @@ export class LlegadasPage implements OnInit, OnDestroy {
   readonly fotosEditando = signal(false);
   readonly fotosEdicionError = signal('');
   readonly vistaPreviaIndice = signal<number | null>(null);
+  /** Foto de la guía ampliada dentro del detalle (visor). */
+  readonly fotoAmpliada = signal<number | null>(null);
+  /** Indica si el usuario está arrastrando archivos sobre la zona de carga. */
+  readonly arrastrando = signal(false);
+  /** Íconos usados por los modales. */
+  readonly iconos = { guia: LucideFileText, nueva: LucideTruck, papelera: LucideTrash2, foto: LucideCamera,
+    alerta: LucideTriangleAlert, editar: LucideImageUp, ver: LucideScanSearch };
+  readonly estados = [
+    { value: '', label: 'Todas' },
+    { value: 'PENDIENTE', label: 'Pendientes' },
+    { value: 'CONFIRMADA', label: 'Confirmadas' }
+  ] as const;
   fotosPendientes: File[] = [];
   fotosPendientesUrls: string[] = [];
   motivoRetiro = '';
@@ -225,7 +239,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
   cerrarDetalle(): void {
     if (this.correccionBusy()) return;
     this.cerrarEdicionFotos();
-    ++this.consultaDetalle; this.detalleAbierto.set(false); this.detail.set(null);
+    ++this.consultaDetalle; this.detalleAbierto.set(false); this.detail.set(null); this.fotoAmpliada.set(null);
     this.fotosCargando.set(false); this.limpiarFotos();
   }
 
@@ -400,6 +414,87 @@ export class LlegadasPage implements OnInit, OnDestroy {
         this.cargarFotos(id, this.consultaDetalle); this.cargarHistorial(id); },
       error: error => { this.correccionBusy.set(false); this.fotosEdicionError.set(this.message(error)); }
     });
+  }
+
+  // ---------- Filtros ----------
+
+  buscarGuia(valor: string): void {
+    this.numeroGuia = valor;
+    this.alCambiarFiltro();
+  }
+
+  elegirEstado(valor: string): void {
+    if (this.estadoFiltro === valor) return;
+    this.estadoFiltro = valor;
+    clearTimeout(this.temporizador);
+    this.listar(0);
+  }
+
+  /** Filtros del panel avanzado que están en uso. */
+  filtrosAvanzadosActivos(): number {
+    return (this.fechaFiltro ? 1 : 0) + (this.receptorFiltro.trim() ? 1 : 0);
+  }
+
+  chipsActivos(): FilterChip[] {
+    const chips: FilterChip[] = [];
+    if (this.numeroGuia.trim()) chips.push({ key: 'numeroGuia', label: 'Guía', value: this.numeroGuia.trim() });
+    if (this.estadoFiltro) chips.push({ key: 'estado', label: 'Estado', value: this.estadoFiltro === 'CONFIRMADA' ? 'Confirmada' : 'Pendiente' });
+    if (this.fechaFiltro) chips.push({ key: 'fecha', label: 'Fecha', value: this.fechaFiltro.split('-').reverse().join('/') });
+    if (this.receptorFiltro.trim()) chips.push({ key: 'receptor', label: 'Registró', value: this.receptorFiltro.trim() });
+    return chips;
+  }
+
+  quitarFiltro(clave: string): void {
+    if (clave === 'numeroGuia') this.numeroGuia = '';
+    if (clave === 'estado') this.estadoFiltro = '';
+    if (clave === 'fecha') this.fechaFiltro = '';
+    if (clave === 'receptor') this.receptorFiltro = '';
+    clearTimeout(this.temporizador);
+    this.listar(0);
+  }
+
+  resumenResultados(pagina: PaginaLlegadas): string {
+    const total = pagina.totalElementos ?? 0;
+    if (!total) return 'Sin resultados';
+    const desde = pagina.pagina * pagina.tamano + 1;
+    const hasta = Math.min(total, desde + pagina.items.length - 1);
+    return `Mostrando ${desde}–${hasta} de ${total} ${total === 1 ? 'guía' : 'guías'}`;
+  }
+
+  // ---------- Detalle ----------
+
+  /** Porcentaje de motos recibidas que ya tienen ficha. */
+  avanceRegistro(detalle: DetalleLlegada): number {
+    const recibidas = detalle.llegada.cantidadRecibida || 0;
+    return recibidas ? Math.min(100, Math.round((detalle.cantidadFichas / recibidas) * 100)) : 0;
+  }
+
+  ampliarFoto(indice: number): void { this.fotoAmpliada.set(indice); }
+  cerrarFotoAmpliada(): void { this.fotoAmpliada.set(null); }
+  moverFoto(paso: number): void {
+    const total = this.fotos().length;
+    const actual = this.fotoAmpliada();
+    if (actual === null || !total) return;
+    this.fotoAmpliada.set((actual + paso + total) % total);
+  }
+
+  // ---------- Carga de fotos por arrastre ----------
+
+  alArrastrar(evento: DragEvent, activo: boolean): void {
+    evento.preventDefault();
+    this.arrastrando.set(activo);
+  }
+
+  soltarImagenes(evento: DragEvent): void {
+    evento.preventDefault();
+    this.arrastrando.set(false);
+    const archivos = Array.from(evento.dataTransfer?.files ?? []).filter(f => f.type.startsWith('image/'));
+    this.seleccionarImagenes({ target: { files: archivos, value: '' } } as unknown as Event);
+  }
+
+  diferenciaCantidades(): number {
+    const d = this.form.cantidadDeclarada ?? 0, r = this.form.cantidadRecibida ?? 0;
+    return d > 0 && r > 0 ? r - d : 0;
   }
 
   alCambiarFiltro(): void {

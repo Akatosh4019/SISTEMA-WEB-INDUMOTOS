@@ -167,7 +167,7 @@ describe('LlegadasPage', () => {
     http.verify();
   });
 
-  it('despliega filtros dentro de la barra y oculta el texto introductorio', () => {
+  it('usa la barra de filtros estándar con estado rápido, panel avanzado y chips', () => {
     TestBed.configureTestingModule({imports:[LlegadasPage],providers:[provideHttpClient(),provideHttpClientTesting(),
       provideRouter([]),{provide:AuthService,useValue:{can:(permiso:string) => permiso === 'INVENTARIO_CONSULTAR'}}]});
     const fixture = TestBed.createComponent(LlegadasPage);
@@ -176,18 +176,23 @@ describe('LlegadasPage', () => {
     http.expectOne(req => req.url === '/api/v1/llegadas/pagina').flush({items:[],pagina:0,tamano:10,totalElementos:0,totalPaginas:0});
     fixture.detectChanges();
     const barra = fixture.nativeElement.querySelector('.arrival-toolbar') as HTMLElement;
-    const tabla = fixture.nativeElement.querySelector('.table-wrap') as HTMLElement;
-    expect(barra.querySelector('.toolbar-intro')).not.toBeNull();
-    (barra.querySelector('.filter-toggle') as HTMLButtonElement).click();
+    const toggle = barra.querySelector('.filter-toggle') as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
     fixture.detectChanges();
-    expect(barra.querySelector('.toolbar-intro')).toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(barra.querySelector('#arrival-filters')).not.toBeNull();
-    expect(barra.querySelector('.filter-grid .clear-filters')).not.toBeNull();
-    expect(barra.querySelectorAll('.filter-grid label')).toHaveLength(4);
-    expect(tabla.parentElement).toBe(barra.parentElement);
-    (barra.querySelector('.filter-toggle') as HTMLButtonElement).click();
+    expect(barra.querySelectorAll('#arrival-filters label')).toHaveLength(2);
+    const estados = barra.querySelectorAll('.im-segmented button');
+    expect(estados).toHaveLength(3);
+    (estados[1] as HTMLButtonElement).click();
+    http.expectOne(req => req.params.get('estado') === 'PENDIENTE').flush({items:[],pagina:0,tamano:10,totalElementos:0,totalPaginas:0});
     fixture.detectChanges();
-    expect(barra.querySelector('.toolbar-intro')).not.toBeNull();
+    expect(barra.querySelectorAll('.chip')).toHaveLength(1);
+    (barra.querySelector('.clear-filters') as HTMLButtonElement).click();
+    http.expectOne(req => req.params.get('estado') === '').flush({items:[],pagina:0,tamano:10,totalElementos:0,totalPaginas:0});
+    fixture.detectChanges();
+    expect(barra.querySelectorAll('.chip')).toHaveLength(0);
     http.verify();
   });
 
