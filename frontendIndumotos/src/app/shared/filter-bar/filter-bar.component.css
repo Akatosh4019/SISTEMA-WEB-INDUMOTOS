@@ -89,3 +89,5 @@
   .im-filterbar-quick { flex: 1; overflow-x: auto; }
   .im-filter-toggle { flex: none; }
 }
+
+.search-hint { margin: -4px 0 0; font-size: var(--im-text-xs); font-weight: 600; color: var(--im-warning); }

@@ -1,5 +1,6 @@
 <div class="im-filterbar" [class.is-open]="open()">
   <div class="im-filterbar-row">
+    @if (showSearch()) {
     <label class="im-filter-search">
       <span class="im-sr-only">{{ searchLabel() }}</span>
       <svg lucideSearch [size]="18" class="search-icon"></svg>
@@ -12,6 +13,7 @@
         </button>
       }
     </label>
+    }
 
     <div class="im-filterbar-quick"><ng-content select="[filterQuick]" /></div>
 
@@ -34,6 +36,8 @@
       </div>
     </div>
   }
+
+  @if (hint()) { <p class="search-hint" role="status">{{ hint() }}</p> }
 
   @if (hayFiltros() || resultLabel()) {
     <div class="im-filterbar-meta">

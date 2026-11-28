@@ -38,6 +38,10 @@ export class FilterBarComponent {
   readonly advancedCount = input<number>(0);
   /** Muestra el botón y panel de filtros avanzados. */
   readonly hasPanel = input<boolean>(true);
+  /** Oculta el buscador (para listas que solo se filtran por estado). */
+  readonly showSearch = input<boolean>(true);
+  /** Texto de ayuda bajo el buscador (p. ej. formato esperado). */
+  readonly hint = input<string>('');
 
   readonly searchChange = output<string>();
   readonly chipRemoved = output<string>();
