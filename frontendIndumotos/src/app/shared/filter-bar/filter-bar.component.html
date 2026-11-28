@@ -1,0 +1,57 @@
+<div class="im-filterbar" [class.is-open]="open()">
+  <div class="im-filterbar-row">
+    <label class="im-filter-search">
+      <span class="im-sr-only">{{ searchLabel() }}</span>
+      <svg lucideSearch [size]="18" class="search-icon"></svg>
+      <input type="search" [value]="search()" (input)="onInput($event)" [placeholder]="searchPlaceholder()"
+             autocomplete="off" maxlength="120" />
+      @if (busy()) { <span class="search-spinner" aria-hidden="true"></span> }
+      @else if (search()) {
+        <button type="button" class="search-clear" aria-label="Borrar búsqueda" (click)="searchChange.emit('')">
+          <svg lucideX [size]="16"></svg>
+        </button>
+      }
+    </label>
+
+    <div class="im-filterbar-quick"><ng-content select="[filterQuick]" /></div>
+
+    @if (hasPanel()) {
+      <button type="button" class="im-filter-toggle filter-toggle" [class.active]="open() || advancedCount() > 0"
+              [attr.aria-expanded]="open()" [attr.aria-controls]="panelId" (click)="toggle()">
+        <svg lucideSlidersHorizontal [size]="17"></svg>
+        <span>Filtros</span>
+        @if (advancedCount() > 0) { <span class="count" aria-label="filtros activos">{{ advancedCount() }}</span> }
+        <svg lucideChevronDown [size]="16" class="chevron"></svg>
+      </button>
+    }
+  </div>
+
+  @if (hasPanel()) {
+    <div class="im-filterbar-panel" [id]="panelId" role="region" aria-label="Filtros avanzados"
+         [attr.inert]="open() ? null : ''" [attr.aria-hidden]="!open()">
+      <div class="panel-inner">
+        <div class="panel-box"><ng-content select="[filterPanel]" /></div>
+      </div>
+    </div>
+  }
+
+  @if (hayFiltros() || resultLabel()) {
+    <div class="im-filterbar-meta">
+      @if (hayFiltros()) {
+        <div class="chips" aria-label="Filtros activos">
+          @for (chip of chips(); track chip.key) {
+            <span class="chip">
+              <span class="chip-label">{{ chip.label }}</span>
+              <strong>{{ chip.value }}</strong>
+              <button type="button" [attr.aria-label]="'Quitar filtro ' + chip.label" (click)="chipRemoved.emit(chip.key)">
+                <svg lucideX [size]="13"></svg>
+              </button>
+            </span>
+          }
+          <button type="button" class="clear-all clear-filters" (click)="cleared.emit()">Limpiar todo</button>
+        </div>
+      }
+      @if (resultLabel()) { <span class="result" aria-live="polite">{{ resultLabel() }}</span> }
+    </div>
+  }
+</div>
