@@ -6,7 +6,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 
-import { LucideArrowLeft, LucideArrowRight, LucideCheck, LucideChevronLeft, LucideChevronRight } from '@lucide/angular';
+import {
+  LucideArrowRight, LucideCheck, LucideChevronLeft, LucideChevronRight, LucideFileText, LucideMinus, LucidePlus,
+  LucideScanSearch, LucideSearch, LucideSparkles, LucideTriangleAlert, LucideWarehouse, LucideX, LucideZoomIn
+} from '@lucide/angular';
 interface Ficha {
   id: number; llegadaId: number; marca: string; modelo: string; color: string;
   chasisCompleto: string; numeroMotor: string; dua: string; itemDua: string;
@@ -29,27 +32,19 @@ interface Sede { id: number; codigo: string; nombre: string; tipo: string }
 
 @Component({
   selector: 'app-fichas-page',
-  imports: [FormsModule, DatePipe, RouterLink, LucideArrowLeft, LucideArrowRight, LucideChevronLeft, LucideChevronRight, LucideCheck],
+  imports: [FormsModule, DatePipe, RouterLink, LucideArrowRight, LucideCheck, LucideChevronLeft, LucideChevronRight,
+    LucideFileText, LucideMinus, LucidePlus, LucideScanSearch, LucideSearch, LucideSparkles, LucideTriangleAlert,
+    LucideWarehouse, LucideX, LucideZoomIn],
   templateUrl: './fichas.page.html',
   styleUrl: './fichas.page.css'
 })
 export class FichasPage implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
+  readonly Math = Math;
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   readonly busy = signal(false);
-  readonly searchBusy = signal(false);
   readonly error = signal('');
-  readonly fieldErrors = signal<Record<string, string>>({});
-  readonly searchError = signal('');
-  readonly created = signal<Ficha | null>(null);
-  readonly existingId = signal<number | null>(null);
-  readonly found = signal<Ficha | null>(null);
-  readonly modoDetalle = signal(false);
-  readonly editando = signal(false);
-  readonly editError = signal('');
-  readonly editSuccess = signal(false);
-  readonly llegadas = signal<LlegadaOpcion[]>([]);
   readonly paginaLlegadas = signal<PaginaLlegadas | null>(null);
   readonly detalleLlegada = signal<DetalleLlegada | null>(null);
   readonly bloques = signal<BorradorMoto[]>([]);
@@ -58,7 +53,6 @@ export class FichasPage implements OnInit, OnDestroy {
   readonly paginaBloques = signal(0);
   readonly borradoresBusy = signal(false);
   readonly finalizando = signal(false);
-  readonly verRegistradas = signal(false);
   readonly guiasBusy = signal(false);
   readonly ocrBusy = signal(false);
   readonly ocrMensaje = signal('');
@@ -78,9 +72,7 @@ export class FichasPage implements OnInit, OnDestroy {
   private consultaGuias = 0;
   private consultaFotos = 0;
   private arrastreFoto?: {x:number;y:number;izquierda:number;arriba:number};
-  edicion = { marca: '', modelo: '', color: '', chasisCompleto: '', numeroMotor: '', dua: '', itemDua: '' };
-  form = { llegadaId: null as number | null, marca: '', modelo: '', color: '', chasisCompleto: '', numeroMotor: '', dua: '', itemDua: '' };
-  searchId: number | null = null;
+  form = { llegadaId: null as number | null };
 
   ngOnInit(): void {
     if (this.auth.can('FICHAS_REGISTRAR')) this.http.get<Sede[]>('/api/v1/ubicaciones').subscribe({
@@ -91,19 +83,14 @@ export class FichasPage implements OnInit, OnDestroy {
     if (this.auth.can('FICHAS_REGISTRAR') || this.auth.can('FICHAS_EDITAR')) this.cargarCatalogo();
     if (this.auth.can('FICHAS_REGISTRAR') && this.auth.can('INVENTARIO_CONSULTAR')) this.buscarLlegadas();
     this.route.queryParamMap.subscribe(params => {
-      const id = Number(params.get('id'));
       const llegadaId = Number(params.get('llegadaId'));
-      this.modoDetalle.set(!params.has('nuevo') && Number.isSafeInteger(id) && id > 0);
-      this.editando.set(false); this.editSuccess.set(false);
-      if (Number.isSafeInteger(llegadaId) && llegadaId > 0) {
+      if (Number.isSafeInteger(llegadaId) && llegadaId > 0 && llegadaId !== this.form.llegadaId) {
         this.form.llegadaId = llegadaId;
         this.http.get<LlegadaOpcion>(`/api/v1/llegadas/${llegadaId}`).subscribe({
           next: llegada => this.seleccionarLlegada(llegada),
           error: err => this.error.set(apiError(err))
         });
       }
-      if (this.modoDetalle()) { this.searchId = id; this.buscar(); }
-      else { this.found.set(null); this.searchId = null; }
     });
   }
 
@@ -203,7 +190,6 @@ export class FichasPage implements OnInit, OnDestroy {
     this.form.llegadaId = null;
     this.bloques.set([]);
     this.registroTerminado.set(false); this.registroCargado.set(false); this.paginaBloques.set(0);
-    this.verRegistradas.set(false);
     this.ocrBusy.set(false);
     this.ocrMensaje.set('');
     this.temporizadorGuia = setTimeout(() => this.buscarLlegadas(), 300);
@@ -216,7 +202,7 @@ export class FichasPage implements OnInit, OnDestroy {
     this.http.get<PaginaLlegadas>('/api/v1/llegadas/pagina',
       {params:{numeroGuia:this.guiaBusqueda.trim(),pagina,estado:'PENDIENTE'}}).subscribe({
       next: resultado => { if (consulta !== this.consultaGuias) return;
-        this.paginaLlegadas.set(resultado); this.llegadas.set(resultado.items); this.guiasBusy.set(false); },
+        this.paginaLlegadas.set(resultado); this.guiasBusy.set(false); },
       error: err => { if (consulta !== this.consultaGuias) return;
         this.error.set(apiError(err)); this.guiasBusy.set(false); }
     });
@@ -228,7 +214,7 @@ export class FichasPage implements OnInit, OnDestroy {
     this.form.llegadaId = llegada.id; this.llegadaSeleccionada.set(llegada);
     this.cargarFotos(llegada.id);
     this.guiaBusqueda = llegada.numeroGuia;
-    this.detalleLlegada.set(null); this.bloques.set([]); this.verRegistradas.set(false);
+    this.detalleLlegada.set(null); this.bloques.set([]);
     this.registroTerminado.set(false); this.registroCargado.set(false);
     this.paginaBloques.set(0); this.borradoresBusy.set(true);
     this.ocrMensaje.set(''); this.ocrBusy.set(false); this.error.set('');
@@ -324,22 +310,6 @@ export class FichasPage implements OnInit, OnDestroy {
     return opciones.find(opcion => lectura.includes(normalizar(opcion))) ?? '';
   }
 
-  iniciarEdicion(ficha: Ficha): void {
-    this.edicion = { marca: ficha.marca, modelo: ficha.modelo, color: ficha.color,
-      chasisCompleto: ficha.chasisCompleto, numeroMotor: ficha.numeroMotor,
-      dua: ficha.dua, itemDua: ficha.itemDua };
-    this.editError.set(''); this.editSuccess.set(false); this.editando.set(true);
-  }
-
-  actualizar(): void {
-    const ficha = this.found();
-    if (!ficha || this.busy()) return;
-    this.editError.set(''); this.editSuccess.set(false); this.busy.set(true);
-    this.http.put<Ficha>(`/api/v1/motocicletas/${ficha.id}`, this.edicion).subscribe({
-      next: actualizada => { this.found.set(actualizada); this.busy.set(false); this.editando.set(false); this.editSuccess.set(true); },
-      error: err => { this.editError.set(apiError(err)); this.busy.set(false); }
-    });
-  }
   guardarBloque(indice: number): void {
     const bloque = this.bloques()[indice];
     const llegadaId = this.form.llegadaId;
@@ -386,19 +356,17 @@ export class FichasPage implements OnInit, OnDestroy {
       posicion === indice ? {...bloque,...cambios} : bloque));
   }
 
-  verExistente(id: number): void {
-    this.searchId = id;
-    this.modoDetalle.set(true);
-    this.buscar();
+  /** Vuelve a la lista de guías para elegir otra. */
+  cambiarGuia(): void {
+    this.limpiarFotos();
+    this.llegadaSeleccionada.set(null); this.detalleLlegada.set(null); this.form.llegadaId = null;
+    this.bloques.set([]); this.registroTerminado.set(false); this.registroCargado.set(false);
+    this.ocrMensaje.set(''); this.guiaBusqueda = ''; this.buscarLlegadas();
   }
 
-  buscar(): void {
-    this.found.set(null); this.searchError.set('');
-    if (!this.searchId || this.searchId < 1) { this.searchError.set('No se pudo identificar la ficha seleccionada.'); return; }
-    this.searchBusy.set(true);
-    this.http.get<Ficha>(`/api/v1/motocicletas/${this.searchId}`).subscribe({
-      next: value => { this.found.set(value); this.searchBusy.set(false); },
-      error: err => { this.searchError.set(apiError(err)); this.searchBusy.set(false); }
-    });
+  guardadas(): number { return this.bloques().filter(b => b.guardada).length; }
+  avance(): number {
+    const total = this.bloques().length;
+    return total ? Math.round(this.guardadas() / total * 100) : 0;
   }
 }

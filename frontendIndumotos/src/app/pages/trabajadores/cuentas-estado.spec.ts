@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../core/auth.service';
-import { ControlDatosPage } from '../inventario/control-datos.page';
+import { FichaDialogComponent } from '../inventario/ficha-dialog.component';
 import { DetalleCuenta, UsuariosPage } from './usuarios.page';
 
 const detalle = (estado: string): DetalleCuenta => ({
@@ -87,27 +87,25 @@ describe('HU-16 y HU-17: cuentas', () => {
 });
 
 describe('HU-22: disponibilidad confiable', () => {
-  it('muestra motivo, responsable y si la moto se puede ofrecer', () => {
-    TestBed.configureTestingModule({ imports: [ControlDatosPage], providers: [provideHttpClient(), provideHttpClientTesting(),
-      { provide: AuthService, useValue: { can: () => false } }] });
-    const fixture = TestBed.createComponent(ControlDatosPage);
+  it('muestra motivo, responsable y si la moto se puede ofrecer en la ficha', () => {
+    TestBed.configureTestingModule({ imports: [FichaDialogComponent], providers: [provideHttpClient(), provideHttpClientTesting(),
+      { provide: AuthService, useValue: { can: (p: string) => p === 'DISPONIBILIDAD_CONSULTAR' } }] });
+    const fixture = TestBed.createComponent(FichaDialogComponent);
+    fixture.componentRef.setInput('id', 8);
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    const page = fixture.componentInstance;
-    page.chasis = '0008'; page.buscar(0);
-    http.expectOne(req => req.url === '/api/v1/disponibilidad').flush({ items: [
-      { id: 8, chasis: 'IND-0008', marca: 'Ronco', modelo: 'RZ', color: 'Negro', ubicacion: 'Tienda', estado: 'EN_REVISION',
-        motivo: 'Diferencia de datos en revisión: color', actualizadoEn: '2026-11-22T10:00:00Z', registradoPor: 'inventarios', puedeOfrecerse: false }
-    ], pagina: 0, totalElementos: 1 });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('No ofrecer');
-    page.abrir(page.resultados()!.items[0]);
+    http.expectOne('/api/v1/motocicletas/8/disponibilidad').flush({ id: 8, chasis: 'IND-0008', marca: 'Ronco', modelo: 'RZ',
+      color: 'Negro', ubicacion: 'Tienda', estado: 'EN_REVISION', motivo: 'Diferencia de datos en revisión: color',
+      actualizadoEn: '2026-11-22T10:00:00Z', registradoPor: 'inventarios', puedeOfrecerse: false });
     http.expectOne('/api/v1/motocicletas/8/disponibilidad/historial').flush([]);
+    http.expectNone('/api/v1/motocicletas/8');
     fixture.detectChanges();
     const texto = fixture.nativeElement.textContent as string;
     expect(texto).toContain('inventarios');
     expect(texto).toContain('Diferencia de datos en revisión: color');
-    expect(texto).toContain('No, revisa el motivo antes de ofrecerla');
-    expect(texto).toContain('La moto no se puede vender ni habilitar');
+    expect(texto).toContain('No ofrecer por ahora');
+    expect(texto).toContain('En revisión');
+    expect(texto).toContain('Tienda');
+    http.verify();
   });
 });

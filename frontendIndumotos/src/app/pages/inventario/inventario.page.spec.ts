@@ -75,13 +75,23 @@ describe('InventarioPage', () => {
     expect(page.page()).not.toBeNull();
   });
 
-  it('deja el control de disponibilidad dentro de Inventario', () => {
+  it('muestra estado, ubicación y guía en la tabla y separa Diferencias en su pestaña', () => {
+    page.buscar();
+    http.expectOne(req => req.url === '/api/v1/motocicletas').flush({ items: [{ id: 8, marca: 'RONCO', modelo: 'RZ 250', color: 'ROJO',
+      chasisVista: '**** 0042', llegadaId: 2, numeroGuia: 'TG01-38337', ubicacion: 'Almacén central', estado: 'BLOQUEADA', puedeOfrecerse: false }],
+      pagina: 0, tamano: 10, totalElementos: 1, totalPaginas: 1 });
+    fixture.detectChanges();
+    const texto = fixture.nativeElement.textContent as string;
+    expect(texto).toContain('TG01-38337');
+    expect(texto).toContain('Almacén central');
+    expect(texto).toContain('Bloqueada');
+    expect(texto).not.toContain('BLOQUEADA');
+
     TestBed.inject(AuthService).access.set({usuarioId:1,nombreUsuario:'admin',rolCodigo:'ADMIN',
-      permisos:[{codigo:'INVENTARIO_CONSULTAR',permitido:true},{codigo:'DISPONIBILIDAD_CONSULTAR',permitido:true}]});
+      permisos:[{codigo:'INVENTARIO_CONSULTAR',permitido:true},{codigo:'DIFERENCIAS_CONSULTAR',permitido:true}]});
+    page.vista.set('diferencias');
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Disponibilidad y diferencias');
-    page.vista.set('control');
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('app-control-datos-page')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-diferencias-panel')).not.toBeNull();
+    http.expectOne(req => req.url === '/api/v1/diferencias').flush({ items: [], pagina: 0, totalElementos: 0 });
   });
 });

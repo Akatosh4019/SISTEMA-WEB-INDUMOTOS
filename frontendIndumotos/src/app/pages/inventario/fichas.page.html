@@ -1,85 +1,207 @@
-<div class="form-page fichas-page">
-  <div class="eyebrow">INVENTARIO DE MOTOCICLETAS</div>
-  <h1>{{ modoDetalle() ? 'Ficha de motocicleta' : 'Registrar motocicletas' }}</h1>
-  <p class="lead">{{ modoDetalle() ? 'Consulta y edita la ficha vinculada a una guía.' : 'Elige la guía recibida por Almacén y registra cada unidad. Los datos de la foto siempre se revisan antes de guardar.' }}</p>
-  <a class="back-link" routerLink="/app/inventario"><svg lucideArrowLeft [size]="16" class="i-lead"></svg> Volver al inventario</a>
-
-  @if (!modoDetalle() && auth.can('FICHAS_REGISTRAR')) {
-    <section class="panel guide-panel" aria-labelledby="guide-title">
-      <div class="section-heading"><div><span class="eyebrow">PASO 1 · ELEGIR GUÍA</span><h2 id="guide-title">Guías pendientes</h2><p>Selecciona una guía recibida por Almacén que Inventario aún debe completar.</p></div></div>
-      <div class="guide-search"><label for="guiaBusqueda" class="sr-only">Buscar número de guía</label><input id="guiaBusqueda" type="search" maxlength="120" [(ngModel)]="guiaBusqueda" (ngModelChange)="alCambiarGuia()" placeholder="Buscar por número de guía" /><button type="button" class="secondary" (click)="buscarLlegadas()">Buscar</button></div>
-      @if (guiasBusy()) { <p class="hint">Cargando guías…</p> }
-      @if (paginaLlegadas(); as pagina) {
-        <div class="guide-list">
-          @for (llegada of pagina.items; track llegada.id) {
-            <button type="button" class="guide-option" [class.selected]="llegadaSeleccionada()?.id === llegada.id" (click)="seleccionarLlegada(llegada)"><span><strong>{{ llegada.numeroGuia }}</strong><small>{{ llegada.fechaLlegada | date:'dd/MM/yyyy' }} · Registró {{ llegada.receptorUsuario }}</small></span><span class="guide-option-count">{{ llegada.cantidadRecibida }} recibidas <svg lucideArrowRight [size]="16" class="i-trail"></svg></span></button>
-          } @empty { <p class="empty-guides">No hay guías para esta búsqueda.</p> }
+<div class="registro">
+  @if (!llegadaSeleccionada()) {
+    <!-- ===================== Paso 1: elegir guía ===================== -->
+    <section class="im-panel">
+      <div class="im-panel-head">
+        <div class="im-panel-icon"><svg lucideFileText [size]="20"></svg></div>
+        <div>
+          <h2>Guías por registrar</h2>
+          <p>Guías recibidas por Almacén cuyas motos Inventario aún debe registrar. Elige una para empezar.</p>
         </div>
-        <div class="guide-pages"><span>{{ pagina.totalElementos }} guías · Página {{ pagina.pagina + 1 }} de {{ pagina.totalPaginas || 1 }}</span>@if (pagina.totalPaginas > 1) { <button type="button" class="secondary" [disabled]="pagina.pagina === 0 || guiasBusy()" (click)="buscarLlegadas(pagina.pagina - 1)">Anterior</button><button type="button" class="secondary" [disabled]="pagina.pagina + 1 >= pagina.totalPaginas || guiasBusy()" (click)="buscarLlegadas(pagina.pagina + 1)">Siguiente</button> }</div>
+      </div>
+
+      <label class="guide-search">
+        <span class="im-sr-only">Buscar número de guía</span>
+        <svg lucideSearch [size]="18"></svg>
+        <input id="guiaBusqueda" type="search" maxlength="120" [(ngModel)]="guiaBusqueda" (ngModelChange)="alCambiarGuia()" placeholder="Buscar por número de guía" autocomplete="off" />
+      </label>
+
+      @if (paginaLlegadas(); as pagina) {
+        <div class="guide-list" [class.is-loading]="guiasBusy()">
+          @for (llegada of pagina.items; track llegada.id) {
+            <button type="button" class="guide-option" (click)="seleccionarLlegada(llegada)">
+              <span class="guide-icon"><svg lucideFileText [size]="18"></svg></span>
+              <span class="guide-main"><strong class="im-mono">{{ llegada.numeroGuia }}</strong>
+                <small>{{ llegada.fechaLlegada | date:'dd/MM/yyyy' }} · Registró {{ llegada.receptorUsuario }}</small></span>
+              <span class="guide-count"><strong>{{ llegada.cantidadRecibida }} recibidas</strong>
+                @if (llegada.cantidadRecibida !== llegada.cantidadDeclarada) { <small class="diff">{{ llegada.cantidadDeclarada }} en guía</small> }</span>
+              <span class="guide-go">Registrar <svg lucideArrowRight [size]="16"></svg></span>
+            </button>
+          } @empty {
+            <div class="im-empty"><svg lucideScanSearch [size]="28"></svg><strong>No hay guías pendientes</strong><span>Todas las guías recibidas ya tienen sus motos registradas.</span></div>
+          }
+        </div>
+        @if (pagina.totalPaginas > 1) {
+          <div class="im-table-footer">
+            <span>{{ pagina.totalElementos }} guías · Página {{ pagina.pagina + 1 }} de {{ pagina.totalPaginas }}</span>
+            <div class="im-pager">
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm" [disabled]="pagina.pagina === 0 || guiasBusy()" (click)="buscarLlegadas(pagina.pagina - 1)"><svg lucideChevronLeft [size]="16"></svg> Anterior</button>
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm" [disabled]="pagina.pagina + 1 >= pagina.totalPaginas || guiasBusy()" (click)="buscarLlegadas(pagina.pagina + 1)">Siguiente <svg lucideChevronRight [size]="16"></svg></button>
+            </div>
+          </div>
+        }
+      } @else if (guiasBusy()) {
+        <div class="skeletons">@for (i of [1, 2, 3]; track i) { <div class="im-skeleton-row"></div> }</div>
+      }
+    </section>
+  }
+
+  @if (llegadaSeleccionada(); as llegada) {
+    <!-- ===================== Paso 2: resumen de la guía ===================== -->
+    @let detalle = detalleLlegada();
+    <section class="im-panel guide-summary">
+      <div class="summary-head">
+        <span class="summary-icon"><svg lucideFileText [size]="22"></svg></span>
+        <div class="summary-title">
+          <span class="im-eyebrow">Guía de remisión</span>
+          <h2 class="im-mono">{{ llegada.numeroGuia }}</h2>
+          <p>Registrada el {{ llegada.fechaLlegada | date:'dd/MM/yyyy' }} por {{ llegada.receptorUsuario }} · {{ llegada.cantidadRecibida }} recibidas</p>
+        </div>
+        <div class="summary-actions">
+          <a class="im-btn im-btn--ghost im-btn--sm" routerLink="/app/llegadas" [queryParams]="{ id: llegada.id }">Ver guía <svg lucideArrowRight [size]="15"></svg></a>
+          @if (detalle?.cantidadFichas) {
+            <a class="im-btn im-btn--ghost im-btn--sm" routerLink="/app/inventario" [queryParams]="{ llegadaId: llegada.id }">Motos registradas <svg lucideArrowRight [size]="15"></svg></a>
+          }
+          <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="cambiarGuia()"><svg lucideX [size]="15"></svg> Cambiar guía</button>
+        </div>
+      </div>
+
+      <div class="im-stats">
+        <div class="im-stat"><span class="im-stat-label">Declaradas</span><span class="im-stat-value">{{ llegada.cantidadDeclarada }}</span></div>
+        <div class="im-stat"><span class="im-stat-label">Recibidas</span><span class="im-stat-value">{{ llegada.cantidadRecibida }}</span></div>
+        <div class="im-stat"><span class="im-stat-label">Fichas registradas</span><span class="im-stat-value">{{ detalle?.cantidadFichas ?? '…' }}</span></div>
+        <div class="im-stat stat-accent"><span class="im-stat-label">Pendientes</span><span class="im-stat-value">{{ detalle ? (llegada.cantidadRecibida - detalle.cantidadFichas) : '…' }}</span></div>
+      </div>
+
+      @if (registroTerminado()) {
+        <div class="im-callout im-callout--success"><svg lucideCheck [size]="18"></svg>
+          <div><strong>Registro terminado</strong><p>{{ detalle?.cantidadFichas }} motocicletas incorporadas al inventario. Esta guía queda en consulta.</p></div></div>
+      } @else {
+        <div class="setup-row">
+          <label class="im-field warehouse">
+            <span>Almacén que recibió la guía <span class="im-required">*</span></span>
+            <div class="im-input-wrap"><svg lucideWarehouse [size]="16"></svg>
+              <select class="im-input" [(ngModel)]="almacenId">
+                <option [ngValue]="0">Selecciona un almacén</option>
+                @for (sede of almacenes(); track sede.id) { <option [ngValue]="sede.id">{{ sede.nombre }}</option> }
+              </select></div>
+            <small class="im-field-hint">Será la primera ubicación de todas las motos de esta guía.</small>
+          </label>
+          <button type="button" class="im-btn im-btn--accent autofill-button" (click)="autocompletar()" [disabled]="ocrBusy() || !detalle || borradoresBusy()">
+            <svg lucideSparkles [size]="17"></svg> {{ ocrBusy() ? 'Leyendo fotos…' : 'Autocompletar desde fotos' }}
+          </button>
+        </div>
+        @if (ocrMensaje()) { <div class="im-callout im-callout--info" role="status"><svg lucideSparkles [size]="18"></svg><p>{{ ocrMensaje() }}</p></div> }
       }
     </section>
 
-    @if (llegadaSeleccionada(); as llegada) {
-      <section class="panel selected-panel" aria-labelledby="selected-title">
-        <div class="section-heading"><div><span class="eyebrow">PASO 2 · REVISAR CARGA</span><h2 id="selected-title">Guía {{ llegada.numeroGuia }}</h2><p>Las cantidades vienen del registro de Almacén; cada ficha se confirma individualmente.</p></div><a routerLink="/app/llegadas" [queryParams]="{id:llegada.id}">Ver fotos de la guía <svg lucideArrowRight [size]="16" class="i-trail"></svg></a></div>
-        <div class="stats"><div><strong>{{ llegada.cantidadDeclarada }}</strong><span>Declaradas</span></div><div><strong>{{ llegada.cantidadRecibida }}</strong><span>Recibidas</span></div><div><strong>{{ detalleLlegada()?.cantidadFichas ?? '…' }}</strong><span>Fichas registradas</span></div><div class="remaining"><strong>{{ detalleLlegada() ? (llegada.cantidadRecibida - (detalleLlegada()?.cantidadFichas ?? 0)) : '…' }}</strong><span>Pendientes</span></div></div>
-        <div class="guide-actions"><button type="button" class="secondary" (click)="verRegistradas.set(!verRegistradas())">{{ verRegistradas() ? 'Ocultar motos registradas' : 'Ver motos registradas por guía' }}</button>@if (!registroTerminado()) { <button type="button" class="autofill-button" (click)="autocompletar()" [disabled]="ocrBusy() || !detalleLlegada() || borradoresBusy()">{{ ocrBusy() ? 'Leyendo fotos…' : 'Autocompletar desde fotos' }}</button> }</div>
-        @if (registroTerminado()) { <p class="registration-complete">Registro terminado · {{ detalleLlegada()?.cantidadFichas }} motocicletas incorporadas al inventario. Esta guía queda en consulta.</p> }
-        @if (ocrMensaje()) { <p class="ocr-notice" role="status">{{ ocrMensaje() }}</p> }
-        @if (verRegistradas()) { <div class="registered-list"><h3>Motos de esta guía</h3>@for (ficha of detalleLlegada()?.fichas ?? []; track ficha.id) { <a routerLink="/app/inventario" [queryParams]="{id:ficha.id}"><span><strong>{{ ficha.marca }} {{ ficha.modelo }}</strong><small>{{ ficha.color }} · Chasis {{ ficha.chasisCompleto }}</small></span><span>Ver ficha <svg lucideArrowRight [size]="16" class="i-trail"></svg></span></a> } @empty { <p>Aún no hay motocicletas registradas para esta guía.</p> }</div> }
-      </section>
-
-      <div class="registration-workspace">
-      <aside class="guide-viewer" aria-label="Fotos de la guía"><div class="viewer-heading"><div><span class="eyebrow">GUÍA A LA VISTA</span><h2>Revisa mientras registras</h2></div></div>
-        @if (fotosCargando()) { <p class="hint">Cargando fotos…</p> }
-        @if (fotosError()) { <p class="message error" role="alert">{{ fotosError() }}</p> }
-        @if (fotosGuia().length) { <div class="viewer-toolbar"><button type="button" class="secondary" aria-label="Página anterior" [disabled]="paginaFoto() === 0" (click)="cambiarPaginaFoto(-1)"><svg lucideChevronLeft [size]="18"></svg></button><span>Página {{ paginaFoto() + 1 }} de {{ fotosGuia().length }}</span><button type="button" class="secondary" aria-label="Página siguiente" [disabled]="paginaFoto() + 1 >= fotosGuia().length" (click)="cambiarPaginaFoto(1)"><svg lucideChevronRight [size]="18"></svg></button><button type="button" class="secondary" aria-label="Reducir zoom" [disabled]="zoomFoto() <= 1" (click)="cambiarZoom(-1)">−</button><span>{{ zoomFoto() * 100 }}%</span><button type="button" class="secondary" aria-label="Ampliar zoom" [disabled]="zoomFoto() >= 3" (click)="cambiarZoom(1)">+</button></div>
-          <div class="viewer-canvas" (pointerdown)="iniciarArrastreFoto($event)" (pointermove)="moverFoto($event)" (pointerup)="terminarArrastreFoto()" (pointercancel)="terminarArrastreFoto()"><img draggable="false" [src]="fotosGuia()[paginaFoto()].url" [alt]="'Página ' + fotosGuia()[paginaFoto()].orden + ' de la guía ' + llegada.numeroGuia" [style.width.%]="zoomFoto() * 100" /></div>
-          <p class="viewer-hint">Desplaza la foto para leer cada fila. Contrasta los caracteres antes de guardar.</p>
-        } @else if (!fotosCargando() && !fotosError()) { <p class="hint">Esta guía no tiene fotos adjuntas.</p> }
+    <!-- ===================== Paso 3: registrar motos ===================== -->
+    <div class="workspace" [class.done]="registroTerminado()">
+      <aside class="viewer-card" aria-label="Fotos de la guía">
+        <div class="viewer-head">
+          <h3 class="im-section-title"><span><svg lucideFileText [size]="16"></svg> Guía a la vista</span>
+            @if (fotosGuia().length) { <small>Página {{ paginaFoto() + 1 }} de {{ fotosGuia().length }}</small> }</h3>
+        </div>
+        @if (fotosError()) { <p class="im-message im-message--error" role="alert">{{ fotosError() }}</p> }
+        @if (fotosGuia().length) {
+          <div class="viewer-canvas" [class.zoomed]="zoomFoto() > 1" (pointerdown)="iniciarArrastreFoto($event)" (pointermove)="moverFoto($event)" (pointerup)="terminarArrastreFoto()" (pointercancel)="terminarArrastreFoto()">
+            <img draggable="false" [src]="fotosGuia()[paginaFoto()].url" [alt]="'Página ' + fotosGuia()[paginaFoto()].orden + ' de la guía ' + llegada.numeroGuia" [style.width.%]="zoomFoto() * 100" />
+          </div>
+          <div class="viewer-toolbar">
+            <div class="group">
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm im-btn--icon" aria-label="Página anterior" [disabled]="paginaFoto() === 0" (click)="cambiarPaginaFoto(-1)"><svg lucideChevronLeft [size]="17"></svg></button>
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm im-btn--icon" aria-label="Página siguiente" [disabled]="paginaFoto() + 1 >= fotosGuia().length" (click)="cambiarPaginaFoto(1)"><svg lucideChevronRight [size]="17"></svg></button>
+            </div>
+            <div class="group">
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm im-btn--icon" aria-label="Reducir zoom" [disabled]="zoomFoto() <= 1" (click)="cambiarZoom(-1)"><svg lucideMinus [size]="16"></svg></button>
+              <span class="zoom-value"><svg lucideZoomIn [size]="14"></svg> {{ zoomFoto() * 100 }}%</span>
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm im-btn--icon" aria-label="Ampliar zoom" [disabled]="zoomFoto() >= 3" (click)="cambiarZoom(1)"><svg lucidePlus [size]="16"></svg></button>
+            </div>
+          </div>
+          <p class="im-field-hint">Amplía y arrastra la foto para leer cada fila. Contrasta cada carácter antes de guardar.</p>
+        } @else if (fotosCargando()) {
+          <div class="im-skeleton im-skeleton-md"></div>
+        } @else if (!fotosError()) {
+          <div class="im-empty"><svg lucideFileText [size]="26"></svg><strong>Sin fotos</strong><span>Esta guía no tiene fotos adjuntas.</span></div>
+        }
       </aside>
-      @if (!registroTerminado()) { <section class="blocks-section" aria-labelledby="blocks-title"><div class="section-heading"><div><span class="eyebrow">PASO 3 · COMPLETAR Y GUARDAR</span><h2 id="blocks-title">Motocicletas pendientes</h2><p>Guarda cada borrador. Las motos entran al inventario al finalizar el registro.</p></div><span class="blocks-count">{{ bloques().length - pendientesEnPantalla() }} de {{ bloques().length }} borradores guardados</span></div>
-        @if (borradoresBusy()) { <p class="hint">Recuperando borradores…</p> }
-        @for (item of bloquesPagina(); track item.indice) { @let bloque = item.bloque; @let indice = item.indice;
-          <article class="moto-card" [class.saved]="bloque.guardada"><div class="moto-card-header"><div class="moto-number">{{ indice + 1 }}</div><div><h3>Motocicleta {{ indice + 1 }}</h3><p>{{ bloque.guardada ? 'Borrador guardado · puedes corregirlo' : bloque.sugerida ? 'Datos sugeridos por OCR · revisa cada carácter' : 'Pendiente de guardar' }}</p></div><span class="saved-badge" [class.draft-badge]="!bloque.guardada">@if (bloque.guardada) { <svg lucideCheck [size]="14" class="i-lead"></svg> Guardada } @else { <span class="i-dot"></span> Sin guardar }</span></div>
-            <form (ngSubmit)="guardarBloque(indice)">
-              <div class="moto-fields"><label>Marca<select [name]="'marca'+indice" [(ngModel)]="bloque.marca" (ngModelChange)="bloque.modelo='';bloque.color='';bloque.guardada=false" required><option value="">Selecciona marca</option>@for (marca of marcas(); track marca) { <option [value]="marca">{{ marca }}</option> }</select></label>
-              <label>Modelo<select [name]="'modelo'+indice" [(ngModel)]="bloque.modelo" (ngModelChange)="bloque.color='';bloque.guardada=false" [disabled]="!bloque.marca" required><option value="">Selecciona modelo</option>@for (modelo of modelos(bloque.marca); track modelo) { <option [value]="modelo">{{ modelo }}</option> }</select></label>
-              <label>Color<select [name]="'color'+indice" [(ngModel)]="bloque.color" (ngModelChange)="bloque.guardada=false" [disabled]="!bloque.modelo" required><option value="">Selecciona color</option>@for (color of colores(bloque.marca,bloque.modelo); track color) { <option [value]="color">{{ color }}</option> }</select></label>
-              <label>Chasis completo<input [name]="'chasis'+indice" [(ngModel)]="bloque.chasisCompleto" (ngModelChange)="bloque.guardada=false" maxlength="120" required /></label>
-              <label>Número de motor<input [name]="'motor'+indice" [(ngModel)]="bloque.numeroMotor" (ngModelChange)="bloque.guardada=false" maxlength="120" required /></label>
-              <label>DUA<input [name]="'dua'+indice" [(ngModel)]="bloque.dua" (ngModelChange)="bloque.guardada=false" maxlength="120" required /></label>
-              <label>Ítem DUA<input [name]="'item'+indice" [(ngModel)]="bloque.itemDua" (ngModelChange)="bloque.guardada=false" maxlength="120" required /></label></div>
-              @if (bloque.error) { <p class="message error" role="alert">{{ bloque.error }}</p> }@if (bloque.existingId) { <a routerLink="/app/inventario" [queryParams]="{id:bloque.existingId}">Ver chasis ya registrado <svg lucideArrowRight [size]="16" class="i-trail"></svg></a> }
-              <div class="moto-actions"><span>Se conserva al salir y volver a entrar.</span><button type="submit" [disabled]="busy()">{{ busy() ? 'Guardando…' : bloque.guardada ? 'Actualizar borrador' : 'Guardar borrador' }}</button></div>
-            </form>
-          </article>
-        } @empty { @if (detalleLlegada() && !borradoresBusy()) { <div class="all-done">No quedan motos pendientes de registrar.</div> } }
-        @if (totalPaginasBloques() > 1) { <nav class="block-pages" aria-label="Páginas de motos"><button type="button" class="secondary" [disabled]="paginaBloques() === 0" (click)="cambiarPaginaBloques(paginaBloques() - 1)">Anterior</button><span>Página {{ paginaBloques() + 1 }} de {{ totalPaginasBloques() }}</span><button type="button" class="secondary" [disabled]="paginaBloques() + 1 >= totalPaginasBloques()" (click)="cambiarPaginaBloques(paginaBloques() + 1)">Siguiente</button></nav> }
-        <div class="finish-panel"><div><strong>Finalizar registro de esta guía</strong><p>Se incorporarán {{ bloques().length }} fichas al inventario y se registrará su primera ubicación. Verifica los borradores antes de continuar.</p><label>Almacén que recibió la guía<select [(ngModel)]="almacenId"><option [ngValue]="0">Selecciona un almacén</option>@for (sede of almacenes(); track sede.id) { <option [ngValue]="sede.id">{{ sede.nombre }}</option> }</select></label></div><button type="button" (click)="finalizarRegistro()" [disabled]="!borradoresCompletos() || !almacenId || finalizando()">{{ finalizando() ? 'Finalizando…' : 'Finalizar registro' }}</button></div>
-      </section> }
-      </div>
-    }
-    @if (error()) { <p class="message error" role="alert">{{ error() }}</p> }
+
+      @if (!registroTerminado()) {
+        <section class="blocks" aria-labelledby="blocks-title">
+          <div class="blocks-head">
+            <h3 id="blocks-title" class="im-section-title"><span>Motocicletas por registrar</span><small>{{ guardadas() }} de {{ bloques().length }} borradores guardados</small></h3>
+            <div class="im-progress" [class.is-complete]="avance() >= 100"><span [style.width.%]="avance()"></span></div>
+          </div>
+
+          @if (borradoresBusy()) { <div class="skeletons">@for (i of [1, 2]; track i) { <div class="im-skeleton im-skeleton-md"></div> }</div> }
+
+          @for (item of bloquesPagina(); track item.indice) {
+            @let bloque = item.bloque; @let indice = item.indice;
+            <article class="moto-card" [class.saved]="bloque.guardada" [class.suggested]="bloque.sugerida && !bloque.guardada">
+              <div class="moto-head">
+                <span class="moto-number">{{ indice + 1 }}</span>
+                <div class="moto-title"><h4>Motocicleta {{ indice + 1 }}</h4>
+                  <p>{{ bloque.guardada ? 'Borrador guardado · puedes corregirlo' : bloque.sugerida ? 'Datos sugeridos por OCR · revisa cada carácter' : 'Pendiente de guardar' }}</p></div>
+                <span class="im-badge" [class.im-badge--success]="bloque.guardada" [class.im-badge--info]="!bloque.guardada && bloque.sugerida" [class.im-badge--warning]="!bloque.guardada && !bloque.sugerida">
+                  {{ bloque.guardada ? 'Guardada' : bloque.sugerida ? 'Sugerida' : 'Sin guardar' }}</span>
+              </div>
+              <form (ngSubmit)="guardarBloque(indice)">
+                <div class="moto-fields">
+                  <label class="im-field"><span>Marca</span>
+                    <select class="im-input" [name]="'marca' + indice" [(ngModel)]="bloque.marca" (ngModelChange)="bloque.modelo=''; bloque.color=''; bloque.guardada=false" required [attr.aria-invalid]="bloque.fieldErrors['marca'] ? true : null">
+                      <option value="">Selecciona marca</option>@for (marca of marcas(); track marca) { <option [value]="marca">{{ marca }}</option> }
+                    </select></label>
+                  <label class="im-field"><span>Modelo</span>
+                    <select class="im-input" [name]="'modelo' + indice" [(ngModel)]="bloque.modelo" (ngModelChange)="bloque.color=''; bloque.guardada=false" [disabled]="!bloque.marca" required [attr.aria-invalid]="bloque.fieldErrors['modelo'] ? true : null">
+                      <option value="">Selecciona modelo</option>@for (modelo of modelos(bloque.marca); track modelo) { <option [value]="modelo">{{ modelo }}</option> }
+                    </select></label>
+                  <label class="im-field"><span>Color</span>
+                    <select class="im-input" [name]="'color' + indice" [(ngModel)]="bloque.color" (ngModelChange)="bloque.guardada=false" [disabled]="!bloque.modelo" required [attr.aria-invalid]="bloque.fieldErrors['color'] ? true : null">
+                      <option value="">Selecciona color</option>@for (color of colores(bloque.marca, bloque.modelo); track color) { <option [value]="color">{{ color }}</option> }
+                    </select></label>
+                  <label class="im-field wide"><span>Chasis completo</span><input class="im-input im-mono" [name]="'chasis' + indice" [(ngModel)]="bloque.chasisCompleto" (ngModelChange)="bloque.guardada=false" maxlength="120" required [attr.aria-invalid]="bloque.fieldErrors['chasisCompleto'] ? true : null" /></label>
+                  <label class="im-field"><span>Número de motor</span><input class="im-input im-mono" [name]="'motor' + indice" [(ngModel)]="bloque.numeroMotor" (ngModelChange)="bloque.guardada=false" maxlength="120" required [attr.aria-invalid]="bloque.fieldErrors['numeroMotor'] ? true : null" /></label>
+                  <label class="im-field"><span>DUA</span><input class="im-input im-mono" [name]="'dua' + indice" [(ngModel)]="bloque.dua" (ngModelChange)="bloque.guardada=false" maxlength="120" required [attr.aria-invalid]="bloque.fieldErrors['dua'] ? true : null" /></label>
+                  <label class="im-field"><span>Ítem DUA</span><input class="im-input im-mono" [name]="'item' + indice" [(ngModel)]="bloque.itemDua" (ngModelChange)="bloque.guardada=false" maxlength="120" required [attr.aria-invalid]="bloque.fieldErrors['itemDua'] ? true : null" /></label>
+                </div>
+                @if (bloque.error) {
+                  <div class="im-callout im-callout--danger" role="alert"><svg lucideTriangleAlert [size]="17"></svg>
+                    <div><p>{{ bloque.error }}</p>
+                      @if (bloque.existingId) { <a class="im-link" routerLink="/app/inventario" [queryParams]="{ id: bloque.existingId }">Ver la moto ya registrada <svg lucideArrowRight [size]="15"></svg></a> }</div></div>
+                }
+                <div class="moto-actions">
+                  <span class="im-field-hint">Se conserva al salir y volver a entrar.</span>
+                  <button type="submit" class="im-btn" [class.im-btn--primary]="!bloque.guardada" [class.im-btn--secondary]="bloque.guardada" [disabled]="busy()">
+                    <svg lucideCheck [size]="16"></svg> {{ busy() ? 'Guardando…' : bloque.guardada ? 'Actualizar borrador' : 'Guardar borrador' }}</button>
+                </div>
+              </form>
+            </article>
+          } @empty {
+            @if (detalle && !borradoresBusy()) { <div class="im-empty"><svg lucideCheck [size]="26"></svg><strong>No quedan motos pendientes</strong></div> }
+          }
+
+          @if (totalPaginasBloques() > 1) {
+            <div class="im-table-footer">
+              <span>Motos {{ paginaBloques() * 5 + 1 }}–{{ Math.min((paginaBloques() + 1) * 5, bloques().length) }} de {{ bloques().length }}</span>
+              <div class="im-pager">
+                <button type="button" class="im-btn im-btn--secondary im-btn--sm" [disabled]="paginaBloques() === 0" (click)="cambiarPaginaBloques(paginaBloques() - 1)"><svg lucideChevronLeft [size]="16"></svg> Anterior</button>
+                <button type="button" class="im-btn im-btn--secondary im-btn--sm" [disabled]="paginaBloques() + 1 >= totalPaginasBloques()" (click)="cambiarPaginaBloques(paginaBloques() + 1)">Siguiente <svg lucideChevronRight [size]="16"></svg></button>
+              </div>
+            </div>
+          }
+
+          <div class="finish-bar">
+            <div>
+              <strong>Finalizar registro de esta guía</strong>
+              <p>{{ borradoresCompletos() ? (almacenId ? 'Todo listo. Se incorporarán ' + bloques().length + ' motos al inventario.' : 'Elige el almacén arriba para poder finalizar.') : 'Guarda todos los borradores para poder finalizar.' }}</p>
+            </div>
+            <button type="button" class="im-btn im-btn--primary im-btn--lg" (click)="finalizarRegistro()" [disabled]="!borradoresCompletos() || !almacenId || finalizando()">
+              <svg lucideCheck [size]="18"></svg> {{ finalizando() ? 'Finalizando…' : 'Finalizar registro' }}</button>
+          </div>
+        </section>
+      }
+    </div>
   }
 
-  @if (modoDetalle() && auth.can('INVENTARIO_CONSULTAR')) {
-    <section class="panel detail-panel"><h2>Datos de la motocicleta</h2>
-      @if (searchError()) { <p class="message error" role="alert">{{ searchError() }}</p> }
-      @if (found(); as ficha) { <div class="detail">
-        <div class="detail-row"><span>Ficha</span><strong>#{{ ficha.id }}</strong></div><div class="detail-row"><span>Guía</span><strong>#{{ ficha.llegadaId }}</strong></div>
-        <div class="detail-row"><span>Motocicleta</span><strong>{{ ficha.marca }} {{ ficha.modelo }} · {{ ficha.color }}</strong></div>
-        <div class="detail-row"><span>Chasis</span><strong>{{ ficha.chasisCompleto }}</strong></div><div class="detail-row"><span>Motor</span><strong>{{ ficha.numeroMotor }}</strong></div>
-        <div class="detail-row"><span>DUA / Ítem</span><strong>{{ ficha.dua }} / {{ ficha.itemDua }}</strong></div><div class="detail-row"><span>Registró</span><strong>{{ ficha.creadorUsuario }}</strong></div><div class="detail-row"><span>Fecha</span><strong>{{ ficha.creadoEn | date:'dd/MM/yyyy, HH:mm' }}</strong></div>
-      </div>
-      @if (auth.can('FICHAS_EDITAR')) { @if (!editando()) { <button type="button" (click)="iniciarEdicion(ficha)">Editar ficha</button> } @else { <form (ngSubmit)="actualizar()" class="edit-form"><p class="hint">La guía y la fecha de registro permanecen vinculadas a esta ficha.</p>
-        <div class="moto-fields"><label>Marca<select name="editMarca" [(ngModel)]="edicion.marca" (ngModelChange)="edicion.modelo='';edicion.color=''" required><option value="">Selecciona marca</option>@for (marca of marcas(); track marca) { <option [value]="marca">{{ marca }}</option> }</select></label>
-        <label>Modelo<select name="editModelo" [(ngModel)]="edicion.modelo" (ngModelChange)="edicion.color=''" [disabled]="!edicion.marca" required><option value="">Selecciona modelo</option>@for (modelo of modelos(edicion.marca); track modelo) { <option [value]="modelo">{{ modelo }}</option> }</select></label>
-        <label>Color<select name="editColor" [(ngModel)]="edicion.color" [disabled]="!edicion.modelo" required><option value="">Selecciona color</option>@for (color of colores(edicion.marca,edicion.modelo); track color) { <option [value]="color">{{ color }}</option> }</select></label>
-        <label>Chasis completo<input name="editChasis" [(ngModel)]="edicion.chasisCompleto" maxlength="120" required /></label><label>Número de motor<input name="editMotor" [(ngModel)]="edicion.numeroMotor" maxlength="120" required /></label><label>DUA<input name="editDua" [(ngModel)]="edicion.dua" maxlength="120" required /></label><label>Ítem DUA<input name="editItem" [(ngModel)]="edicion.itemDua" maxlength="120" required /></label></div>
-        @if (editError()) { <p class="message error" role="alert">{{ editError() }}</p> }<div class="moto-actions"><button type="button" class="secondary" (click)="editando.set(false)">Cancelar</button><button type="submit" [disabled]="busy()">{{ busy() ? 'Guardando…' : 'Guardar cambios' }}</button></div>
-      </form> } }@if (editSuccess()) { <p class="message success" role="status">Cambios guardados.</p> }
-      } @else { <p class="hint">{{ searchBusy() ? 'Cargando ficha…' : 'No se pudo cargar la ficha.' }}</p> }
-    </section>
-  }
+  @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
 </div>
