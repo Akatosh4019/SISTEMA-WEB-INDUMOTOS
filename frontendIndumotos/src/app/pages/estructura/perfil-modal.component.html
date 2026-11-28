@@ -3,7 +3,7 @@
     <header class="perfil-encabezado">
       <div><span class="perfil-etiqueta">MI CUENTA</span><h2 id="perfil-titulo">Datos del usuario</h2>
         <p>Consulta tu información y actualiza tus credenciales cuando sea necesario.</p></div>
-      <button type="button" class="perfil-cerrar" (click)="cerrarVentana()" [disabled]="guardando()" aria-label="Cerrar perfil">✕</button>
+      <button type="button" class="perfil-cerrar" (click)="cerrarVentana()" [disabled]="guardando()" aria-label="Cerrar perfil"><svg lucideX [size]="18"></svg></button>
     </header>
 
     @if (cargando()) { <p class="perfil-estado" role="status">Cargando perfil…</p> }

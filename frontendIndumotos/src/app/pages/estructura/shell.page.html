@@ -1,40 +1,74 @@
 <div class="app-layout">
-  @if (menuOpen()) { <button class="sidebar-backdrop" type="button" aria-label="Cerrar menú" (click)="closeMenu()"></button> }
+  @if (menuOpen()) {
+    <button class="sidebar-backdrop" type="button" aria-label="Cerrar menú" (click)="closeMenu()"></button>
+  }
+
   <aside class="sidebar" [class.open]="menuOpen()" id="indumotos-menu">
-    <a routerLink="/app" class="logo" (click)="closeMenu()"><span class="logo-mark">IM</span><span>INDUMOTOS</span></a>
-    <div class="nav-label">OPERACIONES</div>
-    <nav aria-label="Navegación principal" (click)="closeMenu()">
-      <a routerLink="/app" [routerLinkActiveOptions]="{exact: true}" routerLinkActive="active"><span class="nav-icon">⌂</span> Inicio</a>
-      @if (access.can('INVENTARIO_CONSULTAR') || access.can('DISPONIBILIDAD_CONSULTAR') || access.can('FICHAS_REGISTRAR')) { <a routerLink="/app/inventario" routerLinkActive="active"><span class="nav-icon">▣</span> Inventario</a> }
-      @if (access.can('LLEGADAS_REGISTRAR') || access.can('INVENTARIO_CONSULTAR')) { <a routerLink="/app/llegadas" routerLinkActive="active"><span class="nav-icon">▰</span> Llegadas</a> }
-      @if (access.can('CATALOGO_GESTIONAR')) { <a routerLink="/app/catalogo" routerLinkActive="active"><span class="nav-icon">▤</span> Catálogo de motocicletas</a> }
-      @if (access.can('SOLICITUDES_CONSULTAR')) { <a routerLink="/app/solicitudes" routerLinkActive="active"><span class="nav-icon">☷</span> Solicitudes</a> }
-      @if (access.can('UBICACIONES_CONSULTAR')) { <a routerLink="/app/ubicaciones" routerLinkActive="active"><span class="nav-icon">⌖</span> Ubicaciones</a> }
-      @if (access.can('SOLICITUDES_CONSULTAR')) { <a routerLink="/app/seguimiento" routerLinkActive="active"><span class="nav-icon">↗</span> Seguimiento</a> }
-      @if (access.can('USUARIOS_CREAR') || access.can('USUARIOS_CONSULTAR')) { <a routerLink="/app/usuarios" routerLinkActive="active"><span class="nav-icon">♙</span> Trabajadores</a> }
-      @if (access.can('PERMISOS_ASIGNAR')) { <a routerLink="/app/permisos" routerLinkActive="active"><span class="nav-icon">♙</span> Roles y permisos</a> }
-    </nav>
-    <div class="sidebar-bottom">
-      <button type="button" class="profile-trigger" (click)="profileMenuOpen.set(!profileMenuOpen())" [attr.aria-expanded]="profileMenuOpen()" aria-controls="profile-actions" aria-label="Opciones de mi cuenta">
-        <span class="profile-avatar" aria-hidden="true">{{ initials() }}</span>
-        <span class="profile-text"><strong>{{ username() }}</strong><span>{{ roleName() }}</span></span>
-        <span class="profile-chevron" aria-hidden="true">›</span>
+    <div class="sidebar-head">
+      <a routerLink="/app" class="logo" (click)="closeMenu()">
+        <span class="logo-mark">IM</span>
+        <span class="logo-text"><strong>INDUMOTOS</strong><small>Gestión de motocicletas</small></span>
+      </a>
+      <button class="sidebar-close" type="button" aria-label="Cerrar menú" (click)="closeMenu()">
+        <svg lucideX [size]="20"></svg>
       </button>
+    </div>
+
+    <nav aria-label="Navegación principal" (click)="closeMenu()">
+      @for (section of sections(); track section.title) {
+        <div class="nav-section">
+          <div class="nav-label">{{ section.title }}</div>
+          @for (item of section.items; track item.route) {
+            <a [routerLink]="item.route" routerLinkActive="active"
+               [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page">
+              <svg [lucideIcon]="item.icon" [size]="18" [strokeWidth]="1.9"></svg>
+              <span>{{ item.label }}</span>
+            </a>
+          }
+        </div>
+      }
+    </nav>
+
+    <div class="sidebar-bottom">
       @if (profileMenuOpen()) {
         <button class="profile-menu-dismiss" type="button" aria-label="Cerrar opciones de mi cuenta" (click)="profileMenuOpen.set(false)"></button>
         <div class="profile-menu" id="profile-actions" role="group" aria-label="Opciones de mi cuenta">
-          <button type="button" (click)="abrirPerfil()">Mi perfil</button>
-          <button type="button" (click)="salir()" [disabled]="logoutBusy()">{{ logoutBusy() ? 'Saliendo…' : 'Cerrar sesión' }}</button>
+          <button type="button" (click)="abrirPerfil()"><svg lucideUserRound [size]="17"></svg> Mi perfil</button>
+          <button type="button" class="danger" (click)="salir()" [disabled]="logoutBusy()">
+            <svg lucideLogOut [size]="17"></svg> {{ logoutBusy() ? 'Saliendo…' : 'Cerrar sesión' }}
+          </button>
         </div>
       }
+      <button type="button" class="profile-trigger" (click)="profileMenuOpen.set(!profileMenuOpen())"
+              [attr.aria-expanded]="profileMenuOpen()" aria-controls="profile-actions" aria-label="Opciones de mi cuenta">
+        <span class="profile-avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="profile-text"><strong>{{ username() }}</strong><span>{{ roleName() }}</span></span>
+        <svg lucideChevronsUpDown [size]="16" class="profile-chevron"></svg>
+      </button>
     </div>
   </aside>
+
   <div class="main-column">
     <header class="topbar">
-      <button class="menu-toggle" type="button" [attr.aria-expanded]="menuOpen()" aria-controls="indumotos-menu" aria-label="Abrir menú" (click)="menuOpen.set(!menuOpen())">☰</button>
-      <div class="topbar-title">Indumotos <span>/ Gestión de motocicletas</span></div>
+      <button class="menu-toggle" type="button" [attr.aria-expanded]="menuOpen()" aria-controls="indumotos-menu"
+              aria-label="Abrir menú" (click)="menuOpen.set(!menuOpen())">
+        <svg lucideMenu [size]="22"></svg>
+      </button>
+      <div class="topbar-title">
+        <span class="crumb">Indumotos</span>
+        <span class="crumb-sep" aria-hidden="true">/</span>
+        <strong>{{ pageTitle() }}</strong>
+      </div>
+      <div class="topbar-user" aria-hidden="true">
+        <span class="role-chip">{{ roleName() }}</span>
+      </div>
     </header>
-    <main class="content" [class.content-llegadas]="isLlegadas">@if (logoutError()) { <p role="alert">{{logoutError()}}</p> }<router-outlet /></main>
+
+    <main class="content" [class.content-llegadas]="isLlegadas()">
+      @if (logoutError()) { <p class="shell-alert" role="alert">{{ logoutError() }}</p> }
+      <router-outlet />
+    </main>
   </div>
+
   @if (profileOpen()) { <app-perfil-modal (cerrar)="profileOpen.set(false)" /> }
 </div>

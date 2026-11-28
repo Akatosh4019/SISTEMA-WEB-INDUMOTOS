@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { apiError } from '../../core/api-error';
 
+import { LucideX } from '@lucide/angular';
 interface Perfil {
   nombreCompleto: string;
   nombreUsuario: string;
@@ -21,7 +22,7 @@ interface Perfil {
 
 @Component({
   selector: 'app-perfil-modal',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, LucideX],
   templateUrl: './perfil-modal.component.html',
   styleUrl: './perfil-modal.component.css'
 })

@@ -2,11 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle, LucidePackageCheck, LucideShieldCheck, LucideTruck, LucideUserRound } from '@lucide/angular';
 import { AuthService } from '../../core/auth.service';
 
 @Component({
   selector: 'app-login-page',
-  imports: [FormsModule],
+  imports: [FormsModule, LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle,
+    LucidePackageCheck, LucideShieldCheck, LucideTruck, LucideUserRound],
   templateUrl: './login.page.html',
   styleUrl: './login.page.css'
 })
@@ -17,6 +19,7 @@ export class LoginPage {
   readonly error = signal('');
   readonly verClave = signal(false);
   readonly sessionNotice = this.auth.sessionNotice;
+  readonly anio = new Date().getFullYear();
   nombreUsuario = '';
   clave = '';
 
