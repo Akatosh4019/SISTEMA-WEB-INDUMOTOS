@@ -11,13 +11,13 @@
   </nav>
 }
 @if (vista()==='listado' && auth.can('INVENTARIO_CONSULTAR')) {
-@if (auth.can('FICHAS_REGISTRAR')) { <a class="new-record" routerLink="/app/inventario" [queryParams]="{registro: 1}">+ Registrar motocicletas de una guía</a> }
+@if (auth.can('FICHAS_REGISTRAR')) { <a class="new-record" routerLink="/app/inventario" [queryParams]="{registro: 1}"><svg lucidePlus [size]="17" class="i-lead"></svg>Registrar motocicletas de una guía</a> }
 
 <section class="panel" aria-labelledby="filtros-titulo">
-  <div class="panel-heading"><span class="panel-icon">⌕</span><div><h2 id="filtros-titulo">Buscar motocicleta</h2><p>Busca por chasis o abre los filtros para combinar marca, modelo y color.</p></div></div>
+  <div class="panel-heading"><span class="panel-icon"><svg lucideSearch [size]="20"></svg></span><div><h2 id="filtros-titulo">Buscar motocicleta</h2><p>Busca por chasis o abre los filtros para combinar marca, modelo y color.</p></div></div>
   <form (ngSubmit)="buscar()">
     <div class="search-line"><div class="chasis-field"><label for="chasis">Chasis completo o últimos cuatro dígitos</label><input id="chasis" name="chasis" [(ngModel)]="filtros.chasis" (ngModelChange)="alCambiarFiltro()" maxlength="120" autocomplete="off" placeholder="Escribe el chasis o sus últimos 4 dígitos" /></div>
-      <button type="submit" [disabled]="loading()">{{ loading() ? 'Buscando…' : 'Buscar' }}</button><button type="button" class="secondary" [attr.aria-expanded]="filtrosAbiertos()" aria-controls="filtros-avanzados" (click)="filtrosAbiertos.set(!filtrosAbiertos())">Filtros {{filtrosAbiertos() ? '▴' : '▾'}}</button></div>
+      <button type="submit" [disabled]="loading()">{{ loading() ? 'Buscando…' : 'Buscar' }}</button><button type="button" class="secondary" [attr.aria-expanded]="filtrosAbiertos()" aria-controls="filtros-avanzados" (click)="filtrosAbiertos.set(!filtrosAbiertos())"><svg lucideSlidersHorizontal [size]="16" class="i-lead"></svg> Filtros <svg lucideChevronDown [size]="16" class="i-trail i-chevron" [class.open]="filtrosAbiertos()"></svg></button></div>
     @if (filtrosAbiertos()) { <div class="fields" id="filtros-avanzados">
       <div><label for="marca">Marca</label><input id="marca" name="marca" [(ngModel)]="filtros.marca" (ngModelChange)="alCambiarFiltro()" maxlength="120" placeholder="Ej. RONCO" /></div>
       <div><label for="modelo">Modelo</label><input id="modelo" name="modelo" [(ngModel)]="filtros.modelo" (ngModelChange)="alCambiarFiltro()" maxlength="120" placeholder="Ej. RZ 250" /></div>
@@ -35,7 +35,7 @@
       <button type="button" class="result-row" (click)="fichaAbierta.set(moto.id)">
         <span class="item-id">#{{ moto.id }}</span>
         <span class="item-main"><strong>{{ moto.marca }} {{ moto.modelo }}</strong><small>Color: {{ moto.color }} · Chasis: {{ moto.chasisVista }}</small></span>
-        <span class="open">Abrir ficha →</span>
+        <span class="open">Abrir ficha <svg lucideArrowRight [size]="16" class="i-trail"></svg></span>
       </button>
     } @empty {
       <div class="empty"><strong>No hay coincidencias</strong><span>Prueba otro chasis o cambia los filtros. Los últimos cuatro dígitos pueden corresponder a varias motos.</span></div>

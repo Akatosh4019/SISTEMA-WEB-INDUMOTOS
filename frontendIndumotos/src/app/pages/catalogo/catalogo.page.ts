@@ -3,13 +3,14 @@ import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { apiError } from '../../core/api-error';
 
+import { LucideBike, LucideX } from '@lucide/angular';
 interface Opcion { marca: string; modelo: string; color: string }
 interface Modelo { id: number; marca: string; modelo: string; descripcion: string;
   activo: boolean; tieneImagen: boolean; colores: string[] }
 
 @Component({
   selector: 'app-catalogo-page',
-  imports: [FormsModule],
+  imports: [FormsModule, LucideBike, LucideX],
   template: `<div class="form-page"><div class="eyebrow">ADMINISTRACIÓN · DATOS MAESTROS</div>
     <h1>Catálogo de motocicletas</h1><p class="lead">Administración define las marcas, sus modelos y los colores disponibles. Inventarios y Comercial los eligen en sus formularios.</p>
     <section class="panel"><h2>Agregar marca, modelo y color</h2><p class="hint">Puedes escribir una marca o modelo nuevo, o elegir uno existente. Para agregar otro color al mismo modelo, conserva la marca y el modelo y cambia el color.</p><form (ngSubmit)="agregar()" #f="ngForm">
@@ -22,12 +23,12 @@ interface Modelo { id: number; marca: string; modelo: string; descripcion: strin
     </form></section>
     <section class="catalogo-list"><h2>Modelos de la empresa</h2><div class="catalog-grid">
       @for (modelo of modelos(); track modelo.id) { <article class="catalog-card" [class.inactive]="!modelo.activo">
-        <div class="catalog-photo">@if (fotos()[modelo.id]; as foto) { <img [src]="foto" [alt]="modelo.marca + ' ' + modelo.modelo" /> } @else { <span aria-hidden="true">▣</span> }</div>
+        <div class="catalog-photo">@if (fotos()[modelo.id]; as foto) { <img [src]="foto" [alt]="modelo.marca + ' ' + modelo.modelo" /> } @else { <svg lucideBike [size]="28" aria-hidden="true"></svg> }</div>
         <div class="catalog-body"><span class="eyebrow">{{modelo.marca}}</span><h3>{{modelo.modelo}}</h3><p>{{modelo.descripcion || 'Descripción pendiente de completar.'}}</p><div class="catalog-colors">@for (color of modelo.colores; track color) { <span>{{color}}</span> }</div>
           <div class="catalog-foot"><strong>{{modelo.activo ? 'Disponible' : 'Desactivado'}}</strong><button type="button" class="secondary" (click)="editar(modelo)">Editar</button></div></div></article>
       } @empty { <p>No hay modelos registrados.</p> }
     </div></section>
-    @if (seleccionado(); as modelo) { <div class="im-overlay" (click)="cerrarEdicion()"><section class="im-dialog panel" role="dialog" aria-modal="true" aria-labelledby="catalog-editar" (click)="$event.stopPropagation()"><div class="catalog-head"><div><span class="eyebrow">{{modelo.marca}}</span><h2 id="catalog-editar">{{modelo.modelo}}</h2></div><button type="button" class="secondary" (click)="cerrarEdicion()" aria-label="Cerrar">✕</button></div>
+    @if (seleccionado(); as modelo) { <div class="im-overlay" (click)="cerrarEdicion()"><section class="im-dialog panel" role="dialog" aria-modal="true" aria-labelledby="catalog-editar" (click)="$event.stopPropagation()"><div class="catalog-head"><div><span class="eyebrow">{{modelo.marca}}</span><h2 id="catalog-editar">{{modelo.modelo}}</h2></div><button type="button" class="secondary" (click)="cerrarEdicion()" aria-label="Cerrar"><svg lucideX [size]="18"></svg></button></div>
       <p class="hint">Colores: {{modelo.colores.join(' · ')}}</p><form (ngSubmit)="guardarModelo()"><label>Descripción<textarea name="descripcion" [(ngModel)]="descripcion" maxlength="1200" rows="4" placeholder="Uso y características verificadas del modelo"></textarea></label>
         <label>Imagen JPG o PNG, hasta 3 MB<input type="file" accept="image/jpeg,image/png" (change)="elegirImagen($event)" /></label>
         @if (modelo.tieneImagen) { <label class="catalog-check"><input type="checkbox" name="quitarImagen" [(ngModel)]="quitarImagen" /> Eliminar imagen actual</label> }
@@ -36,7 +37,7 @@ interface Modelo { id: number; marca: string; modelo: string; descripcion: strin
         <div class="catalog-actions"><button type="button" class="secondary" (click)="cerrarEdicion()">Cancelar</button><button type="submit" [disabled]="busy()">{{busy() ? 'Guardando…' : 'Guardar cambios'}}</button></div></form>
     </section></div> }
     </div>`,
-  styles: [`.catalogo-list{margin-top:22px}.catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:17px}.catalog-card{overflow:hidden;background:#fff;border:1px solid #dfe7ef;border-radius:14px}.catalog-card.inactive{opacity:.7}.catalog-photo{height:165px;display:grid;place-items:center;background:#eaf0f5;color:#91a8bc;font-size:44px}.catalog-photo img{width:100%;height:100%;object-fit:cover}.catalog-body{padding:16px}.catalog-body h3{margin:6px 0;color:#193d61}.catalog-body p{min-height:36px;color:#627893;font-size:13px;line-height:1.4}.catalog-colors{display:flex;flex-wrap:wrap;gap:5px}.catalog-colors span{padding:5px 8px;border-radius:40px;background:#eaf0f5;font-size:11px}.catalog-foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px}.catalog-foot strong{font-size:12px;color:#193d61}.catalog-head,.catalog-actions{display:flex;justify-content:space-between;gap:12px}.catalog-check{display:flex!important;align-items:center;gap:9px}.catalog-check input{width:auto!important;margin:0!important}.catalog-actions{justify-content:flex-end}.im-dialog{width:min(720px,100%)}textarea{width:100%;box-sizing:border-box}`]
+  styles: [`.catalogo-list{margin-top:22px}.catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:17px}.catalog-card{overflow:hidden;background:#fff;border:1px solid var(--im-border);border-radius:14px}.catalog-card.inactive{opacity:.7}.catalog-photo{height:165px;display:grid;place-items:center;background:var(--im-navy-100);color:var(--im-navy-300);font-size:44px}.catalog-photo img{width:100%;height:100%;object-fit:cover}.catalog-body{padding:16px}.catalog-body h3{margin:6px 0;color:var(--im-navy-700)}.catalog-body p{min-height:36px;color:var(--im-text-muted);font-size:13px;line-height:1.4}.catalog-colors{display:flex;flex-wrap:wrap;gap:5px}.catalog-colors span{padding:5px 8px;border-radius:40px;background:var(--im-navy-100);font-size:11px}.catalog-foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px}.catalog-foot strong{font-size:12px;color:var(--im-navy-700)}.catalog-head,.catalog-actions{display:flex;justify-content:space-between;gap:12px}.catalog-check{display:flex!important;align-items:center;gap:9px}.catalog-check input{width:auto!important;margin:0!important}.catalog-actions{justify-content:flex-end}.im-dialog{width:min(720px,100%)}textarea{width:100%;box-sizing:border-box}`]
 })
 export class CatalogoPage implements OnDestroy {
   private readonly http = inject(HttpClient);

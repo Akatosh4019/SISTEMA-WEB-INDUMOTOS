@@ -3,13 +3,14 @@ import { Component, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { apiError } from '../../core/api-error';
 
+import { LucideX } from '@lucide/angular';
 interface Rol { id: number; codigo: string; nombre: string; descripcion: string; estado: string; trabajadores: number; permisos: number }
 interface Permiso { codigo: string; nombre: string; descripcion: string; asignado: boolean }
 interface Detalle { rol: Rol; permisos: Permiso[] }
 
 @Component({
   selector: 'app-permisos-page',
-  imports: [FormsModule],
+  imports: [FormsModule, LucideX],
   template: `<div class="form-page access-page">
     <span class="eyebrow">ADMINISTRACIÓN DE ACCESOS</span><h1>Roles y permisos</h1>
     <p class="lead">Cada rol agrupa los permisos de un área. Los trabajadores heredan los permisos del rol asignado en Trabajadores.</p>
@@ -23,7 +24,7 @@ interface Detalle { rol: Rol; permisos: Permiso[] }
       <p class="hint role-note">Administración conserva todos los permisos. Los cambios en otros roles afectan a sus trabajadores.</p>
     </section>
     @if (formularioAbierto()) { <div class="im-overlay" (click)="cerrarFormulario()"><section class="im-dialog role-dialog" role="dialog" aria-modal="true" aria-labelledby="form-rol-titulo" (click)="$event.stopPropagation()">
-      <header class="im-dialog-header"><h2 id="form-rol-titulo">{{rolEditado() ? 'Editar rol' : 'Añadir rol'}}</h2><button type="button" class="im-dialog-close" aria-label="Cerrar" (click)="cerrarFormulario()">×</button></header>
+      <header class="im-dialog-header"><h2 id="form-rol-titulo">{{rolEditado() ? 'Editar rol' : 'Añadir rol'}}</h2><button type="button" class="im-dialog-close" aria-label="Cerrar" (click)="cerrarFormulario()"><svg lucideX [size]="18"></svg></button></header>
       <form (ngSubmit)="guardarRol()" class="role-form">
         @if (!rolEditado()) { <label for="codigoRol">Código</label><input id="codigoRol" name="codigoRol" [(ngModel)]="formRol.codigo" required minlength="3" maxlength="50" pattern="[A-Za-z][A-Za-z0-9_]*" placeholder="Ej. SUPERVISOR" /> }
         <label for="nombreRol">Nombre</label><input id="nombreRol" name="nombreRol" [(ngModel)]="formRol.nombre" required maxlength="100" />
@@ -34,7 +35,7 @@ interface Detalle { rol: Rol; permisos: Permiso[] }
       </form>
     </section></div> }
     @if (seleccionado(); as detalle) { <div class="im-overlay" (click)="cerrar()"><section class="im-dialog role-dialog" role="dialog" aria-modal="true" aria-labelledby="rol-titulo" (click)="$event.stopPropagation()">
-      <header class="im-dialog-header"><div><span class="eyebrow">PERMISOS DEL ROL</span><h2 id="rol-titulo">{{detalle.rol.nombre}}</h2><p class="hint">{{detalle.rol.descripcion}} · {{detalle.rol.trabajadores}} trabajador(es)</p></div><button type="button" class="im-dialog-close" aria-label="Cerrar detalle" (click)="cerrar()">✕</button></header>
+      <header class="im-dialog-header"><div><span class="eyebrow">PERMISOS DEL ROL</span><h2 id="rol-titulo">{{detalle.rol.nombre}}</h2><p class="hint">{{detalle.rol.descripcion}} · {{detalle.rol.trabajadores}} trabajador(es)</p></div><button type="button" class="im-dialog-close" aria-label="Cerrar detalle" (click)="cerrar()"><svg lucideX [size]="18"></svg></button></header>
       @if (error()) { <p class="message error" role="alert">{{error()}}</p> }
       @if (success()) { <p class="message success" role="status">{{success()}}</p> }
       <label class="edit-toggle"><input type="checkbox" [checked]="editando()" [disabled]="busy() || detalle.rol.codigo === 'ADMIN' || detalle.rol.estado !== 'ACTIVO'" (change)="alternarEdicion()" /><span><strong>Habilitar edición</strong><small>{{detalle.rol.codigo === 'ADMIN' ? 'Administración siempre conserva todos los permisos.' : editando() ? 'Marca los permisos que tendrá este rol.' : 'Los permisos están en modo de consulta.'}}</small></span></label>

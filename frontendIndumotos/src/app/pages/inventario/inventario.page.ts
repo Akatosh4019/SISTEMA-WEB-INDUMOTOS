@@ -8,6 +8,7 @@ import { FichaDialogComponent } from './ficha-dialog.component';
 import { ControlDatosPage } from './control-datos.page';
 import { FichasPage } from './fichas.page';
 
+import { LucideArrowRight, LucideChevronDown, LucideSearch, LucideSlidersHorizontal, LucidePlus } from '@lucide/angular';
 interface ResumenMotocicleta {
   id: number;
   marca: string;
@@ -28,7 +29,7 @@ type Filtros = { chasis: string; marca: string; modelo: string; color: string };
 
 @Component({
   selector: 'app-inventario-page',
-  imports: [FormsModule, RouterLink, FichaDialogComponent, ControlDatosPage, FichasPage],
+  imports: [FormsModule, RouterLink, FichaDialogComponent, ControlDatosPage, FichasPage, LucideSearch, LucideSlidersHorizontal, LucideChevronDown, LucideArrowRight, LucidePlus],
   templateUrl: './inventario.page.html',
   styleUrl: './inventario.page.css'
 })

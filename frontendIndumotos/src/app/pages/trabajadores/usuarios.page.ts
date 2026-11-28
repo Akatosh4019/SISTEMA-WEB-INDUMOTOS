@@ -8,6 +8,7 @@ import { DatePipe } from '@angular/common';
 import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 
+import { LucideArrowRight, LucideUserRound, LucideX } from '@lucide/angular';
 interface UsuarioCreado { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; }
 interface Tienda { id: number; nombre: string; tipo: string; }
 interface DatosTrabajador { nombreCompleto: string; nombreUsuario: string; documento: string | null; telefono: string | null; }
@@ -23,13 +24,13 @@ export interface DetalleCuenta {
 
 @Component({
   selector: 'app-usuarios-page',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, LucideX, LucideUserRound, LucideArrowRight],
   template: `<div class="form-page">
     <div class="eyebrow">PERSONAL</div><h1>Trabajadores</h1>
     <p class="lead">Consulta al personal y sus cuentas de acceso desde un solo lugar. Abre cada ficha para ver o editar sus datos.</p>
     @if (puedeCrear()) { <button type="button" class="new-worker" (click)="abrirNuevo()">＋ Nuevo trabajador</button> }
     @if (created(); as usuario) { <p class="message success" role="status">Trabajador {{usuario.nombreUsuario}} registrado.</p> }
-    @if (nuevoAbierto()) { <div class="account-overlay" (click)="cerrarNuevo()"><section class="panel account-detail" role="dialog" aria-modal="true" aria-labelledby="nuevoTitulo" (click)="$event.stopPropagation()"><div class="accounts-head"><div><span class="eyebrow">PERSONAL</span><h2 id="nuevoTitulo">Nuevo trabajador</h2><p class="hint">Registra sus datos laborales y su cuenta de acceso.</p></div><button type="button" class="clear-search" (click)="cerrarNuevo()" aria-label="Cerrar formulario">✕</button></div>
+    @if (nuevoAbierto()) { <div class="account-overlay" (click)="cerrarNuevo()"><section class="panel account-detail" role="dialog" aria-modal="true" aria-labelledby="nuevoTitulo" (click)="$event.stopPropagation()"><div class="accounts-head"><div><span class="eyebrow">PERSONAL</span><h2 id="nuevoTitulo">Nuevo trabajador</h2><p class="hint">Registra sus datos laborales y su cuenta de acceso.</p></div><button type="button" class="clear-search" (click)="cerrarNuevo()" aria-label="Cerrar formulario"><svg lucideX [size]="18"></svg></button></div>
       <form (ngSubmit)="guardar()" #f="ngForm">
         <label for="nombreCompleto">Nombre completo</label><input id="nombreCompleto" name="nombreCompleto" required maxlength="180" autocomplete="name" [(ngModel)]="form.nombreCompleto" />
         <label for="nombreUsuario">Nombre de usuario</label><input id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" autocomplete="off" [(ngModel)]="form.nombreUsuario" />
@@ -42,11 +43,11 @@ export interface DetalleCuenta {
       </form>
     </section></div> }
     <section class="panel accounts-panel"><div class="accounts-head"><div><h2>Personal registrado</h2><p class="hint">Cada trabajador tiene una cuenta de acceso. Se muestran hasta 10 por página.</p></div>
-      <div class="account-search"><label for="buscarCuenta">Buscar trabajador</label><div class="search-controls"><input id="buscarCuenta" name="buscarCuenta" type="text" [(ngModel)]="busqueda" (ngModelChange)="buscar()" placeholder="Nombre o usuario" maxlength="180" /><button type="button" class="clear-search" (click)="limpiarBusqueda()" [disabled]="!busqueda" aria-label="Limpiar búsqueda" title="Limpiar búsqueda">✕</button></div></div></div>
+      <div class="account-search"><label for="buscarCuenta">Buscar trabajador</label><div class="search-controls"><input id="buscarCuenta" name="buscarCuenta" type="text" [(ngModel)]="busqueda" (ngModelChange)="buscar()" placeholder="Nombre o usuario" maxlength="180" /><button type="button" class="clear-search" (click)="limpiarBusqueda()" [disabled]="!busqueda" aria-label="Limpiar búsqueda" title="Limpiar búsqueda"><svg lucideX [size]="16"></svg></button></div></div></div>
       @if (errorLista()) { <p class="message error" role="alert">{{errorLista()}}</p> }
       @if (cuentas(); as resultado) {
         <div class="table-wrap"><table><thead><tr><th>Trabajador</th><th>Usuario</th><th>Rol</th><th>Estado</th>@if (puedeConsultar()) { <th><span class="sr-only">Acciones</span></th> }</tr></thead><tbody>
-          @for (cuenta of resultado.items; track cuenta.id) { <tr><td data-label="Trabajador"><strong>♙ {{cuenta.nombreCompleto}}</strong></td><td data-label="Usuario">&#64;{{cuenta.nombreUsuario}}</td><td data-label="Rol">{{nombreRol(cuenta.rolCodigo)}}</td><td data-label="Estado"><span class="account-state" [class.inactive]="cuenta.estado !== 'ACTIVO'">{{cuenta.estado}}</span></td>@if (puedeConsultar()) { <td class="row-action"><button type="button" class="link-button" (click)="verDetalle(cuenta.id)" [attr.aria-label]="'Ver trabajador ' + cuenta.nombreUsuario">Ver ficha →</button></td> }</tr> }
+          @for (cuenta of resultado.items; track cuenta.id) { <tr><td data-label="Trabajador"><strong class="worker-name"><svg lucideUserRound [size]="16" class="i-lead"></svg>{{cuenta.nombreCompleto}}</strong></td><td data-label="Usuario">&#64;{{cuenta.nombreUsuario}}</td><td data-label="Rol">{{nombreRol(cuenta.rolCodigo)}}</td><td data-label="Estado"><span class="account-state" [class.inactive]="cuenta.estado !== 'ACTIVO'">{{cuenta.estado}}</span></td>@if (puedeConsultar()) { <td class="row-action"><button type="button" class="link-button" (click)="verDetalle(cuenta.id)" [attr.aria-label]="'Ver trabajador ' + cuenta.nombreUsuario">Ver ficha <svg lucideArrowRight [size]="16" class="i-trail"></svg></button></td> }</tr> }
           @empty { <tr><td [attr.colspan]="puedeConsultar() ? 5 : 4" class="no-results">No se encontraron cuentas.</td></tr> }
         </tbody></table></div>
         <div class="accounts-footer"><span>{{resultado.totalElementos}} {{resultado.totalElementos === 1 ? 'trabajador' : 'trabajadores'}} · Página {{resultado.pagina + 1}} de {{totalPaginas(resultado) || 1}}</span>
@@ -61,7 +62,7 @@ export interface DetalleCuenta {
       @if (errorDetalle()) { <p class="message error" role="alert">{{errorDetalle()}}</p><button type="button" class="secondary" (click)="cerrarDetalle()">Cerrar</button> }
       @if (detalle(); as cuenta) {
         <div class="accounts-head"><div><h2 id="detalleTitulo">{{cuenta.nombreCompleto}}</h2><p class="hint">Usuario {{cuenta.nombreUsuario}} · ID #{{cuenta.id}}</p></div>
-          <button type="button" class="clear-search" (click)="cerrarDetalle()" aria-label="Cerrar detalle" title="Cerrar detalle">✕</button></div>
+          <button type="button" class="clear-search" (click)="cerrarDetalle()" aria-label="Cerrar detalle" title="Cerrar detalle"><svg lucideX [size]="18"></svg></button></div>
         <div class="detail">
           <div class="detail-row"><span>Estado</span><strong><span class="account-state" [class.inactive]="cuenta.estado !== 'ACTIVO'">{{cuenta.estado}}</span></strong></div>
           <div class="detail-row"><span>Rol</span><strong>{{cuenta.rolNombre || nombreRol(cuenta.rolCodigo)}}</strong></div>
@@ -103,7 +104,7 @@ export interface DetalleCuenta {
         @if (mensajeEstado()) { <p class="message success" role="status">{{mensajeEstado()}}</p> }
         <h3>Historial de estado</h3>
         <ol class="state-history">
-          @for (evento of historial(); track $index) { <li><strong>{{evento.estadoAnterior}} → {{evento.estadoNuevo}}</strong><span>{{evento.fecha | date:'dd/MM/yyyy HH:mm'}} · {{evento.actor}}</span><p>{{evento.motivo}}</p></li> }
+          @for (evento of historial(); track $index) { <li><strong>{{evento.estadoAnterior}} <svg lucideArrowRight [size]="14" class="i-inline"></svg> {{evento.estadoNuevo}}</strong><span>{{evento.fecha | date:'dd/MM/yyyy HH:mm'}} · {{evento.actor}}</span><p>{{evento.motivo}}</p></li> }
           @empty { <li class="muted">Sin cambios de estado registrados.</li> }
         </ol>
       }

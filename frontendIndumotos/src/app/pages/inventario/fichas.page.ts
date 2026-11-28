@@ -6,6 +6,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 
+import { LucideArrowLeft, LucideArrowRight, LucideCheck, LucideChevronLeft, LucideChevronRight } from '@lucide/angular';
 interface Ficha {
   id: number; llegadaId: number; marca: string; modelo: string; color: string;
   chasisCompleto: string; numeroMotor: string; dua: string; itemDua: string;
@@ -28,7 +29,7 @@ interface Sede { id: number; codigo: string; nombre: string; tipo: string }
 
 @Component({
   selector: 'app-fichas-page',
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [FormsModule, DatePipe, RouterLink, LucideArrowLeft, LucideArrowRight, LucideChevronLeft, LucideChevronRight, LucideCheck],
   templateUrl: './fichas.page.html',
   styleUrl: './fichas.page.css'
 })
