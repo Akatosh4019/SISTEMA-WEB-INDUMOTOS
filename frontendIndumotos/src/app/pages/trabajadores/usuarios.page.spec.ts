@@ -58,6 +58,7 @@ describe('UsuariosPage', () => {
     request.flush({id:9,nombreCompleto:'Ana Lima',nombreUsuario:'ana',rolCodigo:'COMERCIAL'});
     await new Promise(resolve=>setTimeout(resolve,300));
     http.expectOne(req=>req.url==='/api/v1/usuarios').flush({items:[],pagina:0,tamano:10,totalElementos:0});
+    http.expectOne('/api/v1/solicitudes-acceso').flush([]);
     http.verify();
   });
 });

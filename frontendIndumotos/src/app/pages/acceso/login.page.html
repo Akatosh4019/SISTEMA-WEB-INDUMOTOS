@@ -26,6 +26,9 @@
 
       @if (sessionNotice()) { <p class="form-notice" role="status"><svg lucideTriangleAlert [size]="17"></svg> {{ sessionNotice() }}</p> }
 
+      @if (ayudaClave()) {
+        <app-recuperar-acceso [usuario]="nombreUsuario" (cerrar)="ayudaClave.set(false)" />
+      } @else {
       <form (ngSubmit)="entrar()" novalidate>
         <label for="nombreUsuario">Usuario</label>
         <div class="field" [class.invalid]="!!errorUsuario()">
@@ -40,17 +43,6 @@
           <label for="clave">Contraseña</label>
           <button type="button" class="link-button" (click)="ayudaClave.set(!ayudaClave())" [attr.aria-expanded]="ayudaClave()" aria-controls="ayudaClave">¿Olvidaste tu contraseña?</button>
         </div>
-        @if (ayudaClave()) {
-          <div class="help-box" id="ayudaClave" role="note">
-            <svg lucideCircleHelp [size]="18"></svg>
-            <div>
-              <strong>Recupera tu acceso</strong>
-              <p>Pide a Administración una contraseña temporal. Al ingresar con ella, el sistema te pedirá crear una nueva.</p>
-              <p class="help-small">Si eres administrador, comunícate con soporte técnico.</p>
-            </div>
-            <button type="button" class="help-close" (click)="ayudaClave.set(false)" aria-label="Cerrar ayuda"><svg lucideX [size]="16"></svg></button>
-          </div>
-        }
         <div class="field" [class.invalid]="!!errorClave()">
           <svg lucideKeyRound [size]="18" class="field-icon"></svg>
           <input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" autocomplete="current-password"
@@ -76,6 +68,7 @@
           @else { <svg lucideArrowRight [size]="20"></svg> }
         </button>
       </form>
+      }
 
       <p class="help-text">¿Necesitas ayuda o no tienes una cuenta? Comunícate con Administración de Indumotos.</p>
     </div>

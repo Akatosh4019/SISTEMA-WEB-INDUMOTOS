@@ -3,12 +3,13 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  LucideArrowRight, LucideCircleHelp, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle, LucidePackageCheck,
-  LucideShieldCheck, LucideTriangleAlert, LucideTruck, LucideUserRound, LucideX
+  LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle, LucidePackageCheck,
+  LucideShieldCheck, LucideTriangleAlert, LucideTruck, LucideUserRound
 } from '@lucide/angular';
 import { destinoSeguro } from '../../core/auth.guard';
 import { AuthService } from '../../core/auth.service';
 import { LogoComponent } from '../../shared/logo/logo.component';
+import { RecuperarAccesoComponent } from './recuperar-acceso.component';
 
 /** Solo se guarda el nombre de usuario, nunca la contraseña. */
 export const CLAVE_RECORDAR_USUARIO = 'indumotos_recordar_usuario';
@@ -17,8 +18,8 @@ export const VERSION_SISTEMA = '1.0';
 
 @Component({
   selector: 'app-login-page',
-  imports: [FormsModule, LogoComponent, LucideArrowRight, LucideCircleHelp, LucideEye, LucideEyeOff, LucideKeyRound,
-    LucideLoaderCircle, LucidePackageCheck, LucideShieldCheck, LucideTriangleAlert, LucideTruck, LucideUserRound, LucideX],
+  imports: [FormsModule, LogoComponent, RecuperarAccesoComponent, LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound,
+    LucideLoaderCircle, LucidePackageCheck, LucideShieldCheck, LucideTriangleAlert, LucideTruck, LucideUserRound],
   templateUrl: './login.page.html',
   styleUrl: './login.page.css'
 })

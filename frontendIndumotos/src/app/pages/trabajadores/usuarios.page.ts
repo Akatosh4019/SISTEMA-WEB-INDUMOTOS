@@ -42,6 +42,12 @@ export interface DetalleCuenta {
   tiendaNombre: string | null; creadoEn: string; actualizadoEn: string; permisosEfectivos: string[];
   excepciones: Excepcion[]; ultimoCambioEstado: EventoEstado | null;
 }
+/** Trabajador que pidió recuperar su acceso (GET /api/v1/solicitudes-acceso). */
+export interface SolicitudAcceso { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string;
+  tieneCorreo: boolean; solicitadaEn: string; }
+/** Resultado de aprobar: código enviado al correo o contraseña temporal para entregar en persona. */
+interface Aprobacion { metodo: 'CORREO' | 'TEMPORAL'; correoEnmascarado: string | null; claveTemporal: string | null; }
+
 /** Respuesta de /api/v1/consulta-dni: nombres de RENIEC y un usuario libre sugerido. */
 export interface PersonaDni { dni: string; nombres: string; apellidoPaterno: string; apellidoMaterno: string;
   nombreCompleto: string; usuarioSugerido: string; yaRegistrado: boolean; }
@@ -162,10 +168,19 @@ export class UsuariosPage implements OnInit {
   readonly errorClave = signal('');
   claveTemporal = '';
 
+  // Solicitudes de recuperación de acceso
+  readonly solicitudesAcceso = signal<SolicitudAcceso[]>([]);
+  readonly bandejaAbierta = signal(false);
+  readonly atendiendo = signal<number | null>(null);
+  readonly errorBandeja = signal('');
+  readonly aprobado = signal<{ nombre: string; resultado: Aprobacion } | null>(null);
+  readonly iconoBandeja = LucideKeyRound;
+
   readonly esPropia = computed(() => this.detalle()?.nombreUsuario?.toLowerCase() === this.auth.username().toLowerCase());
 
   ngOnInit(): void {
     this.iniciarConsultaDni();
+    this.cargarSolicitudesAcceso();
     if (this.auth.can('USUARIOS_CREAR'))
       this.http.get<RolAsignable[]>('/api/v1/usuarios/roles').subscribe({
         next: roles => {
@@ -463,6 +478,37 @@ export class UsuariosPage implements OnInit {
         this.irPagina(this.cuentas()?.pagina ?? 0);
       },
       error: err => { this.errorEstado.set(apiError(err)); this.cambiando.set(false); this.confirmando.set(false); }
+    });
+  }
+
+  // ---------- Solicitudes de recuperación de acceso ----------
+  cargarSolicitudesAcceso(): void {
+    if (!this.auth.can('USUARIOS_CREAR')) return;
+    this.http.get<SolicitudAcceso[]>('/api/v1/solicitudes-acceso').subscribe({
+      next: lista => this.solicitudesAcceso.set(lista),
+      error: () => { /* La bandeja es complementaria: la página sigue disponible. */ }
+    });
+  }
+  abrirBandeja(): void { this.errorBandeja.set(''); this.aprobado.set(null); this.bandejaAbierta.set(true); }
+  cerrarBandeja(): void { if (this.atendiendo() === null) { this.bandejaAbierta.set(false); this.aprobado.set(null); } }
+  aprobarSolicitud(s: SolicitudAcceso): void {
+    if (this.atendiendo() !== null) return;
+    this.atendiendo.set(s.id); this.errorBandeja.set(''); this.aprobado.set(null); this.claveCopiada.set(false);
+    this.http.post<Aprobacion>(`/api/v1/solicitudes-acceso/${s.id}/aprobar`, {}).subscribe({
+      next: resultado => {
+        this.atendiendo.set(null); this.aprobado.set({ nombre: s.nombreCompleto, resultado });
+        this.solicitudesAcceso.update(l => l.filter(x => x.id !== s.id));
+      },
+      error: err => { this.atendiendo.set(null); this.errorBandeja.set(apiError(err)); this.cargarSolicitudesAcceso(); }
+    });
+  }
+  rechazarSolicitud(s: SolicitudAcceso): void {
+    if (this.atendiendo() !== null) return;
+    if (!window.confirm(`¿Rechazar la solicitud de ${s.nombreCompleto}? Su contraseña no cambiará.`)) return;
+    this.atendiendo.set(s.id); this.errorBandeja.set(''); this.aprobado.set(null);
+    this.http.post(`/api/v1/solicitudes-acceso/${s.id}/rechazar`, {}).subscribe({
+      next: () => { this.atendiendo.set(null); this.solicitudesAcceso.update(l => l.filter(x => x.id !== s.id)); },
+      error: err => { this.atendiendo.set(null); this.errorBandeja.set(apiError(err)); this.cargarSolicitudesAcceso(); }
     });
   }
 
