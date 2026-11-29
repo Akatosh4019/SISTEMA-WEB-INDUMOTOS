@@ -195,6 +195,39 @@ describe('PerfilModalComponent', () => {
     expect(salir).toHaveBeenCalled();
   });
 
+  it('con contraseña temporal abre en Crea tu contraseña y no se puede cerrar', () => {
+    TestBed.configureTestingModule({ imports: [PerfilModalComponent], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const fixture = TestBed.createComponent(PerfilModalComponent);
+    fixture.componentRef.setInput('obligatorio', true);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/auth/perfil').flush(PERFILES['comercial']);
+    fixture.detectChanges();
+    const c = fixture.componentInstance, el = fixture.nativeElement as HTMLElement;
+    const cerrada = vi.fn(); c.cerrar.subscribe(cerrada);
+    expect(c.modo()).toBe('clave');
+    expect(el.textContent).toContain('Crea tu contraseña');
+    expect(el.textContent).toContain('Contraseña temporal');
+    expect(el.querySelector('.pf-cerrar')).toBeNull();
+    c.cerrarVentana(); c.cancelar(); c.alPulsarEscape();
+    expect(cerrada).not.toHaveBeenCalled();
+    expect(c.modo()).toBe('clave');
+    expect(el.textContent).toContain('Hola, María');
+    const guardar = () => el.querySelector<HTMLButtonElement>('.pf-pie button[type=submit]')!;
+    expect(guardar().textContent).toContain('Guardar y continuar');
+    expect(guardar().disabled).toBe(true);
+    c.claveActual = 'Temporal-2026!'; c.claveNueva = 'solominusculas'; c.tocarClave();
+    expect(c.fuerza().nivel).toBe('debil');
+    c.claveNueva = 'MiClaveSegura-2026'; c.confirmarClave = 'MiClaveSegura-2026'; c.tocarClave(); fixture.detectChanges();
+    expect(c.fuerza()).toEqual({ puntos: 4, nivel: 'fuerte', texto: 'Fuerte' });
+    expect(c.listaParaGuardar()).toBe(true);
+    expect(guardar().disabled).toBe(false);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    c.salir();
+    http.expectOne('/api/v1/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+    expect(navegar).toHaveBeenCalledWith('/login');
+  });
+
   it('muestra el error de carga y permite reintentar', () => {
     TestBed.configureTestingModule({ imports: [PerfilModalComponent], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     const fixture = TestBed.createComponent(PerfilModalComponent);

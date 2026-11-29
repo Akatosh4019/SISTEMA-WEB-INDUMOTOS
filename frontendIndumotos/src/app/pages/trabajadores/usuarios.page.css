@@ -47,3 +47,45 @@ tbody tr:hover{background:var(--im-surface-soft)}
 .new-worker{margin-bottom:18px}.account-overlay{overflow-y:auto;overscroll-behavior:contain}.account-detail{max-height:calc(calc(100dvh / var(--im-zoom)) - 40px);min-width:0;overflow-wrap:anywhere}
 .edit-worker{margin:15px 0}.worker-edit{margin:8px 0 20px;padding:18px;border:1px solid var(--im-border);border-radius:11px;background:var(--im-surface-soft)}.worker-edit h3{margin-top:0}.worker-edit .hint{margin:0 0 12px}
 @media(max-width:600px){.account-overlay{align-items:end;padding:0}.account-detail{width:100%;max-height:calc(100dvh / var(--im-zoom));border-radius:18px 18px 0 0;padding:20px max(18px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}.account-detail .accounts-head{flex-direction:row;align-items:start}.store-assignment{display:grid;grid-template-columns:1fr}.store-assignment select{min-width:0}.accounts-panel thead{display:none}.accounts-panel table,.accounts-panel tbody,.accounts-panel tr,.accounts-panel td{display:block;width:100%}.accounts-panel tbody tr{margin:10px 0;padding:8px 12px;border:1px solid var(--im-border);border-radius:10px}.accounts-panel td{display:flex!important;justify-content:space-between;gap:12px;padding:7px 2px;border:0;text-align:right}.accounts-panel td:before{content:attr(data-label);font-size:12px;color:var(--im-text-muted);font-weight:700;text-align:left}.accounts-panel .row-action{justify-content:flex-end}.accounts-panel .row-action:before{display:none}.accounts-panel .no-results{display:block!important;text-align:center}}
+.worker-actions{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}.worker-actions .edit-worker{margin:0;display:inline-flex;align-items:center;gap:6px}
+
+/* Restablecer contraseña: tarjeta dentro de la ficha */
+.reset-card{display:flex;flex-direction:column;gap:12px;margin:4px 0 20px;padding:20px;border:1px solid var(--im-border);border-radius:14px;background:var(--im-card);box-shadow:0 6px 22px rgba(16,42,73,.06)}
+.reset-head{display:flex;gap:12px;align-items:flex-start}
+.reset-badge{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:var(--im-fill-primary);color:var(--im-on-fill)}
+.reset-head h3{margin:0 0 3px!important;font-size:16px!important}
+.reset-head p{margin:0;font-size:13px;line-height:1.5;color:var(--im-text-muted)}
+.reset-head strong{color:var(--im-ink)}
+.reset-steps{display:grid;gap:7px;margin:0;padding:12px 14px;list-style:none;border-radius:10px;background:var(--im-surface-soft);font-size:13px;line-height:1.45;color:var(--im-text-secondary)}
+.reset-steps li{display:flex;gap:10px;align-items:flex-start}
+.reset-steps span{flex:none;display:grid;place-items:center;width:20px;height:20px;margin-top:-1px;border-radius:50%;background:var(--im-navy-100);color:var(--im-navy-700);font-size:11px;font-weight:800}
+.reset-label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+.reset-label label{margin:0!important}
+.reset-card .reset-link{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:4px 8px;border:0;border-radius:7px;background:transparent;color:var(--im-navy-700);font-size:13px;font-weight:700;cursor:pointer}
+.reset-card .reset-link:hover:not(:disabled){background:var(--im-navy-50)}
+.reset-field{display:flex;align-items:center;height:46px;padding-right:4px;border:1px solid var(--im-border-strong);border-radius:10px;background:var(--im-card);transition:border-color .15s,box-shadow .15s}
+.reset-field:focus-within{border-color:var(--im-navy-700);box-shadow:var(--im-input-ring)}
+.reset-field--error,.reset-field--error:focus-within{border-color:var(--im-danger);box-shadow:0 0 0 3px var(--im-danger-bg)}
+.reset-field input{flex:1;min-width:0;height:100%;margin:0!important;padding:0 12px!important;border:0!important;outline:none;box-shadow:none!important;background:transparent!important;font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important;font-size:15px!important;letter-spacing:.04em;color:var(--im-ink)}
+.reset-card .reset-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;min-height:0;padding:0;border:0;border-radius:8px;background:transparent;color:var(--im-text-muted);cursor:pointer}
+.reset-card .reset-icon:hover:not(:disabled){background:var(--im-navy-50);color:var(--im-navy-700)}
+.reset-card .reset-icon:disabled{opacity:.4;cursor:not-allowed}
+.reset-meter{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:-4px}
+.reset-meter i{height:4px;border-radius:3px;background:var(--im-navy-100);transition:background .2s}
+.reset-meter i.on{background:var(--im-success)}
+.reset-rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin:0;padding:0;list-style:none;font-size:12.5px}
+.reset-rules li{display:flex;align-items:center;gap:7px;color:var(--im-text-muted)}
+.reset-rules li svg{flex:none;color:var(--im-text-subtle)}
+.reset-rules li.ok{color:var(--im-success)}
+.reset-rules li.ok svg{color:var(--im-success)}
+.reset-alert{display:flex;gap:9px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:10px;background:var(--im-warning-bg);color:var(--im-warning);font-size:13px;line-height:1.45}
+.reset-alert svg{flex:none;margin-top:1px}
+.reset-alert--error{background:var(--im-danger-bg);color:var(--im-danger)}
+.reset-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--im-border)}
+.reset-card .reset-btn{min-height:40px;padding:0 16px;border:1px solid var(--im-border-strong);border-radius:9px;background:var(--im-card);color:var(--im-navy-700);font-size:14px;font-weight:700;cursor:pointer}
+.reset-card .reset-btn:hover:not(:disabled){background:var(--im-navy-50)}
+.reset-card .reset-btn--primario{border-color:var(--im-fill-primary);background:var(--im-fill-primary);color:var(--im-on-fill)}
+.reset-card .reset-btn--primario:hover:not(:disabled){background:var(--im-fill-primary-strong)}
+.reset-card .reset-btn--peligro,.reset-card .reset-btn--peligro:hover:not(:disabled){border-color:var(--im-danger);background:var(--im-danger);color:#fff}
+.reset-card .reset-btn:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:600px){.reset-card{padding:16px}.reset-rules{grid-template-columns:1fr}.reset-actions{flex-direction:column-reverse}.reset-card .reset-btn{width:100%}}

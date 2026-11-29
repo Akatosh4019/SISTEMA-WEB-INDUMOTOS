@@ -67,7 +67,8 @@ const NAV: NavSection[] = [
   styleUrl: './shell.page.css'
 })
 export class ShellPage {
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
+  readonly claveTemporal = computed(() => !!this.auth.access()?.debeCambiarClave);
   private readonly router = inject(Router);
 
   readonly menuOpen = signal(false);

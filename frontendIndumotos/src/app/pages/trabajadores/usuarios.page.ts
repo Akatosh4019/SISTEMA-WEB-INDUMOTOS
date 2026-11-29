@@ -9,7 +9,9 @@ import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 import { roleName } from '../../core/roles';
 
-import { LucideArrowRight, LucideUserRound, LucideX } from '@lucide/angular';
+import { LucideArrowRight, LucideCheck, LucideCircle, LucideCircleAlert, LucideCopy, LucideCopyCheck, LucideEye, LucideEyeOff, LucideKeyRound,
+  LucideTriangleAlert, LucideUserRound, LucideWandSparkles, LucideX } from '@lucide/angular';
+import { ReglaClave, cumpleComposicion, generarClaveTemporal, reglasDeComposicion } from '../../core/clave';
 interface UsuarioCreado { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; }
 interface Tienda { id: number; nombre: string; tipo: string; }
 /** Rol activo de Roles y permisos que se puede asignar a una cuenta nueva. */
@@ -27,7 +29,8 @@ export interface DetalleCuenta {
 
 @Component({
   selector: 'app-usuarios-page',
-  imports: [FormsModule, DatePipe, LucideX, LucideUserRound, LucideArrowRight],
+  imports: [FormsModule, DatePipe, LucideX, LucideUserRound, LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound,
+    LucideCheck, LucideCircle, LucideCircleAlert, LucideCopy, LucideCopyCheck, LucideTriangleAlert, LucideWandSparkles],
   template: `<div class="form-page">
     <div class="eyebrow">PERSONAL</div><h1>Trabajadores</h1>
     <p class="lead">Consulta al personal y sus cuentas de acceso desde un solo lugar. Abre cada ficha para ver o editar sus datos.</p>
@@ -70,7 +73,37 @@ export interface DetalleCuenta {
           <div class="detail-row"><span>Estado</span><strong><span class="account-state" [class.inactive]="cuenta.estado !== 'ACTIVO'">{{cuenta.estado}}</span></strong></div>
           <div class="detail-row"><span>Rol</span><strong>{{cuenta.rolNombre || nombreRol(cuenta.rolCodigo)}}</strong></div>
           <div class="detail-row"><span>Tienda</span><strong>{{cuenta.tiendaNombre || 'Sin tienda asignada'}}</strong></div>
-          @if (auth.can('USUARIOS_CREAR')) { <button type="button" class="secondary edit-worker" (click)="abrirEdicion(cuenta.id)" [disabled]="guardandoDatos()">Editar datos del trabajador</button> }
+          @if (auth.can('USUARIOS_CREAR')) { <div class="worker-actions"><button type="button" class="secondary edit-worker" (click)="abrirEdicion(cuenta.id)" [disabled]="guardandoDatos()">Editar datos y usuario</button>
+            @if (puedeRestablecer(cuenta.id) && !restableciendo()) { <button type="button" class="secondary edit-worker" (click)="abrirRestablecer()"><svg lucideKeyRound [size]="16"></svg> Restablecer contraseña</button> }</div> }
+          @if (mensajeClave()) { <p class="message success" role="status">{{mensajeClave()}}</p> }
+          @if (restableciendo()) { <form class="reset-card" (ngSubmit)="confirmandoClave() ? restablecerClave(cuenta.id) : pedirRestablecer()" novalidate aria-labelledby="resetTitulo">
+            <header class="reset-head">
+              <span class="reset-badge" aria-hidden="true"><svg lucideKeyRound [size]="18"></svg></span>
+              <div><h3 id="resetTitulo">Restablecer contraseña</h3><p>Asigna una contraseña temporal a <strong>{{cuenta.nombreCompleto}}</strong> (&#64;{{cuenta.nombreUsuario}}).</p></div>
+            </header>
+            <ol class="reset-steps">
+              <li><span>1</span>Sus sesiones abiertas se cerrarán y su contraseña actual dejará de funcionar.</li>
+              <li><span>2</span>Entrégale la contraseña temporal en persona o por un medio privado.</li>
+              <li><span>3</span>Al ingresar, el sistema le pedirá crear una contraseña propia.</li>
+            </ol>
+            <div class="reset-label"><label for="claveTemporal">Contraseña temporal</label>
+              <button type="button" class="reset-link" (click)="generarTemporal()" [disabled]="guardandoClave()"><svg lucideWandSparkles [size]="15"></svg>Generar segura</button></div>
+            <div class="reset-field" [class.reset-field--error]="!!errorClave()">
+              <input id="claveTemporal" name="claveTemporal" [type]="verTemporal() ? 'text' : 'password'" maxlength="100" autocomplete="new-password" spellcheck="false" autocapitalize="off" aria-describedby="resetReglas" [(ngModel)]="claveTemporal" (ngModelChange)="alEscribirTemporal()" />
+              <button type="button" class="reset-icon" (click)="verTemporal.set(!verTemporal())" [attr.aria-label]="verTemporal() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verTemporal()" [title]="verTemporal() ? 'Ocultar' : 'Mostrar'">@if (verTemporal()) { <svg lucideEyeOff [size]="18"></svg> } @else { <svg lucideEye [size]="18"></svg> }</button>
+              <button type="button" class="reset-icon" (click)="copiarTemporal()" [disabled]="!claveTemporal" [attr.aria-label]="copiada() ? 'Contraseña copiada' : 'Copiar contraseña'" [title]="copiada() ? 'Copiada' : 'Copiar'">@if (copiada()) { <svg lucideCopyCheck [size]="18"></svg> } @else { <svg lucideCopy [size]="18"></svg> }</button>
+            </div>
+            <div class="reset-meter" aria-hidden="true">@for (paso of [1,2,3,4,5,6]; track paso) { <i [class.on]="reglasCumplidas() >= paso"></i> }</div>
+            <ul class="reset-rules" id="resetReglas" aria-label="Reglas de la contraseña">
+              @for (regla of reglasTemporal(); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{regla.texto}}</li> }
+            </ul>
+            @if (errorClave()) { <p class="reset-alert reset-alert--error" role="alert"><svg lucideCircleAlert [size]="16"></svg>{{errorClave()}}</p> }
+            @if (confirmandoClave()) { <p class="reset-alert" role="status"><svg lucideTriangleAlert [size]="16"></svg><span>¿Confirmas restablecer la contraseña de <strong>&#64;{{cuenta.nombreUsuario}}</strong>? Su contraseña actual dejará de funcionar de inmediato.</span></p> }
+            <footer class="reset-actions">
+              <button type="button" class="reset-btn" (click)="cancelarRestablecer()" [disabled]="guardandoClave()">Cancelar</button>
+              <button type="submit" class="reset-btn reset-btn--primario" [class.reset-btn--peligro]="confirmandoClave()" [disabled]="guardandoClave() || !claveTemporal">{{guardandoClave() ? 'Guardando…' : confirmandoClave() ? 'Sí, restablecer' : 'Restablecer contraseña'}}</button>
+            </footer>
+          </form> }
           @if (editandoDatos()) { <form class="worker-edit" (ngSubmit)="guardarDatos(cuenta.id)" #editor="ngForm"><h3>Datos del trabajador y acceso</h3>
             <label for="editarNombre">Nombre completo</label><input id="editarNombre" name="editarNombre" [(ngModel)]="datosForm.nombreCompleto" required maxlength="180" />
             <label for="editarUsuario">Usuario</label><input id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" />
@@ -142,6 +175,55 @@ export class UsuariosPage implements OnInit {
   readonly editandoDatos = signal(false);
   readonly guardandoDatos = signal(false);
   datosForm = {nombreCompleto:'', nombreUsuario:'', documento:'', telefono:''};
+  // Restablecer contraseña: Administración asigna una temporal que la persona debe cambiar al ingresar.
+  readonly restableciendo = signal(false);
+  readonly confirmandoClave = signal(false);
+  readonly guardandoClave = signal(false);
+  readonly verTemporal = signal(false);
+  readonly errorClave = signal('');
+  readonly mensajeClave = signal('');
+  readonly copiada = signal(false);
+  private temporizadorCopia?: ReturnType<typeof setTimeout>;
+  claveTemporal = '';
+
+  /** La propia contraseña se cambia desde Mi perfil, no desde la ficha. */
+  puedeRestablecer(id: number): boolean { return this.auth.can('USUARIOS_CREAR') && this.auth.access()?.usuarioId !== id; }
+  abrirRestablecer(): void { this.limpiarRestablecer(); this.restableciendo.set(true); }
+  cancelarRestablecer(): void { if (!this.guardandoClave()) this.limpiarRestablecer(); }
+  private limpiarRestablecer(): void {
+    this.restableciendo.set(false); this.confirmandoClave.set(false); this.verTemporal.set(false);
+    this.errorClave.set(''); this.mensajeClave.set(''); this.claveTemporal = ''; this.copiada.set(false);
+  }
+  reglasTemporal(): ReglaClave[] { return reglasDeComposicion(this.claveTemporal); }
+  reglasCumplidas(): number { return this.reglasTemporal().filter(regla => regla.ok).length; }
+  alEscribirTemporal(): void { this.confirmandoClave.set(false); this.errorClave.set(''); this.copiada.set(false); }
+  generarTemporal(): void {
+    this.claveTemporal = generarClaveTemporal();
+    this.verTemporal.set(true); this.alEscribirTemporal();
+  }
+  copiarTemporal(): void {
+    if (!this.claveTemporal) return;
+    navigator.clipboard?.writeText(this.claveTemporal).then(
+      () => { this.copiada.set(true); clearTimeout(this.temporizadorCopia); this.temporizadorCopia = setTimeout(() => this.copiada.set(false), 2000); },
+      () => this.errorClave.set('No se pudo copiar. Selecciona la contraseña y cópiala manualmente.'));
+  }
+  pedirRestablecer(): void {
+    if (!cumpleComposicion(this.claveTemporal)) {
+      this.errorClave.set('La contraseña temporal aún no cumple todas las reglas. Usa "Generar segura" para crear una válida.'); return;
+    }
+    this.confirmandoClave.set(true);
+  }
+  restablecerClave(id: number): void {
+    if (this.guardandoClave()) return;
+    this.guardandoClave.set(true); this.errorClave.set('');
+    this.http.put<void>(`/api/v1/usuarios/${id}/clave`, { claveTemporal: this.claveTemporal }).subscribe({
+      next: () => {
+        this.guardandoClave.set(false); this.limpiarRestablecer();
+        this.mensajeClave.set('Contraseña temporal asignada. Entrégala de forma privada: deberá cambiarla al ingresar.');
+      },
+      error: err => { this.guardandoClave.set(false); this.confirmandoClave.set(false); this.errorClave.set(apiError(err)); }
+    });
+  }
   readonly tiendas = signal<Tienda[]>([]);
   readonly asignandoTienda = signal(false);
   tiendaDetalle = 0;
@@ -179,6 +261,7 @@ export class UsuariosPage implements OnInit {
   cerrarNuevo(): void { if (!this.busy()) { this.nuevoAbierto.set(false); this.error.set(''); this.form.clave = ''; } }
 
   verDetalle(id: number): void {
+    this.limpiarRestablecer();
     this.editandoDatos.set(false);
     this.seleccionId.set(id); this.detalle.set(null); this.historial.set([]); this.detalleCargando.set(true);
     this.errorDetalle.set(''); this.errorEstado.set(''); this.mensajeEstado.set('');
@@ -203,7 +286,7 @@ export class UsuariosPage implements OnInit {
       error: err => { this.guardandoDatos.set(false); this.errorDetalle.set(apiError(err)); }
     });
   }
-  @HostListener('document:keydown.escape') cerrarDetalle(): void { this.cerrarNuevo(); this.seleccionId.set(null); this.detalle.set(null); this.historial.set([]); this.confirmando.set(false); }
+  @HostListener('document:keydown.escape') cerrarDetalle(): void { this.limpiarRestablecer(); this.cerrarNuevo(); this.seleccionId.set(null); this.detalle.set(null); this.historial.set([]); this.confirmando.set(false); }
   pedirConfirmacion(): void {
     this.errorEstado.set('');
     if (!this.motivo.trim()) { this.errorEstado.set('Escribe el motivo del cambio.'); return; }

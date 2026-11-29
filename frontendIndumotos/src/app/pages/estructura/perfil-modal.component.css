@@ -112,3 +112,39 @@
   .pf-pie .pf-btn { flex: 1 1 auto; }
   .pf-pie .pf-btn--fantasma { flex: 0 0 auto; }
 }
+
+/* Crear / cambiar contraseña: pasos, fortaleza y reglas */
+.pf-formulario--clave { gap: 12px; }
+.pf-ventana--clave { height: min(820px, calc(100dvh / var(--im-zoom) - 40px)); }
+.pf-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pf-bienvenida { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--im-info-bg);
+  border-radius: var(--im-radius-md); background: linear-gradient(135deg, var(--im-info-bg), var(--im-surface-soft)); }
+.pf-bienvenida-icono { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px;
+  background: var(--im-fill-primary); color: var(--im-on-fill); }
+.pf-bienvenida strong { display: block; font-size: 14.5px; color: var(--im-ink); }
+.pf-bienvenida p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--im-text-secondary); }
+.pf-paso { display: grid; gap: 5px; padding: 12px 16px; border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-card); }
+.pf-paso label { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--im-text-secondary); }
+.pf-paso-titulo { display: flex; align-items: center; gap: 9px; margin: 0 0 4px; font-size: 13.5px; font-weight: 800; color: var(--im-ink); }
+.pf-paso-num { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--im-navy-100);
+  color: var(--im-navy-700); font-size: 11.5px; font-weight: 800; transition: background .2s, color .2s; }
+.pf-paso-num.ok { background: var(--im-success); color: #fff; }
+.pf-campo-icono { display: grid; place-items: center; padding-left: 12px; color: var(--im-text-subtle); }
+.pf-campo-icono + input { padding-left: 9px; }
+.pf-campo--ok { border-color: var(--im-success); }
+.pf-fuerza { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.pf-medidor { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.pf-medidor i { height: 5px; border-radius: 3px; background: var(--im-navy-100); transition: background .2s; }
+.pf-medidor[data-nivel="debil"] i.on { background: var(--im-danger); }
+.pf-medidor[data-nivel="media"] i.on { background: var(--im-warning); }
+.pf-medidor[data-nivel="fuerte"] i.on { background: var(--im-success); }
+.pf-fuerza-texto { min-width: 74px; text-align: right; font-size: 12px; font-weight: 700; color: var(--im-text-subtle); }
+.pf-fuerza-texto[data-nivel="debil"] { color: var(--im-danger); }
+.pf-fuerza-texto[data-nivel="media"] { color: var(--im-warning); }
+.pf-fuerza-texto[data-nivel="fuerte"] { color: var(--im-success); }
+.pf-fuerza-texto[data-nivel="vacia"] { font-weight: 500; }
+.pf-reglas-grupos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; padding-top: 12px; border-top: 1px dashed var(--im-border); }
+.pf-reglas-grupos .pf-reglas { grid-template-columns: 1fr; gap: 5px; margin: 6px 0 0; }
+.pf-reglas-titulo { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--im-text-subtle); }
+.pf-formulario--clave .pf-nota { margin: 0; }
+@media (max-width: 600px) { .pf-reglas-grupos { grid-template-columns: 1fr; } }

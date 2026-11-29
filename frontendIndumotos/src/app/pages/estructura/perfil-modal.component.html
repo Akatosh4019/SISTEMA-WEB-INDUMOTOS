@@ -1,5 +1,5 @@
 <div class="pf-fondo" (click)="cerrarVentana()">
-  <section class="pf-ventana" role="dialog" aria-modal="true" aria-labelledby="pf-titulo" (click)="$event.stopPropagation()">
+  <section class="pf-ventana" [class.pf-ventana--clave]="modo() === 'clave'" role="dialog" aria-modal="true" aria-labelledby="pf-titulo" (click)="$event.stopPropagation()">
     <div class="pf-franja" aria-hidden="true"></div>
 
     @if (cargando()) {
@@ -16,7 +16,7 @@
       <header class="pf-cabecera">
         <div class="pf-avatar" aria-hidden="true">{{ iniciales() }}</div>
         <div class="pf-identidad">
-          <span class="pf-etiqueta">{{ modo() === 'datos' ? 'Editar datos' : modo() === 'clave' ? 'Cambiar contraseña' : 'Mi perfil' }}</span>
+          <span class="pf-etiqueta">{{ obligatorio() ? 'Crea tu contraseña' : modo() === 'datos' ? 'Editar datos' : modo() === 'clave' ? 'Cambiar contraseña' : 'Mi perfil' }}</span>
           <h2 id="pf-titulo">{{ p.nombreCompleto }}</h2>
           <p class="pf-usuario">&#64;{{ p.nombreUsuario }}</p>
           <div class="pf-insignias">
@@ -26,7 +26,9 @@
             }
           </div>
         </div>
-        <button type="button" class="pf-cerrar" aria-label="Cerrar" [disabled]="guardando()" (click)="cerrarVentana()"><svg lucideX [size]="18"></svg></button>
+        @if (!obligatorio()) {
+          <button type="button" class="pf-cerrar" aria-label="Cerrar" [disabled]="guardando()" (click)="cerrarVentana()"><svg lucideX [size]="18"></svg></button>
+        }
       </header>
 
       <div class="pf-cuerpo">
@@ -112,37 +114,82 @@
           }
 
           @case ('clave') {
-            <form id="pf-form-clave" class="pf-formulario" (ngSubmit)="guardarClave()" novalidate>
-              <label for="pf-clave-actual">Contraseña actual</label>
-              <div class="pf-campo">
-                <input id="pf-clave-actual" name="claveActual" [type]="verClave()['actual'] ? 'text' : 'password'" [(ngModel)]="claveActual" (ngModelChange)="tocarClave()" autocomplete="current-password">
-                <button type="button" class="pf-ojo" [attr.aria-label]="verClave()['actual'] ? 'Ocultar' : 'Mostrar'" (click)="alternarVer('actual')">
-                  @if (verClave()['actual']) { <svg lucideEyeOff [size]="16"></svg> } @else { <svg lucideEye [size]="16"></svg> }
-                </button>
-              </div>
+            <form id="pf-form-clave" class="pf-formulario pf-formulario--clave" (ngSubmit)="guardarClave()" novalidate>
+              @if (obligatorio()) {
+                <div class="pf-bienvenida">
+                  <span class="pf-bienvenida-icono" aria-hidden="true"><svg lucideShieldCheck [size]="20"></svg></span>
+                  <div>
+                    <strong>Hola, {{ primerNombre() }}. Protege tu cuenta</strong>
+                    <p>Administración te asignó una contraseña temporal. Crea una contraseña propia que solo tú conozcas para empezar a usar Indumotos.</p>
+                  </div>
+                </div>
+              }
 
-              <label for="pf-clave-nueva">Contraseña nueva</label>
-              <div class="pf-campo">
-                <input id="pf-clave-nueva" name="claveNueva" [type]="verClave()['nueva'] ? 'text' : 'password'" [(ngModel)]="claveNueva" (ngModelChange)="tocarClave()" maxlength="100" autocomplete="new-password">
-                <button type="button" class="pf-ojo" [attr.aria-label]="verClave()['nueva'] ? 'Ocultar' : 'Mostrar'" (click)="alternarVer('nueva')">
-                  @if (verClave()['nueva']) { <svg lucideEyeOff [size]="16"></svg> } @else { <svg lucideEye [size]="16"></svg> }
-                </button>
-              </div>
+              <section class="pf-paso" aria-labelledby="pf-paso-1">
+                <h4 id="pf-paso-1" class="pf-paso-titulo">
+                  @if (obligatorio()) { <span class="pf-paso-num" [class.ok]="!!claveActual">@if (claveActual) { <svg lucideCheck [size]="12"></svg> } @else { 1 }</span> }
+                  {{ obligatorio() ? 'Ingresa tu contraseña temporal' : 'Confirma tu contraseña actual' }}
+                </h4>
+                <label for="pf-clave-actual" class="pf-oculto">{{ obligatorio() ? 'Contraseña temporal' : 'Contraseña actual' }}</label>
+                <div class="pf-campo">
+                  <span class="pf-campo-icono" aria-hidden="true"><svg lucideKeyRound [size]="16"></svg></span>
+                  <input id="pf-clave-actual" name="claveActual" [type]="verClave()['actual'] ? 'text' : 'password'" [(ngModel)]="claveActual" (ngModelChange)="tocarClave()" autocomplete="current-password" [placeholder]="obligatorio() ? 'La que te entregó Administración' : 'Tu contraseña actual'">
+                  <button type="button" class="pf-ojo" [attr.aria-label]="verClave()['actual'] ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="alternarVer('actual')">
+                    @if (verClave()['actual']) { <svg lucideEyeOff [size]="16"></svg> } @else { <svg lucideEye [size]="16"></svg> }
+                  </button>
+                </div>
+              </section>
 
-              <label for="pf-clave-confirmar">Confirmar contraseña nueva</label>
-              <div class="pf-campo">
-                <input id="pf-clave-confirmar" name="confirmarClave" [type]="verClave()['confirmar'] ? 'text' : 'password'" [(ngModel)]="confirmarClave" (ngModelChange)="tocarClave()" maxlength="100" autocomplete="new-password">
-                <button type="button" class="pf-ojo" [attr.aria-label]="verClave()['confirmar'] ? 'Ocultar' : 'Mostrar'" (click)="alternarVer('confirmar')">
-                  @if (verClave()['confirmar']) { <svg lucideEyeOff [size]="16"></svg> } @else { <svg lucideEye [size]="16"></svg> }
-                </button>
-              </div>
+              <section class="pf-paso" aria-labelledby="pf-paso-2">
+                <h4 id="pf-paso-2" class="pf-paso-titulo">
+                  @if (obligatorio()) { <span class="pf-paso-num" [class.ok]="listaParaGuardar()">@if (listaParaGuardar()) { <svg lucideCheck [size]="12"></svg> } @else { 2 }</span> }
+                  Crea tu contraseña nueva
+                </h4>
+                <label for="pf-clave-nueva">Contraseña nueva</label>
+                <div class="pf-campo">
+                  <span class="pf-campo-icono" aria-hidden="true"><svg lucideLock [size]="16"></svg></span>
+                  <input id="pf-clave-nueva" name="claveNueva" [type]="verClave()['nueva'] ? 'text' : 'password'" [(ngModel)]="claveNueva" (ngModelChange)="tocarClave()" maxlength="100" autocomplete="new-password" aria-describedby="pf-fuerza pf-reglas-clave">
+                  <button type="button" class="pf-ojo" [attr.aria-label]="verClave()['nueva'] ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="alternarVer('nueva')">
+                    @if (verClave()['nueva']) { <svg lucideEyeOff [size]="16"></svg> } @else { <svg lucideEye [size]="16"></svg> }
+                  </button>
+                </div>
+                <div class="pf-fuerza" id="pf-fuerza" aria-live="polite">
+                  <div class="pf-medidor" [attr.data-nivel]="fuerza().nivel" aria-hidden="true">@for (barra of [1, 2, 3, 4]; track barra) { <i [class.on]="fuerza().puntos >= barra"></i> }</div>
+                  <span class="pf-fuerza-texto" [attr.data-nivel]="fuerza().nivel">{{ fuerza().texto }}</span>
+                </div>
 
-              <ul class="pf-reglas">
-                <li [class.ok]="reglasClave().largo">@if (reglasClave().largo) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }De 12 a 100 caracteres</li>
-                <li [class.ok]="reglasClave().distinta">@if (reglasClave().distinta) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }Distinta de la actual</li>
-                <li [class.ok]="reglasClave().coincide">@if (reglasClave().coincide) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }La confirmación coincide</li>
-              </ul>
-              <p class="pf-nota"><svg lucideInfo [size]="15"></svg>Al cambiarla se cerrará tu sesión y deberás ingresar con la contraseña nueva.</p>
+                <label for="pf-clave-confirmar">Repite la contraseña nueva</label>
+                <div class="pf-campo" [class.pf-campo--ok]="reglasClave().coincide">
+                  <span class="pf-campo-icono" aria-hidden="true"><svg lucideLock [size]="16"></svg></span>
+                  <input id="pf-clave-confirmar" name="confirmarClave" [type]="verClave()['confirmar'] ? 'text' : 'password'" [(ngModel)]="confirmarClave" (ngModelChange)="tocarClave()" maxlength="100" autocomplete="new-password">
+                  <button type="button" class="pf-ojo" [attr.aria-label]="verClave()['confirmar'] ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="alternarVer('confirmar')">
+                    @if (verClave()['confirmar']) { <svg lucideEyeOff [size]="16"></svg> } @else { <svg lucideEye [size]="16"></svg> }
+                  </button>
+                </div>
+
+                <div class="pf-reglas-grupos" id="pf-reglas-clave">
+                  <div>
+                    <span class="pf-reglas-titulo">Obligatorio</span>
+                    <ul class="pf-reglas">
+                      <li [class.ok]="reglasClave().largo">@if (reglasClave().largo) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }De 12 a 100 caracteres</li>
+                      <li [class.ok]="reglasClave().distinta">@if (reglasClave().distinta) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }{{ obligatorio() ? 'Distinta de la temporal' : 'Distinta de la actual' }}</li>
+                      <li [class.ok]="reglasClave().coincide">@if (reglasClave().coincide) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }Ambas contraseñas coinciden</li>
+                    </ul>
+                  </div>
+                  <div>
+                    <span class="pf-reglas-titulo">Recomendado</span>
+                    <ul class="pf-reglas">
+                      @for (regla of composicion(); track regla.clave) {
+                        <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }{{ regla.texto }}</li>
+                      }
+                    </ul>
+                  </div>
+                </div>
+              </section>
+
+              <p class="pf-nota"><svg lucideLock [size]="15"></svg>{{ obligatorio()
+                ? 'Tu contraseña es personal: ni Administración podrá verla. Al guardarla ingresarás de nuevo con ella.'
+                : 'Al cambiarla se cerrará tu sesión y deberás ingresar con la contraseña nueva.' }}</p>
             </form>
           }
         }
@@ -156,9 +203,13 @@
             <button type="button" class="pf-btn pf-btn--primario" (click)="editarDatos()"><svg lucidePencil [size]="15"></svg>Editar datos</button>
           }
         } @else {
-          <button type="button" class="pf-btn pf-btn--fantasma" [disabled]="guardando()" (click)="cancelar()"><svg lucideArrowLeft [size]="15"></svg>Cancelar</button>
-          <button type="submit" class="pf-btn pf-btn--primario" [attr.form]="modo() === 'datos' ? 'pf-form-datos' : 'pf-form-clave'" [disabled]="guardando()">
-            {{ guardando() ? 'Guardando…' : modo() === 'datos' ? 'Guardar cambios' : 'Cambiar contraseña' }}
+          @if (obligatorio()) {
+            <button type="button" class="pf-btn pf-btn--fantasma" [disabled]="guardando()" (click)="salir()">Cerrar sesión</button>
+          } @else {
+            <button type="button" class="pf-btn pf-btn--fantasma" [disabled]="guardando()" (click)="cancelar()"><svg lucideArrowLeft [size]="15"></svg>Cancelar</button>
+          }
+          <button type="submit" class="pf-btn pf-btn--primario" [attr.form]="modo() === 'datos' ? 'pf-form-datos' : 'pf-form-clave'" [disabled]="guardando() || (obligatorio() && !listaParaGuardar())">
+            {{ guardando() ? 'Guardando…' : modo() === 'datos' ? 'Guardar cambios' : obligatorio() ? 'Guardar y continuar' : 'Cambiar contraseña' }}
           </button>
         }
       </footer>

@@ -66,9 +66,10 @@
 
     <main class="content" [class.content-llegadas]="isLlegadas()">
       @if (logoutError()) { <p class="shell-alert" role="alert">{{ logoutError() }}</p> }
-      <router-outlet />
+      @if (!claveTemporal()) { <router-outlet /> }
     </main>
   </div>
 
-  @if (profileOpen()) { <app-perfil-modal (cerrar)="profileOpen.set(false)" /> }
+  @if (claveTemporal()) { <app-perfil-modal [obligatorio]="true" /> }
+  @else if (profileOpen()) { <app-perfil-modal (cerrar)="profileOpen.set(false)" /> }
 </div>

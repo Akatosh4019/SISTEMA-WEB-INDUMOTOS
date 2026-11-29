@@ -7,6 +7,8 @@ export interface AccessProfile {
   nombreUsuario: string;
   rolCodigo: string;
   permisos: { codigo: string; permitido: boolean }[];
+  /** Administración asignó una contraseña temporal: hay que reemplazarla antes de usar el sistema. */
+  debeCambiarClave?: boolean;
 }
 
 interface LoginResponse {

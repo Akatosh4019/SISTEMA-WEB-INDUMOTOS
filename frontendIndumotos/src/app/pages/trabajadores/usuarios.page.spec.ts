@@ -60,4 +60,44 @@ describe('UsuariosPage', () => {
     http.expectOne(req=>req.url==='/api/v1/usuarios').flush({items:[],pagina:0,tamano:10,totalElementos:0});
     http.verify();
   });
+
+  it('Administración restablece la contraseña de otro trabajador con una temporal', () => {
+    TestBed.configureTestingModule({imports:[UsuariosPage],providers:[provideHttpClient(),provideHttpClientTesting()]});
+    TestBed.inject(AuthService).access.set({usuarioId:1,nombreUsuario:'admin',rolCodigo:'ADMIN',
+      permisos:[{codigo:'USUARIOS_CREAR',permitido:true}]});
+    const page=TestBed.createComponent(UsuariosPage).componentInstance;
+    const http=TestBed.inject(HttpTestingController);
+    expect(page.puedeRestablecer(1)).toBe(false); // la propia se cambia en Mi perfil
+    expect(page.puedeRestablecer(7)).toBe(true);
+    page.abrirRestablecer();
+    page.claveTemporal='corta';
+    page.pedirRestablecer();
+    expect(page.errorClave()).toContain('no cumple');
+    page.claveTemporal='sinmayuscula-2026'; page.pedirRestablecer();
+    expect(page.confirmandoClave()).toBe(false);
+    expect(page.reglasTemporal().find(r=>r.clave==='mayuscula')?.ok).toBe(false);
+    expect(page.confirmandoClave()).toBe(false);
+    page.generarTemporal();
+    expect(page.claveTemporal).toHaveLength(16);
+    expect(page.reglasCumplidas()).toBe(6);
+    page.pedirRestablecer();
+    expect(page.confirmandoClave()).toBe(true);
+    const temporal=page.claveTemporal;
+    page.restablecerClave(7);
+    const req=http.expectOne('/api/v1/usuarios/7/clave');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({claveTemporal:temporal});
+    req.flush(null,{status:204,statusText:'No Content'});
+    expect(page.restableciendo()).toBe(false);
+    expect(page.claveTemporal).toBe('');
+    expect(page.mensajeClave()).toContain('deberá cambiarla al ingresar');
+  });
+
+  it('sin permiso de Administración no ofrece restablecer contraseñas', () => {
+    TestBed.configureTestingModule({imports:[UsuariosPage],providers:[provideHttpClient(),provideHttpClientTesting()]});
+    TestBed.inject(AuthService).access.set({usuarioId:2,nombreUsuario:'rhuaman',rolCodigo:'INVENTARIOS',
+      permisos:[{codigo:'USUARIOS_CONSULTAR',permitido:true}]});
+    const page=TestBed.createComponent(UsuariosPage).componentInstance;
+    expect(page.puedeRestablecer(7)).toBe(false);
+  });
 });

@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, HostListener, OnDestroy, OnInit, computed, inject, output, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -8,6 +8,7 @@ import {
   LucideInfo, LucideKeyRound, LucideLock, LucidePencil, LucideShieldCheck, LucideTriangleAlert, LucideX
 } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
+import { reglasDeComposicion } from '../../core/clave';
 import { AuthService } from '../../core/auth.service';
 import { documentoEnmascarado, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
 
@@ -45,6 +46,8 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly cerrar = output<void>();
+  /** Contraseña temporal pendiente: la ventana abre en "Cambiar contraseña" y no se puede cerrar. */
+  readonly obligatorio = input(false);
 
   readonly perfil = signal<Perfil | null>(null);
   readonly cargando = signal(true);
@@ -77,7 +80,26 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     };
   });
 
-  ngOnInit(): void { this.cargar(); }
+  readonly primerNombre = computed(() => (this.perfil()?.nombreCompleto ?? '').trim().split(/\s+/)[0] || 'de nuevo');
+  /** Composición recomendada (mayúscula, minúscula, número y símbolo): orienta, la API exige largo y que sea distinta. */
+  readonly composicion = computed(() => {
+    this.cambiosClave();
+    return reglasDeComposicion(this.claveNueva).filter(r => ['mayuscula', 'minuscula', 'numero', 'simbolo'].includes(r.clave));
+  });
+  readonly fuerza = computed(() => {
+    const tipos = this.composicion().filter(r => r.ok).length;
+    if (!this.claveNueva) return { puntos: 0, nivel: 'vacia', texto: 'Escribe tu contraseña nueva' };
+    const puntos = this.reglasClave().largo ? tipos : Math.min(tipos, 1);
+    if (puntos <= 1) return { puntos: Math.max(puntos, 1), nivel: 'debil', texto: 'Débil' };
+    if (puntos < 4) return { puntos, nivel: 'media', texto: 'Aceptable' };
+    return { puntos, nivel: 'fuerte', texto: 'Fuerte' };
+  });
+  readonly listaParaGuardar = computed(() => {
+    const r = this.reglasClave();
+    return !!this.claveActual && r.largo && r.distinta && r.coincide;
+  });
+
+  ngOnInit(): void { if (this.obligatorio()) this.modo.set('clave'); this.cargar(); }
   ngOnDestroy(): void { clearTimeout(this.temporizadorAviso); }
 
   cargar(): void {
@@ -114,8 +136,15 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   }
 
   seguirEditando(): void { this.descartarPara.set(null); }
-  cerrarVentana(): void { this.protegido(() => this.cerrar.emit()); }
-  cancelar(): void { this.protegido(() => this.volverAVer()); }
+  cerrarVentana(): void { if (!this.obligatorio()) this.protegido(() => this.cerrar.emit()); }
+  cancelar(): void { if (!this.obligatorio()) this.protegido(() => this.volverAVer()); }
+
+  /** Con contraseña temporal la única salida, además de cambiarla, es cerrar la sesión. */
+  salir(): void {
+    if (this.guardando()) return;
+    this.auth.closeSession().subscribe({ error: () => this.auth.logout() });
+    void this.router.navigateByUrl('/login');
+  }
 
   @HostListener('document:keydown.escape')
   alPulsarEscape(): void {
