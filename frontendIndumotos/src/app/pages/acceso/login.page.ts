@@ -3,7 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle, LucidePackageCheck,
+  LucideArrowRight, LucideChartColumn, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle, LucidePackageCheck,
   LucideShieldCheck, LucideTriangleAlert, LucideTruck, LucideUserRound
 } from '@lucide/angular';
 import { destinoSeguro } from '../../core/auth.guard';
@@ -18,7 +18,7 @@ export const VERSION_SISTEMA = '1.0';
 
 @Component({
   selector: 'app-login-page',
-  imports: [FormsModule, LogoComponent, RecuperarAccesoComponent, LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound,
+  imports: [FormsModule, LogoComponent, RecuperarAccesoComponent, LucideArrowRight, LucideChartColumn, LucideEye, LucideEyeOff, LucideKeyRound,
     LucideLoaderCircle, LucidePackageCheck, LucideShieldCheck, LucideTriangleAlert, LucideTruck, LucideUserRound],
   templateUrl: './login.page.html',
   styleUrl: './login.page.css'

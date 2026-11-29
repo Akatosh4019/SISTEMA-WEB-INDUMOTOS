@@ -3,18 +3,18 @@
     <div class="brand-lockup"><app-logo class="brand-logo" /></div>
 
     <div class="brand-story">
-      <span class="eyebrow">Operación de inventario</span>
-      <h1>El control empieza<br>con <span class="hl">cada unidad.</span></h1>
-      <p>Registra y consulta la información de motocicletas desde un solo espacio de trabajo.</p>
+      <span class="eyebrow">Sistema de gestión</span>
+      <h1>Cada moto,<br><span class="hl">bajo control.</span></h1>
+      <p>Desde que llega al almacén hasta que se vende: registra, ubica y sigue cada motocicleta en un solo lugar.</p>
 
       <ul class="features">
-        <li><span><svg lucideTruck [size]="18"></svg></span> Llegadas y guías de remisión</li>
-        <li><span><svg lucidePackageCheck [size]="18"></svg></span> Fichas e inventario por chasis</li>
-        <li><span><svg lucideShieldCheck [size]="18"></svg></span> Acceso por roles y permisos</li>
+        <li><span><svg lucideTruck [size]="18"></svg></span> Llegadas, guías y fichas por chasis</li>
+        <li><span><svg lucidePackageCheck [size]="18"></svg></span> Inventario y traslados entre sedes</li>
+        <li><span><svg lucideChartColumn [size]="18"></svg></span> Ventas y reportes de rotación</li>
       </ul>
     </div>
 
-    <div class="brand-footer"><span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i></span> Gestión interna · Acceso para personal autorizado</div>
+    <div class="brand-footer"><span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i></span><span>Uso interno · Solo personal autorizado</span></div>
   </section>
 
   <section class="form-panel">
@@ -70,8 +70,11 @@
       </form>
       }
 
-      <p class="help-text">¿Necesitas ayuda o no tienes una cuenta? Comunícate con Administración de Indumotos.</p>
+      <div class="help-text">
+        <svg lucideShieldCheck [size]="18" aria-hidden="true"></svg>
+        <p><strong>¿No tienes cuenta o necesitas ayuda?</strong> Comunícate con Administración de Indumotos.</p>
+      </div>
     </div>
-    <div class="form-footer">© {{ anio }} Indumotos · Sistema de gestión · v{{ version }}</div>
+    <footer class="form-footer">© {{ anio }} Indumotos · Sistema de gestión · v{{ version }}</footer>
   </section>
 </main>
