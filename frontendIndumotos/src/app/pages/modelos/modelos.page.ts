@@ -16,7 +16,7 @@ import { TiposPanel } from './tipos.panel';
 
 interface Combinacion { marca: string; modelo: string; color: string; }
 /** Combinación tal como la ve Administración: incluye las deshabilitadas. */
-interface CombinacionEstado extends Combinacion { id: number; habilitado: boolean; }
+interface CombinacionEstado extends Combinacion { id: number; activo: boolean; }
 type Rapido = 'todas' | Motorizacion | 'pendientes';
 
 /** Administración → Modelos: marcas, modelos, colores, ficha técnica, fotos y tipos de moto. */
@@ -134,7 +134,7 @@ export class ModelosPage implements OnDestroy {
 
   /** Todas las combinaciones, incluidas las deshabilitadas (solo Administración). */
   cargarCombinaciones(): void {
-    this.http.get<CombinacionEstado[]>('/api/v1/catalogo-motocicletas/administracion').subscribe({
+    this.http.get<CombinacionEstado[]>('/api/v1/catalogo-motocicletas').subscribe({
       next: c => this.combinaciones.set(c),
       error: e => this.errorColores.set(apiError(e))
     });
@@ -171,7 +171,7 @@ export class ModelosPage implements OnDestroy {
       .sort((a, b) => a.color.localeCompare(b.color, 'es') || a.id - b.id);
   }
 
-  deshabilitadosDe(m: ModeloResumen): number { return this.combinacionesDe(m).filter(c => !c.habilitado).length; }
+  deshabilitadosDe(m: ModeloResumen): number { return this.combinacionesDe(m).filter(c => !c.activo).length; }
 
   abrirColores(m: ModeloResumen): void { this.errorColores.set(''); this.coloresDe.set(m); }
   cerrarColores(): void { if (this.cambiando() === null) this.coloresDe.set(null); }
@@ -180,11 +180,11 @@ export class ModelosPage implements OnDestroy {
   cambiarEstadoColor(c: CombinacionEstado): void {
     if (this.cambiando() !== null) return;
     this.cambiando.set(c.id); this.errorColores.set('');
-    this.http.put<CombinacionEstado>(`/api/v1/catalogo-motocicletas/${c.id}/estado`, { habilitado: !c.habilitado }).subscribe({
+    this.http.put<CombinacionEstado>(`/api/v1/catalogo-motocicletas/${c.id}/estado`, { activo: !c.activo }).subscribe({
       next: r => {
         this.combinaciones.update(lista => lista.map(x => x.id === r.id ? r : x));
         this.cambiando.set(null);
-        this.mostrarAviso(`${r.marca} ${r.modelo} · ${r.color} ${r.habilitado ? 'habilitado' : 'deshabilitado'}.`);
+        this.mostrarAviso(`${r.marca} ${r.modelo} · ${r.color} ${r.activo ? 'habilitado' : 'deshabilitado'}.`);
       },
       error: e => { this.cambiando.set(null); this.errorColores.set(apiError(e)); }
     });

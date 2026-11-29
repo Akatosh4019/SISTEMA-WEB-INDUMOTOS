@@ -6,9 +6,11 @@ import { LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoader
 import { AuthService } from '../../core/auth.service';
 import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.component';
 
+import { LogoComponent } from '../../shared/logo/logo.component';
+
 @Component({
   selector: 'app-login-page',
-  imports: [FormsModule, ThemeToggleComponent, LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle,
+  imports: [FormsModule, ThemeToggleComponent, LogoComponent, LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle,
     LucidePackageCheck, LucideShieldCheck, LucideTruck, LucideUserRound],
   templateUrl: './login.page.html',
   styleUrl: './login.page.css'

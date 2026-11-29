@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  LucideArrowUpRight, LucideBike, LucideClipboardList, LucideDynamicIcon, LucideIcon,
+  LucideArrowUpRight, LucideBike, LucideChartColumn, LucideClipboardList, LucideDynamicIcon, LucideIcon,
   LucidePackagePlus, LucideRoute, LucideSearch, LucideShieldCheck, LucideTruck, LucideUserPlus
 } from '@lucide/angular';
 import { AuthService } from '../../core/auth.service';
@@ -25,6 +25,7 @@ const ACTIONS: QuickAction[] = [
   { kicker: 'Preparación', title: 'Atender solicitudes', copy: 'Asigna los chasis y confirma cuando esté todo preparado.', route: '/app/seguimiento', icon: LucideRoute, permissions: ['SOLICITUDES_AVANZAR'] },
   { kicker: 'Consulta', title: 'Inventario de motocicletas', copy: 'Consulta fichas, disponibilidad y diferencias según tu rol.', route: '/app/inventario', icon: LucideSearch, permissions: ['INVENTARIO_CONSULTAR', 'DISPONIBILIDAD_CONSULTAR'] },
   { kicker: 'Administración', title: 'Crear cuenta', copy: 'Registra una cuenta individual para un trabajador autorizado.', route: '/app/usuarios', icon: LucideUserPlus, permissions: ['USUARIOS_CREAR'] },
+  { kicker: 'Reportes', title: 'Ventas y stock', copy: 'Modelos más y menos vendidos, ventas por periodo y stock por modelo.', route: '/app/reportes', icon: LucideChartColumn, permissions: ['REPORTES_CONSULTAR'] },
   { kicker: 'Acceso', title: 'Roles y permisos', copy: 'Consulta y ajusta el acceso de cada cuenta.', route: '/app/permisos', icon: LucideShieldCheck, permissions: ['PERMISOS_ASIGNAR'] }
 ];
 

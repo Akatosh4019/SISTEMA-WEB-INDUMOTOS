@@ -28,9 +28,9 @@
   font-size: var(--im-text-sm); font-weight: 800; letter-spacing: -.04em;
   box-shadow: 0 6px 18px rgba(220, 224, 57, .25);
 }
-.logo-text { display: grid; gap: 2px; }
-.logo-text strong { font-size: var(--im-text-sm); font-weight: 800; letter-spacing: .14em; }
-.logo-text small { font-size: var(--im-text-xs); color: var(--im-navy-300); font-weight: 500; }
+.logo-text { display: grid; gap: 8px; }
+.logo-img { width: 168px; }
+.logo-text small { font-size: var(--im-text-xs); color: var(--im-navy-300); font-weight: 500; letter-spacing: .04em; }
 
 .sidebar-close { display: none; }
 

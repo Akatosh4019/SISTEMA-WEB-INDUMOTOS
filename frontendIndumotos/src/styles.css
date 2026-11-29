@@ -46,3 +46,112 @@ h1,h2,h3{letter-spacing:-.02em}
 .form-page button:not(.tertiary):not(.secondary):hover:not(:disabled){background:var(--im-fill-primary-strong)}
 .form-page button{transition:background .16s,box-shadow .16s}
 .form-page input:hover,.form-page select:hover,.form-page textarea:hover{border-color:var(--im-navy-300)}
+
+/* Estilos TEMPORALES de las pantallas de Luciana (Seguimiento, Solicitudes, Ubicaciones, Reportes).
+   Están limitados a .im-page para no pisar el sistema de diseño (ui.css). Greysi los reemplazará
+   por app-modal, app-filter-bar y las clases de ui.css; cuando ninguna página use .im-page, se borran. */
+.im-page{display:block;max-width:1160px;margin:auto;color:#102a49}
+.im-page .page-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:8px 0 22px}
+.im-page .page-heading p{max-width:720px;margin:6px 0 0;color:#627893;line-height:1.55}
+.im-page .eyebrow{font-size:11px;font-weight:800;letter-spacing:.14em;color:#173c64}
+.im-page h1{font-size:clamp(28px,3vw,36px);margin:8px 0 0;letter-spacing:-.03em}
+.im-page .im-btn{border:0;border-radius:9px;background:#183d66;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:11px 16px;cursor:pointer;white-space:nowrap}
+.im-page .im-btn:hover:not(:disabled){background:#245684}
+.im-page .im-btn:disabled{opacity:.55;cursor:not-allowed}
+.im-page .im-btn.light{background:#eaf0f5;color:#173c64}
+.im-page .im-btn.light:hover:not(:disabled){background:#dce7f0}
+.im-page .im-btn.danger{background:#b5402b}
+.im-page .im-btn.danger:hover:not(:disabled){background:#9a3322}
+.im-page .im-btn.small{padding:7px 11px;font-size:12px}
+.im-page .im-card{background:#fff;border:1px solid #dfe7ef;border-radius:16px;padding:20px;margin:0 0 20px;box-shadow:0 10px 30px #1836560a}
+.im-page .im-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.im-page .im-search{position:relative;flex:1 1 260px}
+.im-page .im-search input{width:100%;padding:11px 12px 11px 36px;border:1px solid #d4dfe9;border-radius:9px;font:inherit;font-size:14px;color:#102a49;background:#fff}
+.im-page .im-search::before{content:"⌕";position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#7d8fa3;font-size:16px}
+.im-page .im-toolbar select{padding:11px 12px;border:1px solid #d4dfe9;border-radius:9px;font:inherit;font-size:14px;color:#102a49;background:#fff}
+.im-page .im-table-wrap{overflow-x:auto;border:1px solid #e3eaf1;border-radius:12px}
+.im-page .im-table{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
+.im-page .im-table th{background:#f5f8fb;color:#52677b;font-size:11px;letter-spacing:.08em;text-transform:uppercase;text-align:left;padding:11px 14px;border-bottom:1px solid #e3eaf1;white-space:nowrap}
+.im-page .im-table td{padding:12px 14px;border-bottom:1px solid #edf2f6;vertical-align:middle;color:#1f3550}
+.im-page .im-table tr:last-child td{border-bottom:0}
+.im-page .im-table tbody tr:hover{background:#fafcfe}
+.im-page .im-table .muted{color:#7d8fa3;font-size:12px}
+.im-page .im-table .actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.im-page .im-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.im-page .im-empty{padding:28px;text-align:center;color:#7d8fa3}
+.im-page .im-badge{display:inline-block;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.02em;background:#eaf1f8;color:#173c64;white-space:nowrap}
+.im-page .im-badge.ok{background:#e7f6ed;color:#1f6b45}
+.im-page .im-badge.off{background:#f1f3f6;color:#6b7686}
+.im-page .im-badge.warn{background:#fff4dc;color:#8a5a00}
+.im-page .im-badge.bad{background:#fdecea;color:#a3321f}
+.im-page .im-badge.info{background:#e8f0fb;color:#1f4f86}
+.im-page .im-pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:14px;color:#627893;font-size:13px}
+.im-page .im-pager .pages{display:flex;gap:6px;align-items:center}
+.im-page .im-form{display:grid;gap:14px}
+.im-page .im-form label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#33475c}
+.im-page .im-form input,.im-page .im-form select,.im-page .im-form textarea{width:100%;padding:11px 12px;border:1px solid #d4dfe9;border-radius:9px;font:inherit;font-size:14px;color:#102a49;background:#fff}
+.im-page .im-form textarea{min-height:80px;resize:vertical}
+.im-page .im-form .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.im-page .im-form .hint{font-size:12px;color:#7d8fa3;font-weight:400;margin:0}
+.im-page .im-dialog-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid #e4ebf1}
+.im-page .im-alert{padding:11px 14px;border-radius:9px;font-size:13px;margin:0 0 14px}
+.im-page .im-alert.error{color:#9e332c;background:#fff0ee}
+.im-page .im-alert.ok{color:#176744;background:#eaf8ee}
+.im-page .im-alert.info{color:#1f4f86;background:#eef4fb}
+.im-page .im-tabs{display:flex;gap:6px;border-bottom:1px solid #dfe7ef;margin:0 0 20px;flex-wrap:wrap}
+.im-page .im-tabs button{border:0;background:transparent;padding:11px 14px;font:inherit;font-size:14px;font-weight:700;color:#627893;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.im-page .im-tabs button.active{color:#173c64;border-bottom-color:#dce039}
+.im-page .im-timeline{list-style:none;margin:0;padding:0 0 0 6px}
+.im-page .im-timeline li{position:relative;padding:0 0 18px 26px;border-left:2px solid #dfe7ef}
+.im-page .im-timeline li:last-child{border-left-color:transparent;padding-bottom:0}
+.im-page .im-timeline li::before{content:"";position:absolute;left:-8px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #183d66}
+.im-page .im-timeline li.ok::before{border-color:#2b8a57}
+.im-page .im-timeline li.warn::before{border-color:#d49a00}
+.im-page .im-timeline li.bad::before{border-color:#b5402b}
+.im-page .im-timeline strong{display:block;color:#102a49}
+.im-page .im-timeline .when{font-size:12px;color:#7d8fa3}
+.im-page .im-timeline p{margin:4px 0 0;color:#52677b;font-size:13px;line-height:1.45}
+@media(max-width:600px){.im-page .im-form .two{grid-template-columns:1fr}.im-page .im-card{padding:14px}.im-page .page-heading .im-btn{width:100%}}
+
+/* Modo oscuro de los estilos temporales .im-page: solo redefine colores con los tokens
+   del sistema; el modo claro conserva exactamente los valores de arriba. Si .im-page se
+   retira, este bloque se borra con él. */
+:root[data-theme="dark"] .im-page{color:var(--im-ink)}
+:root[data-theme="dark"] .im-page .page-heading p,:root[data-theme="dark"] .im-page .im-pager,:root[data-theme="dark"] .im-page .im-tabs button{color:var(--im-text-muted)}
+:root[data-theme="dark"] .im-page .eyebrow{color:var(--im-navy-700)}
+:root[data-theme="dark"] .im-page .im-btn{background:var(--im-fill-primary);color:var(--im-on-fill)}
+:root[data-theme="dark"] .im-page .im-btn:hover:not(:disabled){background:var(--im-fill-primary-strong)}
+:root[data-theme="dark"] .im-page .im-btn.light{background:var(--im-navy-50);color:var(--im-navy-700)}
+:root[data-theme="dark"] .im-page .im-btn.light:hover:not(:disabled){background:var(--im-navy-100)}
+:root[data-theme="dark"] .im-page .im-btn.danger{background:#b5402b;color:#fff}
+:root[data-theme="dark"] .im-page .im-btn.danger:hover:not(:disabled){background:#9a3322}
+:root[data-theme="dark"] .im-page .im-card{background:var(--im-card);border-color:var(--im-border);box-shadow:var(--im-shadow-sm)}
+:root[data-theme="dark"] .im-page .im-search input,:root[data-theme="dark"] .im-page .im-toolbar select,
+:root[data-theme="dark"] .im-page .im-form input,:root[data-theme="dark"] .im-page .im-form select,:root[data-theme="dark"] .im-page .im-form textarea{background:var(--im-card);border-color:var(--im-border-strong);color:var(--im-ink)}
+:root[data-theme="dark"] .im-page .im-search::before,:root[data-theme="dark"] .im-page .im-table .muted,:root[data-theme="dark"] .im-page .im-empty,
+:root[data-theme="dark"] .im-page .im-form .hint,:root[data-theme="dark"] .im-page .im-timeline .when{color:var(--im-text-subtle)}
+:root[data-theme="dark"] .im-page .im-table-wrap{border-color:var(--im-border)}
+:root[data-theme="dark"] .im-page .im-table th{background:var(--im-surface-soft);color:var(--im-text-muted);border-bottom-color:var(--im-border)}
+:root[data-theme="dark"] .im-page .im-table td{color:var(--im-text-secondary);border-bottom-color:var(--im-border)}
+:root[data-theme="dark"] .im-page .im-table tbody tr:hover{background:var(--im-surface-soft)}
+:root[data-theme="dark"] .im-page .im-badge{background:var(--im-info-bg);color:var(--im-info)}
+:root[data-theme="dark"] .im-page .im-badge.ok{background:var(--im-success-bg);color:var(--im-success)}
+:root[data-theme="dark"] .im-page .im-badge.off{background:var(--im-navy-50);color:var(--im-text-muted)}
+:root[data-theme="dark"] .im-page .im-badge.warn{background:var(--im-warning-bg);color:var(--im-warning)}
+:root[data-theme="dark"] .im-page .im-badge.bad{background:var(--im-danger-bg);color:var(--im-danger)}
+:root[data-theme="dark"] .im-page .im-badge.info{background:var(--im-info-bg);color:var(--im-info)}
+:root[data-theme="dark"] .im-page .im-form label{color:var(--im-text-secondary)}
+:root[data-theme="dark"] .im-page .im-dialog-actions{border-top-color:var(--im-border)}
+:root[data-theme="dark"] .im-page .im-alert.error{background:var(--im-danger-bg);color:var(--im-danger)}
+:root[data-theme="dark"] .im-page .im-alert.ok{background:var(--im-success-bg);color:var(--im-success)}
+:root[data-theme="dark"] .im-page .im-alert.info{background:var(--im-info-bg);color:var(--im-info)}
+:root[data-theme="dark"] .im-page .im-tabs{border-bottom-color:var(--im-border)}
+:root[data-theme="dark"] .im-page .im-tabs button.active{color:var(--im-navy-700)}
+:root[data-theme="dark"] .im-page .im-timeline li{border-left-color:var(--im-border-strong)}
+:root[data-theme="dark"] .im-page .im-timeline li:last-child{border-left-color:transparent}
+:root[data-theme="dark"] .im-page .im-timeline li::before{background:var(--im-card);border-color:var(--im-navy-500)}
+:root[data-theme="dark"] .im-page .im-timeline li.ok::before{border-color:var(--im-success)}
+:root[data-theme="dark"] .im-page .im-timeline li.warn::before{border-color:var(--im-warning)}
+:root[data-theme="dark"] .im-page .im-timeline li.bad::before{border-color:var(--im-danger)}
+:root[data-theme="dark"] .im-page .im-timeline strong{color:var(--im-ink)}
+:root[data-theme="dark"] .im-page .im-timeline p{color:var(--im-text-muted)}

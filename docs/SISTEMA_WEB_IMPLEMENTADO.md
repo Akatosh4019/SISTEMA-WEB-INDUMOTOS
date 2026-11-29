@@ -84,3 +84,12 @@ La relación de roles procede del resumen de entrevista 4; el momento de pérdid
 - Medir la precisión de OCR con más guías; mantener revisión manual antes de guardar.
 - Acordar con Product Owner el límite de anulación de HU-27 y cerrar tareas de modelado o documentación académica pendientes.
 - Priorizar por separado las historias sin sprint y validar las reglas comerciales abiertas. Android está fuera de este trabajo.
+
+### Mejoras de Distribución y Reportes
+
+- **Solicitudes** permite filtrar, corregir solicitudes pendientes autorizadas y consultar sus ediciones.
+- **Seguimiento** muestra el recorrido por chasis y permite registrar movimientos según los permisos.
+- **Ubicaciones** permite administrar sedes desde su listado.
+- **Análisis → Reportes** (sección propia del menú) muestra ventas por periodo, por tienda y por modelo, y el stock actual. Requiere `REPORTES_CONSULTAR`, reservado para Administración. Usa el sistema de diseño (`ui.css`) y su gráfico se puede ver como tabla.
+- Los estilos de las pantallas de Solicitudes, Seguimiento y Ubicaciones están en `styles.css`, limitados a `.im-page` mientras se migran a `app-modal`, `app-filter-bar` y `ui.css`.
+- **Modelos → Colores y fotos** permite activar o desactivar cada color. Los colores inactivos quedan fuera de nuevas solicitudes.

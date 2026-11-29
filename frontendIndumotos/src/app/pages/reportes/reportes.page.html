@@ -1,0 +1,152 @@
+<div class="reports-page">
+  <header class="im-page-head">
+    <div>
+      <span class="im-eyebrow">Análisis</span>
+      <h1>Reportes de ventas y stock</h1>
+      <p>Qué modelos se venden más y menos, cuánto vendió cada tienda y cuántas motos quedan por modelo. Se calcula con las ventas que registra Facturación.</p>
+    </div>
+    <div class="im-page-actions">
+      <div class="im-segmented periods" role="group" aria-label="Periodo del reporte">
+        @for (p of periodos; track p.codigo) {
+          <button type="button" [class.active]="periodo() === p.codigo" [attr.aria-pressed]="periodo() === p.codigo" (click)="cambiar(p.codigo)">{{ p.nombre }}</button>
+        }
+      </div>
+    </div>
+  </header>
+
+  @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
+
+  @if (!reporte() && cargando()) {
+    <div class="im-stats">@for (i of [1, 2, 3, 4]; track i) { <div class="im-skeleton stat-sk"></div> }</div>
+    <div class="im-skeleton chart-sk"></div>
+  }
+
+  @if (reporte(); as r) {
+    <div class="content" [class.is-loading]="cargando()">
+      <p class="range">Del <strong>{{ fecha(r.desde) }}</strong> al <strong>{{ fecha(r.hasta) }}</strong></p>
+
+      <div class="im-stats">
+        <div class="im-stat"><span class="im-stat-label"><svg lucideTrendingUp [size]="14"></svg> Motos vendidas</span>
+          <span class="im-stat-value">{{ numero(r.unidadesVendidas) }}</span></div>
+        <div class="im-stat"><span class="im-stat-label"><svg lucideBanknote [size]="14"></svg> Importe vendido</span>
+          <span class="im-stat-value">{{ soles(r.importeTotal) }}</span></div>
+        <div class="im-stat"><span class="im-stat-label"><svg lucideCoins [size]="14"></svg> Precio promedio</span>
+          <span class="im-stat-value">{{ soles(precioPromedio()) }}</span></div>
+        <div class="im-stat"><span class="im-stat-label"><svg lucidePackage [size]="14"></svg> Motos en stock</span>
+          <span class="im-stat-value">{{ numero(stockTotal()) }}</span></div>
+      </div>
+
+      <!-- ===== Evolución ===== -->
+      <section class="im-panel">
+        <div class="im-panel-head">
+          <span class="im-panel-icon"><svg lucideChartColumn [size]="20"></svg></span>
+          <div><h2>Motos vendidas {{ periodo() === 'ANIO' ? 'por mes' : 'por día' }}</h2><p>Pasa el cursor sobre una barra para ver el detalle.</p></div>
+          <div class="im-page-actions">
+            <button type="button" class="im-btn im-btn--ghost im-btn--sm" [attr.aria-pressed]="verTabla()" (click)="verTabla.set(!verTabla())">
+              <svg lucideTable2 [size]="15"></svg> {{ verTabla() ? 'Ver gráfico' : 'Ver como tabla' }}</button>
+          </div>
+        </div>
+
+        @if (!verTabla()) {
+          <div class="chart" #grafico (mouseleave)="activa.set(null)">
+            <svg [attr.viewBox]="'0 0 ' + lienzo().ancho + ' ' + lienzo().alto" [attr.height]="lienzo().alto" role="img"
+                 [attr.aria-label]="'Gráfico de barras: ' + r.unidadesVendidas + ' motos vendidas entre ' + fecha(r.desde) + ' y ' + fecha(r.hasta)">
+              @for (m of marcasEje(); track $index) {
+                <line class="grid" [attr.x1]="lienzo().izq" [attr.x2]="lienzo().ancho - lienzo().der" [attr.y1]="yDe(m)" [attr.y2]="yDe(m)" />
+                <text class="axis" [attr.x]="lienzo().izq - 8" [attr.y]="yDe(m) + 4" text-anchor="end">{{ m }}</text>
+              }
+              @for (b of barras(); track b.punto.fecha; let i = $index) {
+                @if (b.d) { <path class="bar" [class.on]="activa() === i" [attr.d]="b.d" /> }
+                @if (b.etiqueta) { <text class="axis" [attr.x]="b.centro" [attr.y]="lienzo().alto - 8" text-anchor="middle">{{ b.etiqueta }}</text> }
+                <!-- Área de interacción más grande que la barra -->
+                <rect class="hit" [attr.x]="b.centro - banda() / 2" [attr.y]="lienzo().arriba"
+                      [attr.width]="banda()" [attr.height]="lienzo().alto - lienzo().arriba - lienzo().abajo"
+                      (mouseenter)="activa.set(i)" />
+              }
+            </svg>
+            @if (activa() !== null && barras()[activa()!]; as b) {
+              <div class="tooltip" [style.left.%]="izquierdaTooltip(b)" role="status">
+                <span>{{ etiquetaLarga(b.punto.fecha) }}</span><strong>{{ b.punto.cantidad }} {{ b.punto.cantidad === 1 ? 'moto' : 'motos' }}</strong>
+              </div>
+            }
+            @if (!r.unidadesVendidas) { <p class="chart-empty">No hubo ventas en este periodo.</p> }
+          </div>
+        } @else {
+          <div class="im-table-wrap table-scroll">
+            <table class="im-table">
+              <thead><tr><th>{{ periodo() === 'ANIO' ? 'Mes' : 'Día' }}</th><th class="num">Motos vendidas</th></tr></thead>
+              <tbody>@for (p of r.serie; track p.fecha) { <tr><td>{{ etiquetaLarga(p.fecha) }}</td><td class="num">{{ p.cantidad }}</td></tr> }</tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <div class="grid-2">
+        <!-- ===== Por tienda ===== -->
+        <section class="im-panel">
+          <div class="im-panel-head">
+            <span class="im-panel-icon"><svg lucideStore [size]="20"></svg></span>
+            <div><h2>Ventas por tienda</h2><p>Unidades e importe del periodo.</p></div>
+          </div>
+          @if (r.porTienda.length) {
+            <ul class="stores">
+              @for (t of r.porTienda; track t.tienda) {
+                <li>
+                  <div class="store-line"><strong>{{ t.tienda }}</strong><span>{{ t.cantidad }} {{ t.cantidad === 1 ? 'moto' : 'motos' }} · {{ soles(t.importe) }}</span></div>
+                  <div class="track" aria-hidden="true"><div class="fill" [style.width.%]="porcentajeTienda(t)"></div></div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="im-empty"><svg lucideStore [size]="22"></svg><strong>Sin ventas en este periodo</strong></div>
+          }
+        </section>
+
+        <!-- ===== Modelos ===== -->
+        <section class="im-panel">
+          <div class="im-panel-head">
+            <span class="im-panel-icon"><svg lucideAward [size]="20"></svg></span>
+            <div><h2>Modelos</h2><p>{{ vistaModelos() === 'mas' ? 'Los 5 más vendidos del periodo.' : 'Incluye modelos activos o con stock que no vendieron.' }}</p></div>
+          </div>
+          <div class="im-segmented" role="group" aria-label="Ranking de modelos">
+            <button type="button" [class.active]="vistaModelos() === 'mas'" (click)="vistaModelos.set('mas')"><svg lucideTrendingUp [size]="14"></svg> Más vendidos</button>
+            <button type="button" [class.active]="vistaModelos() === 'menos'" (click)="vistaModelos.set('menos')"><svg lucideArrowDownWideNarrow [size]="14"></svg> Menos vendidos</button>
+          </div>
+          @if (modelos().length) {
+            <ol class="ranking">
+              @for (m of modelos(); track m.marca + m.modelo; let i = $index) {
+                <li><span class="pos">{{ i + 1 }}</span>
+                  <span class="im-cell-stack"><strong>{{ m.marca }} {{ m.modelo }}</strong><small>{{ soles(m.importe) }}</small></span>
+                  <span class="qty">{{ m.cantidad }}<small>{{ m.cantidad === 1 ? 'moto' : 'motos' }}</small></span></li>
+              }
+            </ol>
+          } @else {
+            <div class="im-empty"><svg lucideAward [size]="22"></svg><strong>{{ vistaModelos() === 'mas' ? 'Sin ventas en este periodo' : 'Sin modelos registrados' }}</strong></div>
+          }
+        </section>
+      </div>
+
+      <!-- ===== Stock ===== -->
+      <section class="im-panel">
+        <div class="im-panel-head">
+          <span class="im-panel-icon"><svg lucideWarehouse [size]="20"></svg></span>
+          <div><h2>Stock por modelo</h2><p>Motos sin vender, según su ubicación confirmada. No depende del periodo elegido.</p></div>
+        </div>
+        @if (r.stock.length) {
+          <div class="im-table-wrap">
+            <table class="im-table">
+              <thead><tr><th>Modelo</th><th class="num">En almacén</th><th class="num">En tienda</th><th class="num">En camino</th><th class="num">Total</th></tr></thead>
+              <tbody>
+                @for (s of r.stock; track s.marca + s.modelo) {
+                  <tr><td><strong>{{ s.marca }}</strong> {{ s.modelo }}</td><td class="num">{{ s.enAlmacen }}</td><td class="num">{{ s.enTienda }}</td><td class="num">{{ s.enCamino }}</td><td class="num"><strong>{{ s.total }}</strong></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="im-empty"><svg lucidePackage [size]="22"></svg><strong>No hay motos en stock</strong></div>
+        }
+      </section>
+    </div>
+  }
+</div>

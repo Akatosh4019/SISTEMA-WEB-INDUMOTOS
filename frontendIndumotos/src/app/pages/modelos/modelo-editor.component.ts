@@ -149,6 +149,23 @@ export class ModeloEditorComponent implements OnDestroy {
 
   // ---------- Colores ----------
 
+  readonly cambiandoEstadoColor = signal<number | null>(null);
+
+  cambiarEstadoColor(id: number, activo: boolean): void {
+    if (this.cambiandoEstadoColor() !== null) return;
+    this.cambiandoEstadoColor.set(id);
+    this.error.set('');
+    this.http.put<{ activo: boolean }>(`/api/v1/catalogo-motocicletas/${id}/estado`, { activo }).subscribe({
+      next: cambio => {
+        this.detalle.update(d => d ? {
+          ...d, colores: d.colores.map(color => color.id === id ? { ...color, activo: cambio.activo } : color)
+        } : d);
+        this.cambiandoEstadoColor.set(null);
+      },
+      error: err => { this.error.set(apiError(err)); this.cambiandoEstadoColor.set(null); }
+    });
+  }
+
   guardarColor(color: string, valor: string): void {
     const d = this.detalle(); if (!d) return;
     this.hex[color] = valor;

@@ -117,12 +117,12 @@
     @if (errorColores()) { <p class="im-message im-message--error" role="alert">{{ errorColores() }}</p> }
     <ul class="color-list">
       @for (c of combinacionesDelModelo(); track c.id) {
-        <li [class.inactive]="!c.habilitado">
+        <li [class.inactive]="!c.activo">
           <strong>{{ c.color }}</strong>
-          <span class="im-badge" [class.im-badge--success]="c.habilitado" [class.im-badge--neutral]="!c.habilitado">{{ c.habilitado ? 'Habilitado' : 'Deshabilitado' }}</span>
+          <span class="im-badge" [class.im-badge--success]="c.activo" [class.im-badge--neutral]="!c.activo">{{ c.activo ? 'Habilitado' : 'Deshabilitado' }}</span>
           <button type="button" class="im-btn im-btn--secondary im-btn--sm" [disabled]="cambiando() !== null"
-                  [attr.aria-label]="(c.habilitado ? 'Deshabilitar ' : 'Habilitar ') + c.marca + ' ' + c.modelo + ' ' + c.color"
-                  (click)="cambiarEstadoColor(c)">{{ cambiando() === c.id ? 'Guardando…' : c.habilitado ? 'Deshabilitar' : 'Habilitar' }}</button>
+                  [attr.aria-label]="(c.activo ? 'Deshabilitar ' : 'Habilitar ') + c.marca + ' ' + c.modelo + ' ' + c.color"
+                  (click)="cambiarEstadoColor(c)">{{ cambiando() === c.id ? 'Guardando…' : c.activo ? 'Deshabilitar' : 'Habilitar' }}</button>
         </li>
       } @empty { <li class="empty">No hay colores registrados para este modelo.</li> }
     </ul>

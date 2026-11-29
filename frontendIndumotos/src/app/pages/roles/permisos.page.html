@@ -1,0 +1,145 @@
+<div class="roles-page">
+  <header class="im-page-head">
+    <div>
+      <span class="im-eyebrow">Administración de accesos</span>
+      <h1>Roles y permisos</h1>
+      <p>Cada rol agrupa los permisos de un área de trabajo. Los trabajadores heredan los permisos del rol que se les asigna en Trabajadores.</p>
+    </div>
+    <div class="im-page-actions"><button type="button" class="im-btn im-btn--primary" (click)="abrirNuevo()"><svg lucidePlus [size]="16"></svg> Nuevo rol</button></div>
+  </header>
+
+  @if (aviso()) { <p class="im-message im-message--success" role="status"><svg lucideCheck [size]="16"></svg> {{ aviso() }}</p> }
+  @if (errorLista()) { <p class="im-message im-message--error" role="alert">{{ errorLista() }}</p> }
+
+  @if (cargando() && !roles().length) {
+    <div class="sk-list">@for (i of [1, 2, 3, 4, 5]; track i) { <div class="im-skeleton im-skeleton-row"></div> }</div>
+  } @else {
+    <div class="im-table-wrap" [class.is-loading]="cargando()">
+      <table class="im-table">
+        <thead><tr><th>Rol</th><th>Descripción</th><th>Trabajadores</th><th>Permisos</th><th>Estado</th><th><span class="im-sr-only">Acción</span></th></tr></thead>
+        <tbody>
+          @for (rol of roles(); track rol.id) {
+            <tr class="clickable" (click)="abrir(rol)">
+              <td><span class="im-cell-main">
+                <span class="im-cell-icon" [class.fixed]="esFijo(rol)">
+                  @if (esVitrina(rol)) { <svg lucideMonitor [size]="17"></svg> } @else if (rol.codigo === 'ADMIN') { <svg lucideShieldCheck [size]="17"></svg> } @else { <svg lucideKeyRound [size]="17"></svg> }
+                </span>
+                <span class="im-cell-stack"><strong>{{ rol.nombre }}</strong><small class="im-mono">{{ rol.codigo }}</small></span></span></td>
+              <td class="desc">{{ rol.descripcion || 'Sin descripción' }}</td>
+              <td><span class="count"><svg lucideUsers [size]="14"></svg> {{ rol.trabajadores }}</span></td>
+              <td><span class="count">@if (esFijo(rol)) { <svg lucideLock [size]="13" class="lock"></svg> } {{ rol.permisos }}</span></td>
+              <td><span class="im-badge" [class.im-badge--success]="rol.estado === 'ACTIVO'" [class.im-badge--neutral]="rol.estado !== 'ACTIVO'">{{ rol.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</span></td>
+              <td class="action"><button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="$event.stopPropagation(); abrir(rol)">Ver permisos</button></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6"><div class="im-empty"><svg lucideKeyRound [size]="26"></svg><strong>No hay roles registrados</strong></div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="note"><svg lucideInfo [size]="14"></svg> Administración y Vitrina tienen permisos fijos. Los cambios en los demás roles se aplican a todos sus trabajadores.</p>
+  }
+</div>
+
+<!-- ===================== Permisos del rol ===================== -->
+@if (detalle(); as d) {
+  <app-modal size="lg" panelClass="rol-permisos" [icon]="iconoRol" eyebrow="Permisos del rol" [title]="d.rol.nombre"
+             [subtitle]="(d.rol.descripcion || 'Sin descripción') + ' · ' + d.rol.trabajadores + (d.rol.trabajadores === 1 ? ' trabajador' : ' trabajadores')"
+             [closeDisabled]="busy()" [fixedHeight]="true" (closed)="cerrar()">
+    <span modalBadge class="im-badge im-badge--lg" [class.im-badge--success]="d.rol.estado === 'ACTIVO'" [class.im-badge--neutral]="d.rol.estado !== 'ACTIVO'">{{ d.rol.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</span>
+
+    @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
+
+    @if (d.rolFijo) {
+      <div class="im-callout im-callout--info fixed-note"><svg lucideLock [size]="18"></svg><p><strong>Permisos fijos.</strong> {{ d.rolFijo }}</p></div>
+    } @else if (d.rol.estado !== 'ACTIVO') {
+      <div class="im-callout im-callout--info fixed-note"><svg lucideInfo [size]="18"></svg><p>El rol está inactivo. Actívalo con «Editar rol» para cambiar sus permisos.</p></div>
+    }
+
+    <div class="perm-toolbar">
+      <label class="search"><svg lucideSearch [size]="16"></svg>
+        <input type="search" class="im-input" placeholder="Buscar permiso" aria-label="Buscar permiso" [ngModel]="filtro()" (ngModelChange)="filtro.set($event)" /></label>
+      <span class="summary"><strong>{{ asignados() }}</strong> de {{ d.permisos.length }} permisos asignados</span>
+    </div>
+
+    <div class="groups">
+      @for (g of grupos(); track g.area.id) {
+        <section class="group">
+          <header class="group-head">
+            <span class="group-icon"><svg [lucideIcon]="g.area.icon" [size]="16"></svg></span>
+            <h3>{{ g.area.nombre }}</h3>
+            <span class="group-count">{{ marcadosDe(g.items) }}/{{ g.items.length }}</span>
+            @if (editable() && editablesDe(g.items) > 1) {
+              <button type="button" class="im-link group-toggle" (click)="alternarGrupo(g.items)">{{ estadoGrupo(g.items) === 'todos' ? 'Quitar todos' : 'Marcar todos' }}</button>
+            }
+          </header>
+          <div class="perm-grid">
+            @for (p of g.items; track p.codigo) {
+              <label class="perm" [class.on]="seleccionados().has(p.codigo)" [class.locked]="bloqueado(p)">
+                <input type="checkbox" [checked]="seleccionados().has(p.codigo)" [disabled]="bloqueado(p) || busy()" (change)="cambiarPermiso(p)" />
+                <span class="box" aria-hidden="true"><svg lucideCheck [size]="13"></svg></span>
+                <span class="perm-text">
+                  <strong>{{ p.nombre }}</strong>
+                  <small>{{ p.descripcion || p.codigo }}</small>
+                  @if (p.bloqueo && !d.rolFijo) { <em class="lock-tag"><svg lucideLock [size]="11"></svg> {{ p.bloqueo }}</em> }
+                </span>
+              </label>
+            }
+          </div>
+        </section>
+      } @empty {
+        <div class="im-empty"><svg lucideSearch [size]="22"></svg><strong>Ningún permiso coincide</strong><span>Prueba con otra palabra.</span></div>
+      }
+    </div>
+
+    <div modalFooterStart class="footer-start">
+      @if (d.rol.codigo !== 'ADMIN') {
+        <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="abrirEditar(d.rol)" [disabled]="busy()"><svg lucidePencil [size]="15"></svg> Editar rol</button>
+      }
+      @if (!d.rol.base) {
+        <button type="button" class="im-btn im-btn--sm" [class.im-btn--ghost]="!confirmarEliminar()" [class.im-btn--danger]="confirmarEliminar()"
+                [disabled]="busy() || d.rol.trabajadores > 0" [title]="d.rol.trabajadores > 0 ? 'Reasigna primero sus trabajadores' : ''" (click)="eliminarRol(d.rol)">
+          <svg lucideTrash2 [size]="15"></svg> {{ confirmarEliminar() ? '¿Eliminar definitivamente?' : 'Eliminar rol' }}</button>
+      }
+    </div>
+    <div modalFooter class="footer-actions">
+      @if (editable()) {
+        <button type="button" class="im-btn im-btn--secondary" (click)="cambios() ? descartar() : cerrar()" [disabled]="busy()">{{ cambios() ? 'Descartar' : 'Cerrar' }}</button>
+        <button type="button" class="im-btn im-btn--primary" (click)="guardar()" [disabled]="busy() || !cambios()"><svg lucideCheck [size]="16"></svg> {{ busy() ? 'Guardando…' : 'Guardar permisos' }}</button>
+      } @else {
+        <button type="button" class="im-btn im-btn--secondary" (click)="cerrar()">Cerrar</button>
+      }
+    </div>
+  </app-modal>
+}
+
+<!-- ===================== Crear / editar rol ===================== -->
+@if (formularioAbierto()) {
+  <app-modal size="sm" [icon]="iconoForm" [eyebrow]="rolEditado() ? 'Editar rol' : 'Nuevo rol'" [title]="formRol.nombre.trim() || (rolEditado() ? rolEditado()!.nombre : 'Rol')"
+             [closeDisabled]="busy()" (closed)="cerrarFormulario()">
+    @if (errorRol()) { <p class="im-message im-message--error" role="alert">{{ errorRol() }}</p> }
+    <form id="form-rol" class="form" (ngSubmit)="guardarRol()">
+      @if (!rolEditado()) {
+        <label class="im-field"><span>Código</span>
+          <input class="im-input im-mono" name="codigo" required maxlength="50" autocomplete="off" [(ngModel)]="formRol.codigo" (ngModelChange)="formRol.codigo = $event.toUpperCase()" placeholder="SUPERVISOR" />
+          <small class="im-field-hint">Mayúsculas, números y guion bajo. No se puede cambiar después.</small></label>
+      }
+      <label class="im-field"><span>Nombre</span>
+        <input class="im-input" name="nombre" required maxlength="100" autocomplete="off" [(ngModel)]="formRol.nombre" placeholder="Supervisor de tienda" /></label>
+      <label class="im-field"><span>Descripción</span>
+        <textarea class="im-input" name="descripcion" rows="3" maxlength="300" [(ngModel)]="formRol.descripcion" placeholder="Qué hace este rol y en qué área trabaja"></textarea></label>
+      @if (rolEditado(); as r) {
+        <label class="im-field"><span>Estado</span>
+          <select class="im-input" name="estado" [(ngModel)]="formRol.estado">
+            <option value="ACTIVO">Activo</option>
+            <option value="INACTIVO" [disabled]="r.trabajadores > 0">Inactivo{{ r.trabajadores > 0 ? ' (tiene trabajadores)' : '' }}</option>
+          </select>
+          @if (r.trabajadores > 0) { <small class="im-field-hint">Para desactivarlo, primero reasigna sus {{ r.trabajadores }} trabajadores.</small> }</label>
+      }
+    </form>
+    <div modalFooter class="footer-actions">
+      <button type="button" class="im-btn im-btn--secondary" (click)="cerrarFormulario()" [disabled]="busy()">Cancelar</button>
+      <button type="submit" form="form-rol" class="im-btn im-btn--primary" [disabled]="busy()"><svg lucideCheck [size]="16"></svg> {{ busy() ? 'Guardando…' : rolEditado() ? 'Guardar' : 'Crear rol' }}</button>
+    </div>
+  </app-modal>
+}

@@ -112,3 +112,6 @@ label { margin: 0 0 var(--im-space-2); font-size: var(--im-text-sm); font-weight
   .form-wrap h2 { font-size: var(--im-text-title); }
   .form-footer { bottom: var(--im-space-4); }
 }
+
+.brand-logo { width: clamp(180px, 16vw, 240px); }
+.mobile-brand .brand-logo { width: 190px; }

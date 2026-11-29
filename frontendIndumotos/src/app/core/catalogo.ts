@@ -20,7 +20,7 @@ export interface FichaTecnica {
   destacado: boolean; orden: number;
 }
 
-export interface ColorModelo { nombre: string; colorHex: string | null; }
+export interface ColorModelo { id: number; nombre: string; colorHex: string | null; activo: boolean; }
 export interface FotoModelo { id: number; color: string | null; orden: number; mime: string; tamano: number; subidoEn: string; }
 
 export interface ModeloDetalle {

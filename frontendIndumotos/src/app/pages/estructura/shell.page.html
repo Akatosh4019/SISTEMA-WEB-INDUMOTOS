@@ -6,8 +6,7 @@
   <aside class="sidebar" [class.open]="menuOpen()" id="indumotos-menu">
     <div class="sidebar-head">
       <a routerLink="/app" class="logo" (click)="closeMenu()">
-        <span class="logo-mark">IM</span>
-        <span class="logo-text"><strong>INDUMOTOS</strong><small>Gestión de motocicletas</small></span>
+        <span class="logo-text"><app-logo class="logo-img" etiqueta="Indumotos, ir al inicio" /><small>Gestión de motocicletas</small></span>
       </a>
       <button class="sidebar-close" type="button" aria-label="Cerrar menú" (click)="closeMenu()">
         <svg lucideX [size]="20"></svg>
