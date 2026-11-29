@@ -1,4 +1,5 @@
 <div class="reports-page">
+  <app-informe-encabezado [detalle]="detalleInforme()" [usuario]="usuario()" [generado]="generado()" />
   <header class="im-page-head">
     <div>
       <span class="im-eyebrow">Análisis</span>
@@ -11,6 +12,9 @@
           <button type="button" [class.active]="periodo() === p.codigo" [attr.aria-pressed]="periodo() === p.codigo" (click)="cambiar(p.codigo)">{{ p.nombre }}</button>
         }
       </div>
+      <button type="button" class="im-btn im-btn--primary im-btn--sm" (click)="exportarPdf()" [disabled]="!reporte() || cargando()"
+              title="Abre la ventana de impresión: elige «Guardar como PDF»">
+        <svg lucideFileDown [size]="15"></svg> Exportar PDF</button>
     </div>
   </header>
 
@@ -131,4 +135,5 @@
 
   <!-- ===== Rotación y stock (tiene su propia ventana de días, no depende del periodo de arriba) ===== -->
   <app-rotacion-stock />
+  <p class="informe-pie" aria-hidden="true">Documento de uso interno de Indumotos · Contiene información de ventas: no compartir fuera de Administración.</p>
 </div>

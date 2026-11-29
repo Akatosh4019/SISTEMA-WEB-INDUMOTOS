@@ -4,7 +4,11 @@ import {
   LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucidePackage, LucideStore,
   LucideTable2, LucideTrendingUp
 } from '@lucide/angular';
+import { DOCUMENT } from '@angular/common';
+import { LucideFileDown } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
+import { AuthService } from '../../core/auth.service';
+import { InformeEncabezadoComponent, imprimirInforme } from './informe-pdf';
 import { RotacionStockComponent } from './rotacion-stock.component';
 
 export type Periodo = 'SEMANA' | 'MES' | 'ANIO';
@@ -41,12 +45,17 @@ export function topeEje(maximo: number): number {
 @Component({
   selector: 'app-reportes-page',
   imports: [LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucidePackage, LucideStore,
-    LucideTable2, LucideTrendingUp, RotacionStockComponent],
+    LucideTable2, LucideTrendingUp, LucideFileDown, InformeEncabezadoComponent, RotacionStockComponent],
   templateUrl: './reportes.page.html',
   styleUrl: './reportes.page.css'
 })
 export class ReportesPage {
   private readonly http = inject(HttpClient);
+  private readonly documento = inject(DOCUMENT);
+  private readonly auth = inject(AuthService);
+  readonly usuario = computed(() => this.auth.access()?.nombreUsuario ?? null);
+  /** Fecha y hora en que se generó el PDF (se fija al pulsar "Exportar PDF"). */
+  readonly generado = signal('');
 
   readonly periodos = PERIODOS;
   readonly ancho = signal(LIENZO.ancho);
@@ -109,6 +118,22 @@ export class ReportesPage {
       next: r => { if (consulta === this.consulta) { this.reporte.set(r); this.cargando.set(false); } },
       error: e => { if (consulta === this.consulta) { this.error.set(apiError(e)); this.cargando.set(false); } }
     });
+  }
+
+  /** "Ventas de los últimos 30 días · del 30/10/2026 al 28/11/2026" para el encabezado del PDF. */
+  detalleInforme(): string {
+    const r = this.reporte(); if (!r) return '';
+    const nombre = PERIODOS.find(p => p.codigo === r.periodo)?.nombre ?? '';
+    return `Ventas de los últimos ${nombre} · del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)}`;
+  }
+
+  /** Abre "Guardar como PDF" del navegador con el diseño de informe. */
+  exportarPdf(): void {
+    const r = this.reporte(); if (!r || this.cargando()) return;
+    this.generado.set(new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeStyle: 'short' }).format(new Date()));
+    this.activa.set(null);
+    // Espera un ciclo para que el encabezado muestre la hora antes de imprimir.
+    setTimeout(() => imprimirInforme(this.documento, `Reporte Indumotos ${r.hasta}`));
   }
 
   soles(v: number): string { return SOLES.format(v ?? 0); }
