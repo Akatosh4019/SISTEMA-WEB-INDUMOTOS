@@ -60,7 +60,7 @@
         @if (error()) { <p class="form-error" role="alert"><svg lucideTriangleAlert [size]="17"></svg> {{ error() }}</p> }
 
         <button class="primary-button" type="submit" [disabled]="busy()">
-          <span>{{ busy() ? 'Ingresando…' : 'Ingresar al sistema' }}</span>
+          <span>{{ busy() ? 'Iniciando sesión…' : 'Iniciar sesión' }}</span>
           @if (busy()) { <svg lucideLoaderCircle [size]="20" class="spin"></svg> }
           @else { <svg lucideArrowRight [size]="20"></svg> }
         </button>
