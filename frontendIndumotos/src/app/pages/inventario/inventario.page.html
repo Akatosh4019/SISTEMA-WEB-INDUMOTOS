@@ -1,0 +1,137 @@
+<div class="inventory-page">
+  <header class="im-page-head">
+    <div>
+      <span class="im-eyebrow">Inventario de motocicletas</span>
+      <h1>Inventario</h1>
+      <p>Consulta dónde está cada moto y si se puede ofrecer, registra las motos de las guías recibidas y atiende las diferencias de datos.</p>
+    </div>
+  </header>
+
+  <nav class="im-tabs" aria-label="Secciones del inventario">
+    @if (puedeVerMotos()) {
+      <a class="im-tab" routerLink="/app/inventario" [class.active]="vista() === 'motos'" [attr.aria-current]="vista() === 'motos' ? 'page' : null">
+        <svg lucidePackage [size]="17"></svg> Motocicletas
+      </a>
+    }
+    @if (auth.can('FICHAS_REGISTRAR')) {
+      <a class="im-tab" routerLink="/app/inventario" [queryParams]="{ vista: 'registro' }" [class.active]="vista() === 'registro'" [attr.aria-current]="vista() === 'registro' ? 'page' : null">
+        <svg lucideClipboardList [size]="17"></svg> Por registrar
+        @if (guiasPendientes()) { <span class="im-tab-count">{{ guiasPendientes() }}</span> }
+      </a>
+    }
+    @if (auth.can('DIFERENCIAS_CONSULTAR')) {
+      <a class="im-tab" routerLink="/app/inventario" [queryParams]="{ vista: 'diferencias' }" [class.active]="vista() === 'diferencias'" [attr.aria-current]="vista() === 'diferencias' ? 'page' : null">
+        <svg lucideFlag [size]="17"></svg> Diferencias
+        @if (casosPendientes()) { <span class="im-tab-count alert">{{ casosPendientes() }}</span> }
+      </a>
+    }
+  </nav>
+
+  <!-- ===================== Motocicletas ===================== -->
+  @if (vista() === 'motos' && puedeVerMotos()) {
+    <section class="im-panel">
+      <div class="im-panel-head">
+        <div class="im-panel-icon"><svg lucideBike [size]="20"></svg></div>
+        <div>
+          <h2>Motocicletas</h2>
+          <p>{{ modoInventario() ? 'Las más recientes primero. Abre una para ver su ficha completa, su guía y su historial.' : 'Busca por chasis para ver la ubicación y si la moto se puede ofrecer.' }}</p>
+        </div>
+      </div>
+
+      <app-filter-bar
+        [searchPlaceholder]="modoInventario() ? 'Chasis completo o sus últimos 4 dígitos' : 'Escribe al menos 4 caracteres del chasis'"
+        searchLabel="Buscar por chasis" [search]="filtros.chasis" (searchChange)="buscarChasis($event)"
+        [hasPanel]="modoInventario()" [hint]="aviso()" [busy]="loading()"
+        [chips]="chips()" (chipRemoved)="quitarFiltro($event)" (cleared)="limpiar()"
+        [advancedCount]="filtrosAvanzados()" [resultLabel]="page() ? resumen(page()!) : ''">
+        <div filterPanel class="filter-grid">
+          @if (marcas().length) {
+            <label class="im-field"><span>Marca</span>
+              <select class="im-input" [(ngModel)]="filtros.marca" (ngModelChange)="filtros.modelo=''; filtros.color=''; buscar()">
+                <option value="">Todas</option>@for (m of marcas(); track m) { <option [value]="m">{{ m }}</option> }
+              </select></label>
+            <label class="im-field"><span>Modelo</span>
+              <select class="im-input" [(ngModel)]="filtros.modelo" (ngModelChange)="filtros.color=''; buscar()" [disabled]="!filtros.marca">
+                <option value="">Todos</option>@for (m of modelos(); track m) { <option [value]="m">{{ m }}</option> }
+              </select></label>
+            <label class="im-field"><span>Color</span>
+              <select class="im-input" [(ngModel)]="filtros.color" (ngModelChange)="buscar()" [disabled]="!filtros.modelo">
+                <option value="">Todos</option>@for (c of colores(); track c) { <option [value]="c">{{ c }}</option> }
+              </select></label>
+          } @else {
+            <label class="im-field"><span>Marca</span><input class="im-input" [(ngModel)]="filtros.marca" (ngModelChange)="alCambiarFiltro()" maxlength="120" placeholder="Ej. RONCO" /></label>
+            <label class="im-field"><span>Modelo</span><input class="im-input" [(ngModel)]="filtros.modelo" (ngModelChange)="alCambiarFiltro()" maxlength="120" placeholder="Ej. RZ 250" /></label>
+            <label class="im-field"><span>Color</span><input class="im-input" [(ngModel)]="filtros.color" (ngModelChange)="alCambiarFiltro()" maxlength="120" placeholder="Ej. ROJO" /></label>
+          }
+          @if (sedes().length) {
+            <label class="im-field"><span>Ubicación</span>
+              <div class="im-input-wrap"><svg lucideMapPin [size]="16"></svg>
+                <select class="im-input" [(ngModel)]="ubicacionId" (ngModelChange)="buscar()">
+                  <option [ngValue]="0">Todas</option>@for (s of sedes(); track s.id) { <option [ngValue]="s.id">{{ s.nombre }}</option> }
+                </select></div></label>
+          }
+        </div>
+      </app-filter-bar>
+
+      @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
+
+      @if (page(); as resultado) {
+        <div class="im-table-wrap" [class.is-loading]="loading()">
+          <table class="im-table">
+            <thead><tr><th>Motocicleta</th><th>Chasis</th><th>Guía</th><th>Ubicación</th><th>Estado</th><th><span class="im-sr-only">Acción</span></th></tr></thead>
+            <tbody>
+              @for (moto of resultado.items; track moto.id) {
+                <tr class="clickable" (click)="abrirFicha(moto.id)">
+                  <td><span class="im-cell-main"><span class="im-cell-icon"><svg lucideBike [size]="17"></svg></span>
+                    <span class="im-cell-stack"><strong>{{ moto.marca }} {{ moto.modelo }}</strong><small>{{ moto.color }}</small></span></span></td>
+                  <td><span class="im-mono chasis">{{ moto.chasis }}</span></td>
+                  <td>
+                    @if (moto.llegadaId && moto.numeroGuia) {
+                      <a class="im-link im-mono" routerLink="/app/llegadas" [queryParams]="{ id: moto.llegadaId }" (click)="$event.stopPropagation()" [title]="'Ver guía ' + moto.numeroGuia">
+                        <svg lucideFileText [size]="14"></svg>{{ moto.numeroGuia }}</a>
+                    } @else { <span class="im-muted">—</span> }
+                  </td>
+                  <td>@if (moto.ubicacion) { <span class="place"><svg lucideMapPin [size]="14"></svg>{{ moto.ubicacion }}</span> } @else { <span class="im-muted">{{ moto.estado ? 'Sin confirmar' : '—' }}</span> }</td>
+                  <td>@if (moto.estado) { <span [class]="'im-badge im-badge--' + estadoMoto(moto.estado).tone">{{ estadoMoto(moto.estado).label }}</span> } @else { <span class="im-muted">—</span> }</td>
+                  <td class="row-action"><button type="button" class="im-btn im-btn--secondary im-btn--sm" [attr.aria-label]="'Ver ficha de ' + moto.marca + ' ' + moto.modelo" (click)="$event.stopPropagation(); abrirFicha(moto.id)"><svg lucideEye [size]="15"></svg> Ver</button> @if (modoInventario()) { <a class="im-btn im-btn--ghost im-btn--sm" [routerLink]="['/app/inventario', moto.id, 'historial']" (click)="$event.stopPropagation()">Historial</a> }</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="empty-cell"><div class="im-empty"><svg lucideScanSearch [size]="28"></svg><strong>No hay coincidencias</strong>
+                  <span>Prueba otro chasis o quita algunos filtros. Los últimos cuatro dígitos pueden corresponder a varias motos.</span></div></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (resultado.totalPaginas > 1) {
+          <div class="im-table-footer">
+            <span>Página {{ resultado.pagina + 1 }} de {{ resultado.totalPaginas }}</span>
+            <nav class="im-pager" aria-label="Páginas del inventario">
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(resultado.pagina - 1)" [disabled]="loading() || resultado.pagina === 0" aria-label="Página anterior"><svg lucideChevronLeft [size]="16"></svg></button>
+              @for (n of paginasVisibles(resultado.totalPaginas, resultado.pagina); track n) {
+                <button type="button" class="im-btn im-btn--secondary im-btn--sm page-num" [class.active]="n === resultado.pagina" [attr.aria-current]="n === resultado.pagina ? 'page' : null" (click)="irPagina(n)" [disabled]="loading()">{{ n + 1 }}</button>
+              }
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(resultado.pagina + 1)" [disabled]="loading() || resultado.pagina + 1 >= resultado.totalPaginas" aria-label="Página siguiente"><svg lucideChevronRight [size]="16"></svg></button>
+            </nav>
+          </div>
+        }
+      } @else if (loading()) {
+        <div class="im-skeleton-list" role="status" aria-label="Cargando motocicletas">@for (i of [1, 2, 3, 4, 5]; track i) { <div class="im-skeleton-row"></div> }</div>
+      } @else if (!modoInventario()) {
+        <div class="im-empty"><svg lucideScanSearch [size]="28"></svg><strong>Busca una moto por su chasis</strong><span>Escribe al menos cuatro caracteres para ver su ubicación y si se puede ofrecer.</span></div>
+      }
+    </section>
+  }
+
+  <!-- ===================== Por registrar ===================== -->
+  @if (vista() === 'registro' && auth.can('FICHAS_REGISTRAR')) { <app-fichas-page /> }
+
+  <!-- ===================== Diferencias ===================== -->
+  @if (vista() === 'diferencias' && auth.can('DIFERENCIAS_CONSULTAR')) {
+    <app-diferencias-panel (abrirFicha)="abrirFicha($event)" (pendientes)="casosPendientes.set($event)" />
+  }
+
+  @if (fichaAbierta(); as id) {
+    <app-ficha-dialog [id]="id" (cerrar)="cerrarFicha()" (cambiado)="recargar()" />
+  }
+</div>

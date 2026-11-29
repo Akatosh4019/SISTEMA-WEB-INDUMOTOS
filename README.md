@@ -1,6 +1,6 @@
 # Sistema web Indumotos
 
-Esta es la web Angular y el gateway del sistema Indumotos. El trabajo está en la rama `sprint-2` de Roberto Samuel Valencia Saavedra. La API y PostgreSQL están en [BACK-END-INDUMOTOS](https://github.com/Akatosh4019/BACK-END-INDUMOTOS/tree/sprint-2).
+Esta es la web Angular y el gateway del sistema Indumotos. Las actualizaciones de Roberto Samuel Valencia Saavedra están en la rama `feature/roberto-indumotos`. La API y PostgreSQL están en [BACK-END-INDUMOTOS](https://github.com/Akatosh4019/BACK-END-INDUMOTOS/tree/feature/roberto-indumotos).
 
 ## ¿Cómo se usa?
 
@@ -28,7 +28,7 @@ Abre [http://127.0.0.1:4200/login](http://127.0.0.1:4200/login). En Docker, Ngin
 
 ## Pruebas y documentación
 
-Desde `frontendIndumotos`, ejecuta `npm ci`, `npm run build` y `npm test -- --watch=false` con una versión de Node compatible con Angular 21. En la última ejecución observada, la web compiló y pasaron **25 pruebas**. Falta la revisión visual con cuentas de cada rol y datos autorizados.
+Desde `frontendIndumotos`, ejecuta `npm ci`, `npm run build` y `npm test -- --watch=false` con una versión de Node compatible con Angular 21. En la última ejecución observada, la web compiló y pasaron **32 pruebas**. Falta la revisión visual con cuentas de cada rol y datos autorizados.
 
 - [Guía completa de la web](docs/SISTEMA_WEB_IMPLEMENTADO.md): pantallas, flujos, Docker y pendientes.
 - [Guion de demostración en vivo](docs/GUIA_DEMO_EN_VIVO.md): recorrido por roles desde la guía hasta la recepción.
@@ -37,4 +37,20 @@ Desde `frontendIndumotos`, ejecuta `npm ci`, `npm run build` y `npm test -- --wa
 
 ## Perfil del usuario
 
+La web renueva la sesión automáticamente cuando el JWT tiene menos de dos minutos de vigencia. Las peticiones pendientes esperan el JWT nuevo; si la renovación falla, vuelve a la pantalla de acceso. La cookie de renovación pertenece al backend y Angular no la lee.
+
 Pulsa tu nombre en la parte inferior del menú lateral. La ventana muestra nombre completo, usuario, rol, sede, estado y fecha de creación. El enlace discreto **Editar datos** permite cambiar nombre de usuario o contraseña tras confirmar la contraseña actual. El sistema cierra la sesión al guardar para que ingreses con las credenciales nuevas.
+
+## Iconos de la web
+
+El módulo Llegadas usa `@lucide/angular`: importa solo los iconos que muestra. Los botones y campos siguen siendo elementos HTML nativos con texto o nombre accesible; Lucide se usa únicamente para la parte visual. Al añadir iconos en otros módulos, sigue este patrón para mantener consistencia sin incorporar una biblioteca de controles completa.
+
+## Modo claro y oscuro
+
+El botón con luna o sol de la barra superior (y de la pantalla de acceso) alterna entre modo claro y oscuro. La elección se guarda en este navegador (`localStorage`, clave `indumotos_tema`); mientras la persona no elija, la web sigue el tema del sistema operativo. `index.html` aplica el tema antes de cargar Angular para evitar un destello, y `ThemeService` (`src/app/core/theme.service.ts`) lo mantiene. El tema solo cambia colores: no afecta datos, permisos ni la sesión.
+
+Los colores del modo oscuro están en `src/tokens.css` bajo `:root[data-theme="dark"]`. Al escribir estilos nuevos:
+
+- Usa `--im-card`, `--im-surface`, `--im-ink`, `--im-text-*` y `--im-border*`; no uses `#fff` ni colores hex sueltos.
+- Los `--im-navy-*` son para texto, íconos y bordes: en modo oscuro se aclaran.
+- Para fondos de marca con texto blanco (botón primario, íconos rellenos, estados activos) usa `--im-fill-primary`, `--im-fill-primary-strong`, `--im-fill-deep` o `--im-fill-deepest` con `--im-on-fill`; sobre amarillo, el texto va con `--im-on-accent`.

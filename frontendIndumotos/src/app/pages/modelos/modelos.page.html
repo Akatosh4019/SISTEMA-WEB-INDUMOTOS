@@ -1,0 +1,159 @@
+<div class="models-page">
+  <header class="im-page-head">
+    <div>
+      <span class="im-eyebrow">Administración del catálogo</span>
+      <h1>Modelos</h1>
+      <p>Registra marcas, modelos y colores; completa la ficha técnica y las fotos que verán los clientes en el catálogo y en la vitrina de la tienda.</p>
+    </div>
+    @if (vista() === 'modelos') {
+      <div class="im-page-actions"><button type="button" class="im-btn im-btn--primary" (click)="abrirAlta()"><svg lucidePlus [size]="16"></svg> Nuevo modelo o color</button></div>
+    }
+  </header>
+
+  <nav class="im-tabs" aria-label="Secciones de modelos">
+    <a class="im-tab" routerLink="/app/modelos" [class.active]="vista() === 'modelos'" [attr.aria-current]="vista() === 'modelos' ? 'page' : null">
+      <svg lucideLayers [size]="17"></svg> Modelos <span class="im-tab-count neutral">{{ stats().total }}</span></a>
+    <a class="im-tab" routerLink="/app/modelos" [queryParams]="{ vista: 'tipos' }" [class.active]="vista() === 'tipos'" [attr.aria-current]="vista() === 'tipos' ? 'page' : null">
+      <svg lucideTags [size]="17"></svg> Tipos de moto <span class="im-tab-count neutral">{{ tipos().length }}</span></a>
+  </nav>
+
+  @if (aviso()) { <p class="im-message im-message--success" role="status"><svg lucideCircleCheck [size]="16"></svg> {{ aviso() }}</p> }
+  @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
+
+  @if (vista() === 'tipos') {
+    <app-tipos-panel [tipos]="tipos()" [cargando]="cargandoTipos()" (cambiado)="alCambiarTipos($event)" />
+  } @else {
+    <div class="im-stats">
+      <div class="im-stat"><span class="im-stat-label"><svg lucideLayers [size]="14"></svg> Modelos</span>
+        <span class="im-stat-value">{{ stats().total }} <small>{{ stats().activos }} activos</small></span></div>
+      <button type="button" class="im-stat stat-btn" [class.stat-warning]="stats().sinFicha > 0" (click)="elegirRapido('pendientes')">
+        <span class="im-stat-label"><svg lucideTriangleAlert [size]="14"></svg> Ficha incompleta</span>
+        <span class="im-stat-value">{{ stats().sinFicha }}</span></button>
+      <button type="button" class="im-stat stat-btn" [class.stat-warning]="stats().sinFotos > 0" (click)="elegirRapido('pendientes')">
+        <span class="im-stat-label"><svg lucideImages [size]="14"></svg> Sin fotos</span>
+        <span class="im-stat-value">{{ stats().sinFotos }}</span></button>
+      <div class="im-stat"><span class="im-stat-label"><svg lucideStar [size]="14"></svg> Destacados</span>
+        <span class="im-stat-value">{{ stats().destacados }}</span></div>
+    </div>
+
+    <app-filter-bar searchPlaceholder="Marca, modelo o color" searchLabel="Buscar modelos"
+      [search]="busqueda()" (searchChange)="busqueda.set($event)"
+      [chips]="chips()" (chipRemoved)="quitarFiltro($event)" (cleared)="limpiar()"
+      [advancedCount]="chips().length" [resultLabel]="cargando() ? '' : resultado()" [busy]="cargando()">
+      <div filterQuick class="im-segmented quick" role="group" aria-label="Filtro rápido">
+        <button type="button" [class.active]="rapido() === 'todas'" (click)="elegirRapido('todas')">Todas</button>
+        @for (m of motorizaciones; track m.value) {
+          <button type="button" [class.active]="rapido() === m.value" (click)="elegirRapido(m.value)"><svg [lucideIcon]="m.icon" [size]="14"></svg> {{ m.label }}</button>
+        }
+        <button type="button" [class.active]="rapido() === 'pendientes'" (click)="elegirRapido('pendientes')">Por completar</button>
+      </div>
+      <div filterPanel class="filter-grid">
+        <label class="im-field"><span>Tipo de moto</span>
+          <select class="im-input" [ngModel]="filtroTipo()" (ngModelChange)="filtroTipo.set($event)">
+            <option [ngValue]="null">Todos</option>@for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+          </select></label>
+        <label class="im-field"><span>Marca</span>
+          <select class="im-input" [ngModel]="filtroMarca()" (ngModelChange)="filtroMarca.set($event)">
+            <option value="">Todas</option>@for (m of marcas(); track m) { <option [value]="m">{{ m }}</option> }
+          </select></label>
+        <label class="im-field"><span>Estado</span>
+          <select class="im-input" [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+            <option value="">Todos</option><option value="activos">Activos</option><option value="inactivos">Inactivos</option>
+          </select></label>
+      </div>
+    </app-filter-bar>
+
+    @if (cargando() && !modelos().length) {
+      <div class="sk-list">@for (i of [1, 2, 3, 4, 5]; track i) { <div class="im-skeleton im-skeleton-row"></div> }</div>
+    } @else if (!filtrados().length) {
+      <div class="im-empty"><svg lucideBike [size]="28"></svg>
+        <strong>{{ modelos().length ? 'Ningún modelo coincide con los filtros' : 'Aún no hay modelos' }}</strong>
+        <span>{{ modelos().length ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Registra la primera combinación de marca, modelo y color.' }}</span>
+        @if (modelos().length) { <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="limpiar()">Limpiar filtros</button> }
+      </div>
+    } @else {
+      <div class="im-table-wrap" [class.is-loading]="cargando()">
+        <table class="im-table">
+          <thead><tr><th>Modelo</th><th>Motorización</th><th>Tipo</th><th>Colores</th><th>Ficha</th><th>Estado</th><th><span class="im-sr-only">Acción</span></th></tr></thead>
+          <tbody>
+            @for (m of filtrados(); track m.id) {
+              <tr class="clickable" (click)="editando.set(m.id)">
+                <td><span class="im-cell-main">
+                  <span class="thumb">@if (portadas()[m.id]) { <img [src]="portadas()[m.id]" alt="" /> } @else { <svg lucideBike [size]="20"></svg> }</span>
+                  <span class="im-cell-stack"><strong>{{ m.marca }} {{ m.modelo }}</strong>
+                    <small>{{ (m.fotos ?? 0) }} {{ m.fotos === 1 ? 'foto' : 'fotos' }}{{ m.tieneImagen ? ' · con portada' : ' · sin portada' }}</small></span></span></td>
+                <td>@if (m.motorizacion) {
+                    <span class="im-badge" [class.im-badge--info]="m.motorizacion === 'ELECTRICA'" [class.im-badge--neutral]="m.motorizacion === 'COMBUSTION'">
+                      @for (x of motorizaciones; track x.value) { @if (x.value === m.motorizacion) { <svg [lucideIcon]="x.icon" [size]="13"></svg> } } {{ nombreMotorizacion(m.motorizacion) }}</span>
+                  } @else { <span class="muted">Sin definir</span> }</td>
+                <td>@if (tipoDe(m); as t) { <span class="type"><svg [lucideIcon]="iconoTipo(t.icono)" [size]="15"></svg> {{ t.nombre }}</span> } @else { <span class="muted">—</span> }</td>
+                <td><button type="button" class="colors" [title]="m.colores.join(', ')"
+                    [attr.aria-label]="'Estado de los colores de ' + m.marca + ' ' + m.modelo"
+                    (click)="$event.stopPropagation(); abrirColores(m)"><svg lucidePalette [size]="14"></svg> {{ m.colores.length }}
+                  <small>{{ m.colores.slice(0, 2).join(', ') }}{{ m.colores.length > 2 ? '…' : '' }}</small>
+                  @if (deshabilitadosDe(m); as n) { <span class="im-badge im-badge--neutral">{{ n }} {{ n === 1 ? 'deshabilitado' : 'deshabilitados' }}</span> }</button></td>
+                <td>@if (fichaCompleta(m)) { <span class="im-badge im-badge--success">Completa</span> } @else { <span class="im-badge im-badge--warning">Incompleta</span> }</td>
+                <td><span class="state">
+                  <span class="im-badge" [class.im-badge--success]="m.activo" [class.im-badge--neutral]="!m.activo">{{ m.activo ? 'Activo' : 'Inactivo' }}</span>
+                  @if (m.destacado) { <svg lucideStar [size]="15" class="star" aria-label="Destacado"></svg> }</span></td>
+                <td class="action"><button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="$event.stopPropagation(); editando.set(m.id)"><svg lucidePencil [size]="15"></svg><span class="edit-label">Editar</span></button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>
+
+@if (editando(); as id) {
+  <app-modelo-editor [id]="id" [tipos]="tipos()" (cerrar)="editando.set(null)" (guardado)="alGuardar($event)" />
+}
+
+@if (coloresDe(); as m) {
+  <app-modal size="md" [icon]="iconoColores" eyebrow="Catálogo" [title]="'Colores de ' + m.marca + ' ' + m.modelo"
+             subtitle="Deshabilitar un color lo retira de nuevas selecciones y conserva las motos ya registradas."
+             closeLabel="Cerrar" [closeDisabled]="cambiando() !== null" (closed)="cerrarColores()">
+    @if (errorColores()) { <p class="im-message im-message--error" role="alert">{{ errorColores() }}</p> }
+    <ul class="color-list">
+      @for (c of combinacionesDelModelo(); track c.id) {
+        <li [class.inactive]="!c.activo">
+          <strong>{{ c.color }}</strong>
+          <span class="im-badge" [class.im-badge--success]="c.activo" [class.im-badge--neutral]="!c.activo">{{ c.activo ? 'Habilitado' : 'Deshabilitado' }}</span>
+          <button type="button" class="im-btn im-btn--secondary im-btn--sm" [disabled]="cambiando() !== null"
+                  [attr.aria-label]="(c.activo ? 'Deshabilitar ' : 'Habilitar ') + c.marca + ' ' + c.modelo + ' ' + c.color"
+                  (click)="cambiarEstadoColor(c)">{{ cambiando() === c.id ? 'Guardando…' : c.activo ? 'Deshabilitar' : 'Habilitar' }}</button>
+        </li>
+      } @empty { <li class="empty">No hay colores registrados para este modelo.</li> }
+    </ul>
+  </app-modal>
+}
+
+@if (creando()) {
+  <app-modal size="md" [icon]="iconoNuevo" eyebrow="Catálogo" title="Nuevo modelo o color"
+             subtitle="Si el modelo ya existe, solo se agrega el color nuevo." closeLabel="Cerrar" [closeDisabled]="busyAlta()" (closed)="cerrarAlta()">
+    @if (errorAlta()) { <p class="im-message im-message--error" role="alert">{{ errorAlta() }}</p> }
+    <form id="form-alta" class="alta" (ngSubmit)="crear()">
+      <label class="im-field"><span>Marca</span>
+        <input class="im-input" name="marca" required maxlength="120" list="dl-marcas" autocomplete="off" [(ngModel)]="nueva.marca" placeholder="Ej. Honda" />
+        <datalist id="dl-marcas">@for (m of marcas(); track m) { <option [value]="m"></option> }</datalist></label>
+      <label class="im-field"><span>Modelo</span>
+        <input class="im-input" name="modelo" required maxlength="120" list="dl-modelos" autocomplete="off" [(ngModel)]="nueva.modelo" placeholder="Ej. CB 190R" />
+        <datalist id="dl-modelos">@for (m of modelosDeMarca(); track m) { <option [value]="m"></option> }</datalist></label>
+      <div class="color-pick">
+        <label class="im-field"><span>Color</span>
+          <input class="im-input" name="color" required maxlength="80" autocomplete="off" [(ngModel)]="nueva.color" placeholder="Ej. Rojo perla" /></label>
+        <label class="im-field"><span>Muestra</span>
+          <span class="swatch" [style.background]="nueva.hex || null" [class.empty]="!nueva.hex">
+            <input type="color" name="hex" [value]="nueva.hex || '#cccccc'" (change)="nueva.hex = $any($event.target).value.toUpperCase()" aria-label="Elegir muestra del color" /></span></label>
+      </div>
+      @if (nueva.marca && nueva.modelo && modelosDeMarca().includes(nueva.modelo.trim())) {
+        <div class="im-callout im-callout--info"><svg lucideLayers [size]="18"></svg><p>{{ nueva.marca }} {{ nueva.modelo }} ya existe: se agregará el color a ese modelo.</p></div>
+      }
+    </form>
+    <div modalFooter class="footer">
+      <button type="button" class="im-btn im-btn--secondary" (click)="cerrarAlta()" [disabled]="busyAlta()">Cancelar</button>
+      <button type="submit" form="form-alta" class="im-btn im-btn--primary" [disabled]="busyAlta()"><svg lucidePlus [size]="16"></svg> {{ busyAlta() ? 'Registrando…' : 'Registrar' }}</button>
+    </div>
+  </app-modal>
+}

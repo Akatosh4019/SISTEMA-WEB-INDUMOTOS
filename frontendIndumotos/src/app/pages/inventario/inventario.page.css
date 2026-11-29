@@ -1,0 +1,13 @@
+:host { display: block; }
+.inventory-page { display: grid; gap: var(--im-space-5); min-width: 0; }
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--im-space-4); }
+.chasis { color: var(--im-ink); font-weight: 600; }
+.place { display: inline-flex; align-items: center; gap: 6px; color: var(--im-ink); font-weight: 600; }
+.place svg { color: var(--im-text-subtle); }
+.im-skeleton-list { display: grid; gap: var(--im-space-2); }
+@media (max-width: 760px) {
+  .im-table th:nth-child(3), .im-table td:nth-child(3) { display: none; }
+}
+@media (max-width: 560px) {
+  .im-table th:nth-child(2), .im-table td:nth-child(2), .im-table th:nth-child(4), .im-table td:nth-child(4), .im-table th:nth-child(6), .im-table td:nth-child(6) { display: none; }
+}

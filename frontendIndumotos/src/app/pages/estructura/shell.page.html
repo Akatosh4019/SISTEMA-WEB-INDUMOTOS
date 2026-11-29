@@ -1,0 +1,100 @@
+<div class="app-layout">
+  @if (menuOpen()) {
+    <button class="sidebar-backdrop" type="button" aria-label="Cerrar menú" (click)="closeMenu()"></button>
+  }
+
+  <aside class="sidebar" [class.open]="menuOpen()" id="indumotos-menu">
+    <div class="sidebar-head">
+      <a routerLink="/app" class="logo" (click)="closeMenu()">
+        <span class="logo-text"><app-logo class="logo-img" etiqueta="Indumotos, ir al inicio" /><small>Gestión de motocicletas</small></span>
+      </a>
+      <button class="sidebar-close" type="button" aria-label="Cerrar menú" (click)="closeMenu()">
+        <svg lucideX [size]="20"></svg>
+      </button>
+    </div>
+
+    <nav aria-label="Navegación principal" (click)="closeMenu()">
+      @for (section of sections(); track section.title) {
+        <div class="nav-section">
+          <div class="nav-label">{{ section.title }}</div>
+          @for (item of section.items; track item.route) {
+            <a [routerLink]="item.route" routerLinkActive="active"
+               [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page">
+              <svg [lucideIcon]="item.icon" [size]="18" [strokeWidth]="1.9"></svg>
+              <span>{{ item.label }}</span>
+            </a>
+          }
+        </div>
+      }
+    </nav>
+
+    <div class="sidebar-bottom">
+      @if (profileMenuOpen()) {
+        <button class="profile-menu-dismiss" type="button" aria-label="Cerrar opciones de mi cuenta" (click)="profileMenuOpen.set(false)"></button>
+        <div class="profile-menu" id="profile-actions" role="group" aria-label="Opciones de mi cuenta">
+          <button type="button" (click)="abrirPerfil()"><svg lucideUserRound [size]="17"></svg> Mi perfil</button>
+          <div class="apariencia" role="radiogroup" aria-labelledby="apariencia-titulo">
+            <span class="apariencia-titulo" id="apariencia-titulo">Apariencia</span>
+            @for (a of apariencias; track a.valor) {
+              <button type="button" role="radio" class="apariencia-opcion" [class.activa]="tema.preferencia() === a.valor"
+                      [attr.aria-checked]="tema.preferencia() === a.valor" (click)="tema.elegir(a.valor)">
+                @if (a.valor === 'light') { <svg lucideSun [size]="17"></svg> } @else if (a.valor === 'dark') { <svg lucideMoon [size]="17"></svg> } @else { <svg lucideMonitor [size]="17"></svg> }
+                <span>{{ a.nombre }}</span>
+                @if (tema.preferencia() === a.valor) { <svg lucideCheck [size]="16" class="apariencia-check"></svg> }
+              </button>
+            }
+          </div>
+          <button type="button" class="danger" (click)="salir()" [disabled]="logoutBusy()">
+            <svg lucideLogOut [size]="17"></svg> {{ logoutBusy() ? 'Saliendo…' : 'Cerrar sesión' }}
+          </button>
+        </div>
+      }
+      <button type="button" class="profile-trigger" (click)="profileMenuOpen.set(!profileMenuOpen())"
+              [attr.aria-expanded]="profileMenuOpen()" aria-controls="profile-actions" aria-label="Opciones de mi cuenta">
+        <span class="profile-avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="profile-text"><strong>{{ username() }}</strong><span>{{ roleName() }}</span></span>
+        <svg lucideChevronsUpDown [size]="16" class="profile-chevron"></svg>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-column">
+    <header class="topbar">
+      <button class="menu-toggle" type="button" [attr.aria-expanded]="menuOpen()" aria-controls="indumotos-menu"
+              aria-label="Abrir menú" (click)="menuOpen.set(!menuOpen())">
+        <svg lucideMenu [size]="22"></svg>
+      </button>
+      <div class="topbar-title">
+        <span class="crumb">Indumotos</span>
+        <span class="crumb-sep" aria-hidden="true">/</span>
+        <strong>{{ pageTitle() }}</strong>
+      </div>
+      <div class="topbar-user" aria-hidden="true">
+        <span class="role-chip">{{ roleName() }}</span>
+      </div>
+    </header>
+
+    <main class="content" [class.content-llegadas]="isLlegadas()">
+      @if (logoutError()) { <p class="shell-alert" role="alert">{{ logoutError() }}</p> }
+      @if (debeCambiarClave()) {
+        <div class="password-notice" role="alert">
+          <span><strong>Cambia tu contraseña.</strong> Estás usando la que te entregó Administración; por seguridad, crea una propia.</span>
+          <button type="button" (click)="cambiarClaveAhora()">Cambiar ahora</button>
+        </div>
+      }
+      <router-outlet />
+    </main>
+  </div>
+
+  @if (inactividad.segundosRestantes(); as segundos) {
+    <app-modal size="sm" role="alertdialog" [icon]="iconoAviso" eyebrow="Seguridad" title="¿Sigues ahí?"
+               subtitle="Por seguridad, tu sesión se cerrará si no hay actividad." closeLabel="Seguir conectado" (closed)="inactividad.seguir()">
+      <p class="aviso-inactividad" aria-live="assertive">Tu sesión se cerrará en <strong>{{ segundos }} {{ segundos === 1 ? 'segundo' : 'segundos' }}</strong>. Lo que no hayas guardado podría perderse.</p>
+      <div modalFooter class="aviso-acciones">
+        <button type="button" class="im-btn im-btn--secondary" (click)="salir()">Cerrar sesión</button>
+        <button type="button" class="im-btn im-btn--primary" (click)="inactividad.seguir()">Seguir conectado</button>
+      </div>
+    </app-modal>
+  }
+  @if (profileOpen()) { <app-perfil-modal [iniciarCambioClave]="cambioClaveAlAbrir()" (cerrar)="cerrarPerfil()" /> }
+</div>

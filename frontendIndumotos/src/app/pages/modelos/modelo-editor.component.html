@@ -1,0 +1,170 @@
+<app-modal size="xl" panelClass="modelo-editor" [icon]="icono" eyebrow="Modelo del catálogo" [title]="titulo()"
+           [subtitle]="detalle() ? detalle()!.colores.length + (detalle()!.colores.length === 1 ? ' color' : ' colores') + ' · ' + detalle()!.fotos.length + ' de ' + maxFotos + ' fotos' : ''"
+           closeLabel="Cerrar editor" [closeDisabled]="busy()" [fixedHeight]="true" (closed)="cerrarEditor()">
+
+  @if (detalle()) {
+    <span modalBadge class="im-badge im-badge--lg" [class.im-badge--success]="activo" [class.im-badge--neutral]="!activo">{{ activo ? 'Activo' : 'Inactivo' }}</span>
+  }
+
+  @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
+
+  @if (detalle(); as d) {
+    <div class="im-segmented section-tabs" role="tablist" aria-label="Secciones del modelo">
+      <button type="button" role="tab" [class.active]="seccion() === 'datos'" [attr.aria-selected]="seccion() === 'datos'" (click)="seccion.set('datos')"><svg lucideFileText [size]="15"></svg> Datos generales</button>
+      <button type="button" role="tab" [class.active]="seccion() === 'ficha'" [attr.aria-selected]="seccion() === 'ficha'" (click)="seccion.set('ficha')"><svg lucideSettings2 [size]="15"></svg> Ficha técnica</button>
+      <button type="button" role="tab" [class.active]="seccion() === 'colores'" [attr.aria-selected]="seccion() === 'colores'" (click)="seccion.set('colores')"><svg lucidePalette [size]="15"></svg> Colores y fotos</button>
+    </div>
+
+    <!-- ===================== Datos generales ===================== -->
+    @if (seccion() === 'datos') {
+      <div class="grid-2">
+        <div class="stack">
+          <label class="im-field"><span>Descripción para el cliente</span>
+            <textarea class="im-input" rows="6" maxlength="1200" [(ngModel)]="descripcion" placeholder="Para qué sirve, a quién le conviene y qué la distingue. Solo datos verificados."></textarea>
+            <small class="im-field-hint chars">{{ descripcion.length }} / 1200</small></label>
+
+          <div class="switch-row">
+            <label class="switch"><input type="checkbox" [(ngModel)]="activo" /><span class="track"></span></label>
+            <div><strong>Modelo activo</strong><p>Aparece en los formularios de Inventario y Comercial, y en el catálogo.</p></div>
+          </div>
+          <div class="switch-row">
+            <label class="switch"><input type="checkbox" [(ngModel)]="ficha.destacado" /><span class="track"></span></label>
+            <div><strong><svg lucideStar [size]="14" class="i-lead"></svg>Destacado en la vitrina</strong><p>Se muestra en la pantalla de descanso de la tienda.</p></div>
+          </div>
+          <label class="im-field narrow"><span>Orden en el catálogo</span>
+            <input class="im-input" type="number" min="0" max="999" [(ngModel)]="ficha.orden" />
+            <small class="im-field-hint">Los números menores aparecen primero.</small></label>
+        </div>
+
+        <div class="portada">
+          <span class="im-field-label">Foto de portada</span>
+          <div class="portada-box">
+            @if (nuevaPortadaUrl) { <img [src]="nuevaPortadaUrl" alt="Nueva portada" /> <span class="tag">Nueva</span> }
+            @else if (portadaUrl() && !quitarPortada) { <img [src]="portadaUrl()" [alt]="'Portada de ' + titulo()" /> }
+            @else { <div class="im-empty"><svg lucideImages [size]="26"></svg><strong>Sin portada</strong><span>JPG o PNG, hasta 3 MB.</span></div> }
+          </div>
+          <div class="portada-actions">
+            <label class="im-btn im-btn--secondary im-btn--sm file-btn"><svg lucideImagePlus [size]="15"></svg> {{ d.tienePortada || nuevaPortada ? 'Reemplazar' : 'Subir portada' }}
+              <input type="file" accept="image/jpeg,image/png" (change)="elegirPortada($event)" /></label>
+            @if (nuevaPortada) { <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="descartarPortada()">Descartar</button> }
+            @else if (d.tienePortada) {
+              <button type="button" class="im-btn im-btn--sm" [class.im-btn--danger]="!quitarPortada" [class.im-btn--secondary]="quitarPortada" (click)="quitarPortada = !quitarPortada">
+                {{ quitarPortada ? 'Conservar portada' : 'Quitar portada' }}</button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ===================== Ficha técnica ===================== -->
+    @if (seccion() === 'ficha') {
+      <div class="stack">
+        <div class="motor-pick" role="radiogroup" aria-label="Motorización">
+          @for (m of motorizaciones; track m.value) {
+            <button type="button" class="motor-option" role="radio" [attr.aria-checked]="ficha.motorizacion === m.value" [class.active]="ficha.motorizacion === m.value" (click)="elegirMotorizacion(m.value)">
+              <span class="motor-icon"><svg [lucideIcon]="m.icon" [size]="22"></svg></span>
+              <span><strong>{{ m.label }}</strong><small>{{ m.value === 'COMBUSTION' ? 'Cilindrada y rendimiento por galón' : 'Autonomía, batería y tiempo de carga' }}</small></span>
+              @if (ficha.motorizacion === m.value) { <svg lucideCheck [size]="18" class="motor-check"></svg> }
+            </button>
+          }
+        </div>
+
+        <label class="im-field narrow"><span>Tipo de moto</span>
+          <select class="im-input" [(ngModel)]="ficha.idTipo">
+            <option [ngValue]="null">Sin definir</option>
+            @for (t of tiposActivos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}{{ t.activo ? '' : ' (inactivo)' }}</option> }
+          </select></label>
+
+        @if (!ficha.motorizacion) {
+          <div class="im-callout im-callout--info"><svg lucideInfo [size]="18"></svg><p>Elige la motorización para ver los datos que corresponden a este modelo.</p></div>
+        } @else {
+          <h3 class="im-section-title"><span>{{ ficha.motorizacion === 'COMBUSTION' ? 'Motor a combustión' : 'Motor eléctrico' }}</span></h3>
+          <div class="fields">
+            @if (ficha.motorizacion === 'COMBUSTION') {
+              <label class="im-field"><span>Cilindrada</span><div class="unit"><input class="im-input" type="number" min="25" max="2000" [(ngModel)]="ficha.cilindradaCc" placeholder="150" /><em>cc</em></div></label>
+              <label class="im-field"><span>Rendimiento</span><div class="unit"><input class="im-input" type="number" min="0" step="0.1" [(ngModel)]="ficha.rendimientoKmGal" placeholder="120" /><em>km/gal</em></div></label>
+            } @else {
+              <label class="im-field"><span>Potencia del motor</span><div class="unit"><input class="im-input" type="number" min="100" max="50000" [(ngModel)]="ficha.potenciaW" placeholder="1500" /><em>W</em></div></label>
+              <label class="im-field"><span>Autonomía</span><div class="unit"><input class="im-input" type="number" min="1" max="1000" [(ngModel)]="ficha.autonomiaKm" placeholder="60" /><em>km</em></div></label>
+              <label class="im-field"><span>Batería</span><input class="im-input" maxlength="80" [(ngModel)]="ficha.bateria" placeholder="Litio 60V 20Ah" /></label>
+              <label class="im-field"><span>Tiempo de carga</span><div class="unit"><input class="im-input" type="number" min="0" max="48" step="0.5" [(ngModel)]="ficha.tiempoCargaH" placeholder="6" /><em>h</em></div></label>
+            }
+            <label class="im-field"><span>Potencia</span><div class="unit"><input class="im-input" type="number" min="0" max="300" step="0.1" [(ngModel)]="ficha.potenciaHp" placeholder="12.7" /><em>HP</em></div></label>
+          </div>
+          <h3 class="im-section-title"><span>Equipamiento</span></h3>
+          <div class="fields">
+            <label class="im-field"><span>Transmisión</span><input class="im-input" maxlength="40" [(ngModel)]="ficha.transmision" placeholder="Mecánica de 5 cambios" /></label>
+            <label class="im-field"><span>Freno delantero</span><input class="im-input" maxlength="60" [(ngModel)]="ficha.frenoDelantero" placeholder="Disco" /></label>
+            <label class="im-field"><span>Freno trasero</span><input class="im-input" maxlength="60" [(ngModel)]="ficha.frenoTrasero" placeholder="Tambor" /></label>
+            <label class="im-field"><span>Garantía</span><input class="im-input" maxlength="80" [(ngModel)]="ficha.garantia" placeholder="1 año o 12 000 km" /></label>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ===================== Colores y fotos ===================== -->
+    @if (seccion() === 'colores') {
+      <div class="stack">
+        <section class="im-section">
+          <h3 class="im-section-title"><span><svg lucidePalette [size]="16"></svg> Muestra de cada color</span><small>Se guarda al elegir el color</small></h3>
+          <div class="colors">
+            @for (c of d.colores; track c.nombre) {
+              <div class="color-row">
+                <label class="swatch" [style.background]="hex[c.nombre] || 'transparent'" [class.empty]="!hex[c.nombre]" [attr.aria-label]="'Elegir muestra para ' + c.nombre">
+                  <input type="color" [value]="hex[c.nombre] || '#cccccc'" (change)="guardarColor(c.nombre, $any($event.target).value.toUpperCase())" />
+                </label>
+                <span class="color-name">{{ c.nombre }} · {{ c.activo ? 'Activo' : 'Inactivo' }}</span>
+                <button type="button" class="im-btn im-btn--ghost im-btn--sm" [disabled]="cambiandoEstadoColor() !== null"
+                        (click)="cambiarEstadoColor(c.id, !c.activo)">{{ c.activo ? 'Desactivar' : 'Activar' }}</button>
+                <span class="im-mono hex">{{ hex[c.nombre] || 'Sin muestra' }}</span>
+                @if (colorGuardado() === c.nombre) { <span class="saved"><svg lucideCheck [size]="14"></svg> Guardado</span> }
+                @else if (hex[c.nombre]) { <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="guardarColor(c.nombre, '')">Quitar</button> }
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="im-section">
+          <h3 class="im-section-title"><span><svg lucideImages [size]="16"></svg> Galería</span><small>{{ d.fotos.length }} de {{ maxFotos }}</small></h3>
+          <div class="gallery">
+            @for (f of d.fotos; track f.id; let i = $index) {
+              <figure class="photo">
+                @if (fotoUrls()[f.id]) { <img [src]="fotoUrls()[f.id]" [alt]="'Foto ' + (i + 1) + ' de ' + titulo()" /> } @else { <div class="im-skeleton photo-sk"></div> }
+                <span class="order">{{ i + 1 }}</span>
+                @if (f.color) { <span class="color-tag">{{ f.color }}</span> }
+                <figcaption>
+                  <button type="button" class="icon-btn" aria-label="Mover a la izquierda" [disabled]="i === 0" (click)="moverFoto(i, -1)"><svg lucideChevronLeft [size]="16"></svg></button>
+                  <button type="button" class="icon-btn" aria-label="Mover a la derecha" [disabled]="i === d.fotos.length - 1" (click)="moverFoto(i, 1)"><svg lucideChevronRight [size]="16"></svg></button>
+                  <button type="button" class="icon-btn danger" [class.confirm]="confirmarBorrado() === f.id" [attr.aria-label]="confirmarBorrado() === f.id ? 'Confirmar eliminación' : 'Eliminar foto'" (click)="eliminarFoto(f)">
+                    @if (confirmarBorrado() === f.id) { ¿Eliminar? } @else { <svg lucideTrash2 [size]="15"></svg> }</button>
+                </figcaption>
+              </figure>
+            }
+            @if (d.fotos.length < maxFotos) {
+              <div class="add-photo">
+                <label class="im-dropzone compact">
+                  <input type="file" accept="image/jpeg,image/png" (change)="subirFoto($event)" [disabled]="busy()" />
+                  <span class="im-dropzone-icon"><svg lucideImagePlus [size]="20"></svg></span>
+                  <strong>{{ busy() ? 'Subiendo…' : 'Agregar foto' }}</strong>
+                  <span>JPG o PNG · 3 MB</span>
+                </label>
+                <select class="im-input" [(ngModel)]="colorFoto" aria-label="Color de la foto">
+                  <option value="">Todos los colores</option>
+                  @for (c of d.colores; track c.nombre) { <option [value]="c.nombre">{{ c.nombre }}</option> }
+                </select>
+              </div>
+            }
+          </div>
+        </section>
+      </div>
+    }
+  } @else if (!error()) {
+    <div class="stack"><div class="im-skeleton im-skeleton-lg"></div><div class="im-skeleton im-skeleton-md"></div></div>
+  }
+
+  <span modalFooterStart class="footer-note">Los colores y las fotos se guardan al instante.</span>
+  <div modalFooter class="footer-actions">
+    <button type="button" class="im-btn im-btn--secondary" (click)="cerrarEditor()" [disabled]="busy()">Cancelar</button>
+    <button type="button" class="im-btn im-btn--primary" (click)="guardar()" [disabled]="busy() || !detalle()"><svg lucideCheck [size]="16"></svg> {{ busy() ? 'Guardando…' : 'Guardar cambios' }}</button>
+  </div>
+</app-modal>
