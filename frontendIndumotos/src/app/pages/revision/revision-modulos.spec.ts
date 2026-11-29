@@ -3,52 +3,51 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../core/auth.service';
 import { nombreRol } from '../../core/roles';
-import { CatalogoPage } from '../catalogo/catalogo.page';
+import { provideRouter } from '@angular/router';
+import { ModelosPage } from '../modelos/modelos.page';
 import { ReportesPage } from '../reportes/reportes.page';
 import { SolicitudesPage } from '../solicitudes/solicitudes.page';
 
 const proveedores = [provideHttpClient(), provideHttpClientTesting()];
 
-describe('Catálogo: activar o desactivar cada color', () => {
-  it('muestra los colores del modelo y desactiva uno tras confirmarlo', () => {
-    TestBed.configureTestingModule({ imports: [CatalogoPage], providers: proveedores });
-    const fixture = TestBed.createComponent(CatalogoPage);
-    const page = fixture.componentInstance;
+describe('Modelos: activar o desactivar cada color', () => {
+  function crear() {
+    TestBed.configureTestingModule({ imports: [ModelosPage], providers: [...proveedores, provideRouter([])] });
+    const fixture = TestBed.createComponent(ModelosPage);
     const http = TestBed.inject(HttpTestingController);
-    const modelo = { id: 7, marca: 'Yamaha', modelo: 'FZ 25', descripcion: '', activo: true, tieneImagen: false, colores: ['Negro', 'Azul'] };
-    http.expectOne('/api/v1/catalogo-modelos').flush([modelo]);
+    http.expectOne('/api/v1/catalogo-modelos').flush([
+      { id: 7, marca: 'Yamaha', modelo: 'FZ 25', descripcion: '', activo: true, tieneImagen: false, colores: ['Negro', 'Azul'] }]);
     http.expectOne('/api/v1/catalogo-motocicletas').flush([
       { id: 3, marca: 'Yamaha', modelo: 'FZ 25', color: 'Negro', activo: true },
       { id: 4, marca: 'Yamaha', modelo: 'FZ 25', color: 'Azul', activo: false },
-      { id: 5, marca: 'Honda', modelo: 'CB 190R', color: 'Rojo', activo: true }
-    ]);
-    expect(page.coloresDe(modelo).map(o => o.id)).toEqual([3, 4]);
+      { id: 5, marca: 'Honda', modelo: 'CB 190R', color: 'Rojo', activo: true }]);
+    http.expectOne(r => r.url === '/api/v1/catalogo-tipos').flush([]);
     fixture.detectChanges();
+    return { fixture, http, page: fixture.componentInstance };
+  }
+
+  it('muestra los colores del modelo y desactiva uno tras confirmarlo', () => {
+    const { fixture, http, page } = crear();
     const chips = fixture.nativeElement.querySelectorAll('.color-chip');
     expect(chips.length).toBe(2);
     expect(chips[1].classList).toContain('off');
-
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    page.cambiarColor(page.coloresDe(modelo)[0]);
+    page.cambiarColor(page.combinaciones()[0]);
     expect(confirm.mock.calls[0][0]).toContain('Dejará de aparecer');
     const put = http.expectOne('/api/v1/catalogo-motocicletas/3/estado');
     expect(put.request.body).toEqual({ activo: false });
     put.flush({ id: 3, marca: 'Yamaha', modelo: 'FZ 25', color: 'Negro', activo: false });
-    expect(page.opciones().find(o => o.id === 3)?.activo).toBe(false);
-    expect(page.mensaje()).toContain('quedó inactivo');
+    expect(page.combinaciones().find(c => c.id === 3)?.activo).toBe(false);
+    expect(page.aviso()).toContain('quedó inactivo');
     confirm.mockRestore();
     http.verify();
   });
 
   it('no cambia nada si se cancela la confirmación', () => {
-    TestBed.configureTestingModule({ imports: [CatalogoPage], providers: proveedores });
-    const page = TestBed.createComponent(CatalogoPage).componentInstance;
-    const http = TestBed.inject(HttpTestingController);
-    http.expectOne('/api/v1/catalogo-modelos').flush([]);
-    http.expectOne('/api/v1/catalogo-motocicletas').flush([]);
+    const { http, page } = crear();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    page.cambiarColor({ id: 9, marca: 'M', modelo: 'X', color: 'Rojo', activo: true });
-    http.expectNone('/api/v1/catalogo-motocicletas/9/estado');
+    page.cambiarColor(page.combinaciones()[0]);
+    http.expectNone('/api/v1/catalogo-motocicletas/3/estado');
     confirm.mockRestore();
   });
 });

@@ -20,7 +20,7 @@ interface QuickAction {
 const ACTIONS: QuickAction[] = [
   { kicker: 'Recepción', title: 'Registrar llegada', copy: 'Anota la guía y las cantidades recibidas para iniciar el registro.', route: '/app/llegadas', icon: LucideTruck, permissions: ['LLEGADAS_REGISTRAR'] },
   { kicker: 'Inventario', title: 'Registrar ficha', copy: 'Asocia una motocicleta a la llegada que le corresponde.', route: '/app/inventario', queryParams: { registro: 1 }, icon: LucidePackagePlus, permissions: ['FICHAS_REGISTRAR'] },
-  { kicker: 'Catálogo', title: 'Marcas, modelos y colores', copy: 'Prepara las opciones que usarán Inventarios y Comercial.', route: '/app/catalogo', icon: LucideBike, permissions: ['CATALOGO_GESTIONAR'] },
+  { kicker: 'Catálogo', title: 'Modelos y fichas técnicas', copy: 'Marcas, colores, ficha técnica y fotos para Inventario, Comercial y la vitrina.', route: '/app/modelos', icon: LucideBike, permissions: ['CATALOGO_GESTIONAR'] },
   { kicker: 'Comercial', title: 'Solicitar motocicletas', copy: 'Elige modelos, cantidades y la sede que los recibirá.', route: '/app/solicitudes', icon: LucideClipboardList, permissions: ['SOLICITUDES_CREAR'] },
   { kicker: 'Preparación', title: 'Atender solicitudes', copy: 'Asigna los chasis y confirma cuando esté todo preparado.', route: '/app/seguimiento', icon: LucideRoute, permissions: ['SOLICITUDES_AVANZAR'] },
   { kicker: 'Consulta', title: 'Inventario de motocicletas', copy: 'Consulta fichas, disponibilidad y diferencias según tu rol.', route: '/app/inventario', icon: LucideSearch, permissions: ['INVENTARIO_CONSULTAR', 'DISPONIBILIDAD_CONSULTAR'] },

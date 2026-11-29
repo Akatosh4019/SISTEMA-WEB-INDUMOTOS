@@ -1,6 +1,6 @@
 :host { display: block; }
 
-.im-filterbar { display: grid; gap: var(--im-space-3); }
+.im-filterbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--im-space-3); }
 
 .im-filterbar-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--im-space-3); }
 
@@ -30,7 +30,7 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .im-filterbar-quick:empty { display: none; }
-.im-filterbar-quick { display: flex; align-items: center; gap: var(--im-space-2); }
+.im-filterbar-quick { display: flex; align-items: center; gap: var(--im-space-2); min-width: 0; max-width: 100%; }
 
 /* ---------- Botón Filtros ---------- */
 .im-filter-toggle {
@@ -86,7 +86,7 @@
 
 @media (max-width: 640px) {
   .im-filter-search { flex-basis: 100%; }
-  .im-filterbar-quick { flex: 1; overflow-x: auto; }
+  .im-filterbar-quick { flex: 1 1 0; overflow-x: auto; scrollbar-width: none; }
   .im-filter-toggle { flex: none; }
 }
 
