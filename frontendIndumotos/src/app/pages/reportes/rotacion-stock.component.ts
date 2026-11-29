@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { LucideDownload, LucideGauge, LucideInfo, LucideTriangleAlert } from '@lucide/angular';
+import { FormsModule } from '@angular/forms';
+import { LucideDownload, LucideGauge, LucideInfo, LucideStore, LucideTriangleAlert } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
 import { Celda, descargarCsv } from '../../core/csv';
 
@@ -9,9 +10,14 @@ export interface ModeloRotacion {
   marca: string; modelo: string; rotacion: Rotacion; vendidas: number; ventaMensual: number;
   enAlmacen: number; enTienda: number; enCamino: number; stock: number; minimoSugerido: number; faltante: number;
   sinStockEnTienda: boolean;
+  /** Tiendas donde falta un modelo de alta rotación (sin unidades ni envíos en camino). */
+  tiendasSinStock: string[];
 }
+export interface TiendaReporte { id: number; nombre: string; }
 export interface ReporteRotacion {
   dias: number; desde: string; hasta: string; criterio: string;
+  /** null = toda la empresa. */
+  tienda: TiendaReporte | null; tiendas: TiendaReporte[];
   resumen: { alta: number; media: number; baja: number; sinVentas: number; alertasTienda: number; conFaltante: number };
   modelos: ModeloRotacion[];
 }
@@ -28,7 +34,7 @@ const DECIMAL = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
 /** Reportes → Rotación y stock mínimo: qué modelos se venden más, cuánto stock tienen y cuántos faltan. */
 @Component({
   selector: 'app-rotacion-stock',
-  imports: [LucideDownload, LucideGauge, LucideInfo, LucideTriangleAlert],
+  imports: [FormsModule, LucideDownload, LucideGauge, LucideInfo, LucideStore, LucideTriangleAlert],
   templateUrl: './rotacion-stock.component.html',
   styleUrl: './rotacion-stock.component.css'
 })
@@ -37,6 +43,9 @@ export class RotacionStockComponent {
   readonly ventanas = VENTANAS;
   readonly niveles = NIVELES;
   readonly dias = signal(90);
+  /** null = toda la empresa. */
+  readonly tiendaId = signal<number | null>(null);
+  readonly tiendas = signal<TiendaReporte[]>([]);
   readonly filtro = signal<Rotacion | 'TODAS' | 'ALERTAS'>('TODAS');
   readonly reporte = signal<ReporteRotacion | null>(null);
   readonly cargando = signal(false);
@@ -76,6 +85,7 @@ export class RotacionStockComponent {
   constructor() { this.cargar(); }
 
   cambiarDias(d: number): void { if (d !== this.dias()) { this.dias.set(d); this.pagina.set(0); this.cargar(); } }
+  cambiarTienda(id: number | null): void { if (id !== this.tiendaId()) { this.tiendaId.set(id); this.pagina.set(0); this.cargar(); } }
   elegirFiltro(f: Rotacion | 'TODAS' | 'ALERTAS'): void { this.filtro.set(f); this.pagina.set(0); }
   irPagina(p: number): void { if (p >= 0 && p < this.totalPaginas()) this.pagina.set(p); }
 
@@ -85,14 +95,17 @@ export class RotacionStockComponent {
     const filtro = this.filtro();
     const parte = filtro === 'TODAS' ? 'todos los modelos' : filtro === 'ALERTAS' ? 'modelos por reponer'
       : `rotación ${this.nivel(filtro).nombre.toLowerCase()}`;
-    return `Ventas de los últimos ${r.dias} días · del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)} · ${parte}`;
+    const donde = r.tienda ? r.tienda.nombre : 'Toda la empresa';
+    return `${donde} · ventas de los últimos ${r.dias} días · del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)} · ${parte}`;
   }
 
   cargar(): void {
     const consulta = ++this.consulta;
     this.cargando.set(true); this.error.set('');
-    this.http.get<ReporteRotacion>('/api/v1/reportes/rotacion', { params: { dias: this.dias() } }).subscribe({
-      next: r => { if (consulta === this.consulta) { this.reporte.set(r); this.cargando.set(false); } },
+    const tienda = this.tiendaId();
+    const params: Record<string, number> = tienda === null ? { dias: this.dias() } : { dias: this.dias(), tiendaId: tienda };
+    this.http.get<ReporteRotacion>('/api/v1/reportes/rotacion', { params }).subscribe({
+      next: r => { if (consulta === this.consulta) { this.reporte.set(r); this.tiendas.set(r.tiendas ?? []); this.cargando.set(false); } },
       error: e => { if (consulta === this.consulta) { this.error.set(apiError(e)); this.cargando.set(false); } }
     });
   }
@@ -108,14 +121,15 @@ export class RotacionStockComponent {
   exportar(): void {
     const r = this.reporte(); if (!r) return;
     const filas: Celda[][] = [
-      [`Rotación y stock mínimo · ventas del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)} (${r.dias} días)`],
+      [`Rotación y stock mínimo · ${r.tienda ? r.tienda.nombre : 'Toda la empresa'} · ventas del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)} (${r.dias} días)`],
       [r.criterio], [],
       ['Marca', 'Modelo', 'Rotación', `Vendidas (${r.dias} días)`, 'Venta por mes', 'En tienda', 'En almacén', 'En camino',
-        'Stock total', 'Mínimo sugerido', 'Faltan', 'Alerta']
+        'Stock total', 'Mínimo sugerido', 'Faltan', 'Alerta', 'Falta en tiendas']
     ];
     for (const m of this.visibles()) filas.push([m.marca, m.modelo, this.nivel(m.rotacion).nombre, m.vendidas, m.ventaMensual,
       m.enTienda, m.enAlmacen, m.enCamino, m.stock, m.minimoSugerido, m.faltante,
-      m.sinStockEnTienda ? 'Alta rotación sin stock en tienda' : m.faltante > 0 ? 'Stock por debajo del mínimo' : '']);
+      m.sinStockEnTienda ? 'Alta rotación sin stock en tienda' : m.faltante > 0 ? 'Stock por debajo del mínimo' : '',
+      (m.tiendasSinStock ?? []).join(', ')]);
     descargarCsv(`rotacion-stock-${r.hasta}.csv`, filas);
   }
 }

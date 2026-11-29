@@ -6,14 +6,15 @@ import { ReporteRotacion, RotacionStockComponent } from './rotacion-stock.compon
 
 const reporte: ReporteRotacion = {
   dias: 90, desde: '2026-09-01', hasta: '2026-11-29', criterio: 'Criterio inicial por confirmar con la empresa.',
+  tienda: null, tiendas: [{ id: 2, nombre: 'Tienda Puruchuco' }, { id: 5, nombre: 'Tienda norte' }],
   resumen: { alta: 1, media: 1, baja: 0, sinVentas: 1, alertasTienda: 1, conFaltante: 1 },
   modelos: [
     { marca: 'Honda', modelo: 'CB 190R', rotacion: 'ALTA', vendidas: 9, ventaMensual: 3, enAlmacen: 2, enTienda: 0, enCamino: 0, stock: 2,
-      minimoSugerido: 3, faltante: 1, sinStockEnTienda: true },
+      minimoSugerido: 3, faltante: 1, sinStockEnTienda: true, tiendasSinStock: ['Tienda Puruchuco', 'Tienda norte'] },
     { marca: 'Bajaj', modelo: 'Pulsar NS 200', rotacion: 'MEDIA', vendidas: 3, ventaMensual: 1, enAlmacen: 1, enTienda: 2, enCamino: 0, stock: 3,
-      minimoSugerido: 1, faltante: 0, sinStockEnTienda: false },
+      minimoSugerido: 1, faltante: 0, sinStockEnTienda: false, tiendasSinStock: [] },
     { marca: 'Ronco', modelo: 'Thor 150', rotacion: 'SIN_VENTAS', vendidas: 0, ventaMensual: 0, enAlmacen: 4, enTienda: 0, enCamino: 0, stock: 4,
-      minimoSugerido: 0, faltante: 0, sinStockEnTienda: false }
+      minimoSugerido: 0, faltante: 0, sinStockEnTienda: false, tiendasSinStock: [] }
   ]
 };
 
@@ -29,7 +30,9 @@ describe('Rotación y stock mínimo', () => {
     const { fixture, http, comp, el } = crear();
     http.expectOne('/api/v1/reportes/rotacion?dias=90').flush(reporte);
     fixture.detectChanges();
-    expect(el.textContent).toContain('1 modelo de alta rotación no tiene motos en tienda');
+    expect(el.textContent).toContain('1 modelo de alta rotación falta en alguna tienda');
+    expect(el.textContent).toContain('Falta en: Tienda Puruchuco, Tienda norte');
+    expect(el.querySelectorAll('select option').length).toBe(3);
     expect(el.querySelectorAll('tbody tr').length).toBe(3);
     expect(el.querySelector('tbody tr')?.classList).toContain('fila-alerta');
 
@@ -49,6 +52,26 @@ describe('Rotación y stock mínimo', () => {
     http.expectOne(r => r.url === '/api/v1/reportes/rotacion').flush({ error: 'No tienes permiso' }, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
     expect(comp.error()).toBeTruthy();
+  });
+});
+
+describe('Rotación por tienda', () => {
+  it('pide la tienda elegida, vuelve a la primera página y lo dice en el PDF', () => {
+    const { fixture, http, comp, el } = crear();
+    http.expectOne('/api/v1/reportes/rotacion?dias=90').flush(reporte);
+    comp.pagina.set(1);
+    comp.cambiarTienda(5);
+    expect(comp.pagina()).toBe(0);
+    const deTienda: ReporteRotacion = { ...reporte, tienda: { id: 5, nombre: 'Tienda norte' },
+      modelos: [{ ...reporte.modelos[0], tiendasSinStock: ['Tienda norte'] }] };
+    http.expectOne('/api/v1/reportes/rotacion?dias=90&tiendaId=5').flush(deTienda);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('no tiene motos en Tienda norte');
+    expect(el.textContent).not.toContain('Falta en:');
+    expect(comp.detalleInforme()).toContain('Tienda norte');
+    comp.cambiarTienda(null);
+    http.expectOne('/api/v1/reportes/rotacion?dias=90');
+    http.verify();
   });
 });
 

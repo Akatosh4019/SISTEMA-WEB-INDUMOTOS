@@ -6,6 +6,11 @@
       <p>Qué tan rápido se vende cada modelo, cuánto stock tiene y cuántas motos faltan para cubrir un mes de venta.</p>
     </div>
     <div class="im-page-actions">
+      <label class="tienda"><svg lucideStore [size]="15"></svg>
+        <select [ngModel]="tiendaId()" (ngModelChange)="cambiarTienda($event)" aria-label="Tienda del reporte">
+          <option [ngValue]="null">Toda la empresa</option>
+          @for (t of tiendas(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+        </select></label>
       <div class="im-segmented" role="group" aria-label="Ventas consideradas">
         @for (d of ventanas; track d) {
           <button type="button" [class.active]="dias() === d" [attr.aria-pressed]="dias() === d" (click)="cambiarDias(d)">{{ d }} días</button>
@@ -34,8 +39,16 @@
 
       @if (r.resumen.alertasTienda) {
         <p class="aviso" role="status"><svg lucideTriangleAlert [size]="16"></svg>
-          <span><strong>{{ r.resumen.alertasTienda }} {{ r.resumen.alertasTienda === 1 ? 'modelo de alta rotación no tiene' : 'modelos de alta rotación no tienen' }} motos en tienda.</strong>
-          Conviene trasladar unidades desde almacén o pedirlas.</span></p>
+          @if (r.tienda) {
+            <span><strong>{{ r.resumen.alertasTienda }} {{ r.resumen.alertasTienda === 1 ? 'modelo de alta rotación no tiene' : 'modelos de alta rotación no tienen' }} motos en {{ r.tienda.nombre }}</strong>
+            ni envíos en camino. Conviene trasladar unidades desde almacén o pedirlas.</span>
+          } @else {
+            <span><strong>{{ r.resumen.alertasTienda }} {{ r.resumen.alertasTienda === 1 ? 'modelo de alta rotación falta' : 'modelos de alta rotación faltan' }} en alguna tienda.</strong>
+            En la tabla se indica en cuál. Conviene trasladar unidades desde almacén o pedirlas.</span>
+          }</p>
+      }
+      @if (r.tienda) {
+        <p class="nota-tienda">Ventas y stock de <strong>{{ r.tienda.nombre }}</strong>. «En camino» son los envíos hacia esta tienda; «Almacén» es el stock de todos los almacenes, para reponer.</p>
       }
 
       @if (visibles().length) {
@@ -49,12 +62,13 @@
             <tbody>
               @for (m of filas(); track m.marca + m.modelo) {
                 <tr [class.fila-alerta]="m.sinStockEnTienda">
-                  <td><strong>{{ m.marca }}</strong> {{ m.modelo }}</td>
+                  <td><strong>{{ m.marca }}</strong> {{ m.modelo }}
+                    @if (!r.tienda && m.tiendasSinStock.length) { <small class="falta-en">Falta en: {{ m.tiendasSinStock.join(', ') }}</small> }</td>
                   <td><span class="im-badge" [class]="'im-badge im-badge--' + nivel(m.rotacion).tono">{{ nivel(m.rotacion).nombre }}</span></td>
                   <td class="num">{{ m.vendidas }}</td>
                   <td class="num">{{ decimal(m.ventaMensual) }}</td>
                   <td class="num" [class.cero]="m.sinStockEnTienda">
-                    @if (m.sinStockEnTienda) { <svg lucideTriangleAlert [size]="13" aria-label="Sin stock en tienda"></svg> }{{ m.enTienda }}</td>
+                    @if (m.sinStockEnTienda) { <svg lucideTriangleAlert [size]="13" [attr.aria-label]="'Falta en: ' + m.tiendasSinStock.join(', ')"></svg> }{{ m.enTienda }}</td>
                   <td class="num col-opc">{{ m.enAlmacen }}</td>
                   <td class="num col-opc">{{ m.enCamino }}</td>
                   <td class="num"><strong>{{ m.stock }}</strong></td>
