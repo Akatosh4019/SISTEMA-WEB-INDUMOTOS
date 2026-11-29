@@ -12,7 +12,7 @@ export const routes: Routes = [
       { path: 'buscar-motos', canActivate: [permissionGuard], data: { permission: 'COMERCIAL_BUSCAR' }, loadComponent: () => import('./pages/comercial-buscar.page').then(m => m.ComercialBuscarPage) },
       { path: 'ensamblaje', canActivate: [permissionGuard], data: { permissions: ['VENTA_ATENDER','PREPARACION_ACTUALIZAR'] }, loadComponent: () => import('./pages/ensamblaje.page').then(m => m.EnsamblajePage) },
       { path: 'iniciar-venta', canActivate: [permissionGuard], data: { permission: 'VENTAS_REGISTRAR' }, loadComponent: () => import('./pages/iniciar-venta.page').then(m => m.IniciarVentaPage) },
-      { path: 'mis-solicitudes', canActivate: [permissionGuard], data: { permissions: ['VENTA_SOLICITAR','VENTA_ATENDER','PREPARACION_ACTUALIZAR'] }, loadComponent: () => import('./pages/comercial-solicitudes.page').then(m => m.ComercialSolicitudesPage) },
+      { path: 'mis-solicitudes', canActivate: [permissionGuard], data: { permissions: ['VENTA_SOLICITAR','VENTA_ATENDER'] }, loadComponent: () => import('./pages/comercial-solicitudes.page').then(m => m.ComercialSolicitudesPage) },
       { path: 'inventario/:id/historial', canActivate: [permissionGuard], data: { permission: 'INVENTARIO_CONSULTAR' }, loadComponent: () => import('./pages/historial-moto.page').then(m => m.HistorialMotoPage) },
       { path: '', loadComponent: () => import('./pages/inicio/home.page').then(m => m.HomePage) },
       { path: 'llegadas', canActivate: [permissionGuard], data: { permissions: ['LLEGADAS_REGISTRAR', 'INVENTARIO_CONSULTAR'] }, loadComponent: () => import('./pages/llegadas/llegadas.page').then(m => m.LlegadasPage) },
