@@ -3,82 +3,87 @@
     <div>
       <span class="im-eyebrow">Personal</span>
       <h1>Trabajadores</h1>
-      <p>Cada trabajador tiene su propia cuenta. Registra sus datos, su rol y la tienda donde trabaja; desactiva su acceso cuando deje la empresa sin perder su historial.</p>
+      <p>Cada trabajador tiene su propia cuenta. Registra sus datos, su rol y las sedes donde trabaja; desactiva su acceso cuando deje la empresa sin perder su historial.</p>
     </div>
     @if (puedeCrear()) {
-      <div class="im-page-actions"><button type="button" class="im-btn im-btn--primary new-worker" (click)="abrirNuevo()"><svg lucideUserPlus [size]="17"></svg> Nuevo trabajador</button></div>
+      <div class="im-page-actions"><button type="button" class="im-btn im-btn--primary" (click)="abrirNuevo()"><svg lucideUserPlus [size]="16"></svg> Nuevo trabajador</button></div>
     }
   </header>
-  <div class="brand-bars" aria-hidden="true"><span></span><span></span><span></span></div>
 
   @if (created(); as usuario) {
-    <p class="im-message im-message--success" role="status"><svg lucideCircleCheck [size]="16"></svg> Trabajador {{ usuario.nombreCompleto }} registrado con el usuario <strong>&#64;{{ usuario.nombreUsuario }}</strong>. Al ingresar por primera vez deberá cambiar su contraseña.</p>
+    <p class="im-message im-message--success" role="status"><svg lucideCircleCheck [size]="16"></svg> Trabajador {{ usuario.nombreCompleto }} registrado con el usuario &#64;{{ usuario.nombreUsuario }}. Al ingresar por primera vez deberá cambiar su contraseña.</p>
   }
+  @if (errorLista()) { <p class="im-message im-message--error" role="alert">{{ errorLista() }}</p> }
 
-  <section class="workers-card">
-    <div class="filters">
-      <label class="search">
-        <span class="sr-only">Buscar trabajador</span>
-        <svg lucideSearch [size]="17" aria-hidden="true"></svg>
-        <input id="buscarCuenta" name="buscarCuenta" type="search" [(ngModel)]="busqueda" (ngModelChange)="buscar()" placeholder="Nombre, usuario, DNI o correo" maxlength="180" autocomplete="off" />
-        @if (busqueda) { <button type="button" class="clear-search" (click)="limpiarBusqueda()" aria-label="Limpiar búsqueda"><svg lucideX [size]="15"></svg></button> }
-      </label>
-      <label class="role-filter"><span class="sr-only">Filtrar por rol</span>
-        <select [(ngModel)]="filtroRol" (ngModelChange)="buscar()">
-          <option value="">Todos los roles</option>
+  <app-filter-bar searchPlaceholder="Nombre, usuario, DNI o correo" searchLabel="Buscar trabajadores"
+    [search]="busqueda" (searchChange)="alBuscar($event)"
+    [chips]="chips()" (chipRemoved)="quitarFiltro($event)" (cleared)="limpiarFiltros()"
+    [advancedCount]="chips().length" [resultLabel]="listando() ? '' : resultadoTexto()" [busy]="listando()">
+    <div filterQuick class="im-segmented quick" role="group" aria-label="Filtrar por estado">
+      <button type="button" [class.active]="filtroEstado() === ''" [attr.aria-pressed]="filtroEstado() === ''" (click)="elegirEstado('')">Todos</button>
+      <button type="button" [class.active]="filtroEstado() === 'ACTIVO'" [attr.aria-pressed]="filtroEstado() === 'ACTIVO'" (click)="elegirEstado('ACTIVO')">Activos</button>
+      <button type="button" [class.active]="filtroEstado() === 'INACTIVO'" [attr.aria-pressed]="filtroEstado() === 'INACTIVO'" (click)="elegirEstado('INACTIVO')">Inactivos</button>
+    </div>
+    <div filterPanel class="filter-grid">
+      <label class="im-field"><span>Rol</span>
+        <select class="im-input" [(ngModel)]="filtroRol" (ngModelChange)="alCambiarFiltro()">
+          <option value="">Todos</option>
           @for (rol of rolesAsignables; track rol) { <option [value]="rol">{{ nombreRol(rol) }}</option> }
         </select></label>
-      <div class="segmented" role="group" aria-label="Filtrar por estado">
-        <button type="button" [class.active]="filtroEstado() === ''" [attr.aria-pressed]="filtroEstado() === ''" (click)="elegirEstado('')">Todos</button>
-        <button type="button" [class.active]="filtroEstado() === 'ACTIVO'" [attr.aria-pressed]="filtroEstado() === 'ACTIVO'" (click)="elegirEstado('ACTIVO')">Activos</button>
-        <button type="button" [class.active]="filtroEstado() === 'INACTIVO'" [attr.aria-pressed]="filtroEstado() === 'INACTIVO'" (click)="elegirEstado('INACTIVO')">Inactivos</button>
-      </div>
-      @if (hayFiltros()) { <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="limpiarFiltros()">Limpiar filtros</button> }
+      <label class="im-field"><span>Sede</span>
+        <select class="im-input" [(ngModel)]="filtroSede" (ngModelChange)="alCambiarFiltro()">
+          <option [ngValue]="0">Todas</option>
+          @for (sede of sedesEmpresa(); track sede.id) { <option [ngValue]="sede.id">{{ sede.nombre }}</option> }
+        </select></label>
     </div>
+  </app-filter-bar>
 
-    @if (errorLista()) { <p class="im-message im-message--error" role="alert">{{ errorLista() }}</p> }
-    @if (cuentas(); as resultado) {
+  @if (cuentas(); as resultado) {
+    @if (!resultado.items.length) {
+      <div class="im-empty"><svg lucideUsers [size]="28"></svg>
+        <strong>{{ hayFiltros() ? 'Ningún trabajador coincide con los filtros' : 'Aún no hay trabajadores' }}</strong>
+        <span>{{ hayFiltros() ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Registra al primer trabajador con su DNI.' }}</span>
+        @if (hayFiltros()) { <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="limpiarFiltros()">Limpiar filtros</button> }
+      </div>
+    } @else {
       <div class="im-table-wrap" [class.is-loading]="listando()">
         <table class="im-table workers-table">
-          <thead><tr><th>Trabajador</th><th>Documento</th><th>Rol</th><th>Tienda</th><th>Estado</th>@if (puedeConsultar()) { <th><span class="sr-only">Acciones</span></th> }</tr></thead>
+          <thead><tr><th>Trabajador</th><th>Documento</th><th>Rol</th><th>Sede</th><th>Estado</th>@if (puedeConsultar()) { <th><span class="im-sr-only">Acciones</span></th> }</tr></thead>
           <tbody>
             @for (cuenta of resultado.items; track cuenta.id) {
               <tr [class.inactive]="cuenta.estado !== 'ACTIVO'">
-                <td data-label="Trabajador"><span class="person">
-                  <span class="avatar" aria-hidden="true">{{ iniciales(cuenta.nombreCompleto) }}</span>
-                  <span class="person-text"><strong class="worker-name">{{ cuenta.nombreCompleto }}</strong><small>&#64;{{ cuenta.nombreUsuario }}</small></span></span></td>
-                <td data-label="Documento">@if (cuenta.documento) { <span class="mono">{{ cuenta.documento }}</span> } @else { <span class="muted">Sin registrar</span> }</td>
-                <td data-label="Rol"><span class="role-pill" [attr.data-rol]="cuenta.rolCodigo">{{ nombreRol(cuenta.rolCodigo) }}</span></td>
-                <td data-label="Tienda">@if (cuenta.tiendaNombre) { <span class="store"><svg lucideStore [size]="14"></svg> {{ cuenta.tiendaNombre }}</span> } @else { <span class="muted">—</span> }</td>
+                <td data-label="Trabajador"><span class="im-cell-main">
+                  <span class="im-cell-icon initials" aria-hidden="true">{{ iniciales(cuenta.nombreCompleto) }}</span>
+                  <span class="im-cell-stack"><strong class="worker-name">{{ cuenta.nombreCompleto }}</strong><small>&#64;{{ cuenta.nombreUsuario }}</small></span></span></td>
+                <td data-label="Documento">@if (cuenta.documento) { <span class="im-mono">{{ cuenta.documento }}</span> } @else { <span class="im-muted">Sin registrar</span> }</td>
+                <td data-label="Rol"><span class="im-badge im-badge--neutral">{{ nombreRol(cuenta.rolCodigo) }}</span></td>
+                <td data-label="Sede">
+                  @if (cuenta.sedePrincipal || cuenta.tiendaNombre) { <span class="sede">{{ cuenta.sedePrincipal || cuenta.tiendaNombre }}@if ((cuenta.sedes ?? 0) > 1) { <small> +{{ (cuenta.sedes ?? 0) - 1 }}</small> }</span> }
+                  @else if (cuenta.rolCodigo === 'ADMIN') { <span class="im-muted">Todas las sedes</span> }
+                  @else { <span class="im-muted">Sin asignar</span> }</td>
                 <td data-label="Estado"><span class="im-badge" [class.im-badge--success]="cuenta.estado === 'ACTIVO'" [class.im-badge--neutral]="cuenta.estado !== 'ACTIVO'">{{ cuenta.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</span></td>
                 @if (puedeConsultar()) {
-                  <td class="row-action"><button type="button" class="link-button" (click)="verDetalle(cuenta.id)" [attr.aria-label]="'Ver ficha de ' + cuenta.nombreCompleto">Ver ficha <svg lucideArrowRight [size]="16" class="i-trail"></svg></button></td>
+                  <td class="action"><button type="button" class="im-btn im-btn--ghost im-btn--sm link-button" (click)="verDetalle(cuenta.id)" [attr.aria-label]="'Ver ficha de ' + cuenta.nombreCompleto">Ver ficha <svg lucideArrowRight [size]="15"></svg></button></td>
                 }
               </tr>
-            } @empty {
-              <tr><td [attr.colspan]="puedeConsultar() ? 6 : 5" class="no-results">
-                <svg lucideUsers [size]="26"></svg>
-                <strong>{{ hayFiltros() ? 'Ningún trabajador coincide' : 'Aún no hay trabajadores' }}</strong>
-                <span>{{ hayFiltros() ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Registra al primer trabajador con su DNI.' }}</span>
-              </td></tr>
             }
           </tbody>
         </table>
       </div>
-      <div class="table-footer">
-        <span>{{ resultado.totalElementos }} {{ resultado.totalElementos === 1 ? 'trabajador' : 'trabajadores' }} · Página {{ resultado.pagina + 1 }} de {{ totalPaginas(resultado) || 1 }}</span>
-        @if (totalPaginas(resultado) > 1) {
-          <nav class="pages" aria-label="Páginas de trabajadores">
+      @if (totalPaginas(resultado) > 1) {
+        <div class="im-table-footer">
+          <span>Página {{ resultado.pagina + 1 }} de {{ totalPaginas(resultado) }}</span>
+          <nav class="im-pager" aria-label="Páginas de trabajadores">
             <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(resultado.pagina - 1)" [disabled]="listando() || resultado.pagina === 0">Anterior</button>
             @for (numero of paginasVisibles(totalPaginas(resultado), resultado.pagina); track numero) {
-              <button type="button" class="page-number" [class.current]="numero === resultado.pagina" [attr.aria-current]="numero === resultado.pagina ? 'page' : null" [attr.aria-label]="'Página ' + (numero + 1)" (click)="irPagina(numero)" [disabled]="listando()">{{ numero + 1 }}</button>
+              <button type="button" class="im-btn im-btn--sm" [class.im-btn--primary]="numero === resultado.pagina" [class.im-btn--secondary]="numero !== resultado.pagina" [attr.aria-current]="numero === resultado.pagina ? 'page' : null" [attr.aria-label]="'Página ' + (numero + 1)" (click)="irPagina(numero)" [disabled]="listando()">{{ numero + 1 }}</button>
             }
             <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(resultado.pagina + 1)" [disabled]="listando() || resultado.pagina + 1 >= totalPaginas(resultado)">Siguiente</button>
           </nav>
-        }
-      </div>
+        </div>
+      }
     }
-  </section>
+  }
 </div>
 
 <!-- Nuevo trabajador -->
@@ -132,17 +137,28 @@
             <input class="im-input" id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" autocomplete="off" [(ngModel)]="form.nombreUsuario" placeholder="Ej. jperez" />
             <small class="im-field-hint">Se sugiere con el DNI; puedes cambiarlo. Solo letras, números, punto, guion o guion bajo.</small></label>
           <label class="im-field"><span>Rol</span>
-            <select class="im-input" id="rol" name="rol" [(ngModel)]="form.rolCodigo">
+            <select class="im-input" id="rol" name="rol" [(ngModel)]="form.rolCodigo" (ngModelChange)="alCambiarRol()">
               @for (rol of rolesAsignables; track rol) { <option [value]="rol">{{ nombreRol(rol) }}</option> }
             </select></label>
         </div>
-        @if (rolConTienda(form.rolCodigo)) {
-          <label class="im-field"><span><svg lucideStore [size]="14"></svg> {{ form.rolCodigo === 'VITRINA' ? 'Tienda del mostrador' : 'Tienda donde trabaja' }}</span>
-            <select class="im-input" id="tiendaNueva" name="tiendaId" [(ngModel)]="form.tiendaId" required>
-              <option [ngValue]="null">Selecciona una tienda</option>
-              @for (tienda of tiendas(); track tienda.id) { <option [ngValue]="tienda.id">{{ tienda.nombre }}</option> }
-            </select>
-            <small class="im-field-hint">La cuenta solo verá la información de esta tienda.</small></label>
+        @if (form.rolCodigo === 'ADMIN') {
+          <p class="im-field-hint sede-nota"><svg lucideStore [size]="14"></svg> Administración consulta todas las sedes; no necesita una asignada.</p>
+        } @else {
+          <div class="im-field" role="group" aria-labelledby="sedesTitulo">
+            <span id="sedesTitulo"><svg lucideStore [size]="14"></svg> {{ rolConTienda(form.rolCodigo) ? 'Tiendas donde trabaja' : 'Sedes donde trabaja' }}</span>
+            <div class="sede-options" id="sedesNuevo">
+              @for (sede of sedesPara(form.rolCodigo); track sede.id) {
+                <label class="sede-option" [class.checked]="form.sedes.includes(sede.id)">
+                  <input type="checkbox" [checked]="form.sedes.includes(sede.id)" (change)="alternarSedeNueva(sede.id)" />
+                  <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
+                  @if (form.sedes.includes(sede.id)) {
+                    <button type="button" class="principal" [class.on]="form.sedePrincipalId === sede.id" (click)="$event.preventDefault(); form.sedePrincipalId = sede.id" [attr.aria-pressed]="form.sedePrincipalId === sede.id">{{ form.sedePrincipalId === sede.id ? 'Principal' : 'Hacer principal' }}</button>
+                  }
+                </label>
+              } @empty { <span class="im-muted">No hay sedes activas. Regístralas en Ubicaciones.</span> }
+            </div>
+            <small class="im-field-hint">{{ rolConTienda(form.rolCodigo) ? 'Podrá consultar la información de cada tienda marcada; la principal se abre por defecto.' : 'Marca todas las sedes donde trabaja. La principal es donde suele estar.' }}</small>
+          </div>
         }
         <label class="im-field"><span><svg lucideKeyRound [size]="14"></svg> Contraseña inicial</span>
           <div class="password-row">
@@ -190,7 +206,9 @@
             <div><dt><svg lucideMail [size]="14"></svg> Correo</dt><dd>{{ datos()?.correo || 'Sin registrar' }}</dd></div>
             <div><dt><svg lucideUserRound [size]="14"></svg> Usuario</dt><dd>&#64;{{ cuenta.nombreUsuario }}</dd></div>
             <div><dt><svg lucideShieldCheck [size]="14"></svg> Rol</dt><dd>{{ cuenta.rolNombre || nombreRol(cuenta.rolCodigo) }}</dd></div>
-            <div><dt><svg lucideStore [size]="14"></svg> Tienda</dt><dd>{{ cuenta.tiendaNombre || 'Sin tienda asignada' }}</dd></div>
+            <div><dt><svg lucideStore [size]="14"></svg> Sedes</dt><dd>
+              @for (sede of sedesTrabajador(); track sede.id) { <span class="sede-chip" [class.main]="sede.principal">{{ sede.nombre }}@if (sede.principal) { <small> · principal</small> }</span> }
+              @empty { {{ cuenta.rolCodigo === 'ADMIN' ? 'Todas las sedes' : 'Sin asignar' }} }</dd></div>
             <div class="wide"><dt><svg lucideHistory [size]="14"></svg> Registro</dt><dd>Creada el {{ cuenta.creadoEn | date:'dd/MM/yyyy HH:mm' }}{{ datos()?.creadoPor ? ' por @' + datos()!.creadoPor : '' }}</dd></div>
           </dl>
           @if (auth.can('USUARIOS_CREAR')) {
@@ -217,13 +235,29 @@
             </div>
           </form>
         }
-        @if (auth.can('COMPANIA_CONSULTAR') && cuenta.estado === 'ACTIVO' && rolConTienda(cuenta.rolCodigo)) {
-          <div class="store-assignment">
-            <label class="im-field"><span><svg lucideStore [size]="14"></svg> Cambiar tienda de trabajo</span>
-              <select class="im-input" id="tiendaCuenta" [(ngModel)]="tiendaDetalle"><option [ngValue]="0">Seleccionar tienda</option>
-                @for (tienda of tiendas(); track tienda.id) { <option [ngValue]="tienda.id">{{ tienda.nombre }}</option> }</select></label>
-            <button type="button" class="im-btn im-btn--secondary" (click)="asignarTienda(cuenta.id)" [disabled]="!tiendaDetalle || asignandoTienda()">{{ asignandoTienda() ? 'Guardando…' : 'Guardar tienda' }}</button>
-          </div>
+        @if (auth.can('USUARIOS_CREAR') && cuenta.estado === 'ACTIVO' && !editandoDatos()) {
+          @if (!editandoSedes()) {
+            <button type="button" class="im-btn im-btn--secondary edit-worker" (click)="abrirSedes()"><svg lucideStore [size]="15"></svg> Cambiar sedes</button>
+          } @else {
+            <div class="worker-edit">
+              <h3>Sedes donde trabaja</h3>
+              <div class="sede-options">
+                @for (sede of sedesPara(cuenta.rolCodigo); track sede.id) {
+                  <label class="sede-option" [class.checked]="sedesForm.sedes.includes(sede.id)">
+                    <input type="checkbox" [checked]="sedesForm.sedes.includes(sede.id)" (change)="alternarSedeFicha(sede.id)" />
+                    <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
+                    @if (sedesForm.sedes.includes(sede.id)) {
+                      <button type="button" class="principal" [class.on]="sedesForm.principalId === sede.id" (click)="$event.preventDefault(); sedesForm.principalId = sede.id">{{ sedesForm.principalId === sede.id ? 'Principal' : 'Hacer principal' }}</button>
+                    }
+                  </label>
+                }
+              </div>
+              <div class="form-actions">
+                <button type="button" class="im-btn im-btn--secondary" (click)="editandoSedes.set(false)" [disabled]="guardandoSedes()">Cancelar</button>
+                <button type="button" class="im-btn im-btn--primary" (click)="guardarSedes(cuenta.id)" [disabled]="guardandoSedes() || (cuenta.rolCodigo !== 'ADMIN' && !sedesForm.sedes.length)">{{ guardandoSedes() ? 'Guardando…' : 'Guardar sedes' }}</button>
+              </div>
+            </div>
+          }
         }
       }
 

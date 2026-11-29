@@ -65,14 +65,14 @@ describe('Nuevo trabajador: datos completos y contraseña', () => {
   it('envía tipo de documento, correo y teléfono, y exige sede para Comercial', async () => {
     const { http, page } = crear();
     page.form = { tipoDocumento: 'DNI', documento: '27427864', nombreCompleto: 'Jose Pedro Castillo Terrones',
-      nombreUsuario: 'jcastillo', telefono: '987 654 321', correo: 'jose@indumotos.pe', rolCodigo: 'ALMACEN', tiendaId: null, clave: '' };
+      nombreUsuario: 'jcastillo', telefono: '987 654 321', correo: 'jose@indumotos.pe', rolCodigo: 'ALMACEN', tiendaId: null, clave: '', sedes: [1, 5], sedePrincipalId: 5 };
     page.generarClaveNueva();
     expect(page.form.clave.length).toBe(14);
     expect(page.verClave()).toBe(true);
     page.guardar();
     const req = http.expectOne('/api/v1/usuarios');
     expect(req.request.body).toMatchObject({ tipoDocumento: 'DNI', documento: '27427864', correo: 'jose@indumotos.pe',
-      telefono: '987 654 321', rolCodigo: 'ALMACEN', tiendaId: null });
+      telefono: '987 654 321', rolCodigo: 'ALMACEN', tiendaId: null, sedes: [1, 5], sedePrincipalId: 5 });
     req.flush({ id: 9, nombreCompleto: 'Jose Pedro Castillo Terrones', nombreUsuario: 'jcastillo', rolCodigo: 'ALMACEN' });
     expect(page.created()?.nombreUsuario).toBe('jcastillo');
   });
@@ -107,5 +107,36 @@ describe('Contraseña generada', () => {
       expect(clave).toMatch(/[A-Z]/); expect(clave).toMatch(/[a-z]/); expect(clave).toMatch(/[0-9]/); expect(clave).toMatch(/[#$%&*+\-=?@]/);
       expect(clave).not.toMatch(/[0O1lI]/);
     }
+  });
+});
+
+describe('Sedes del trabajador', () => {
+  it('pide al menos una sede (salvo Administración) y la primera marcada queda como principal', () => {
+    const { page } = crear();
+    page.sedesEmpresa.set([{ id: 1, nombre: 'Almacén Puruchuco', tipo: 'ALMACEN' }, { id: 2, nombre: 'Tienda Puruchuco', tipo: 'TIENDA' },
+      { id: 3, nombre: 'Tienda Norte', tipo: 'TIENDA' }]);
+    page.form = { ...page.form, nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'ClaveSegura12345', rolCodigo: 'ALMACEN' };
+    page.guardar();
+    expect(page.error()).toContain('al menos una sede');
+    page.alternarSedeNueva(2); page.alternarSedeNueva(1);
+    expect(page.form.sedePrincipalId).toBe(2);
+    page.alternarSedeNueva(2);
+    expect(page.form.sedePrincipalId).toBe(1);
+  });
+
+  it('Comercial solo puede elegir tiendas y al cambiar de rol se quitan las que no corresponden', () => {
+    const { page } = crear();
+    page.sedesEmpresa.set([{ id: 1, nombre: 'Almacén Puruchuco', tipo: 'ALMACEN' }, { id: 2, nombre: 'Tienda Puruchuco', tipo: 'TIENDA' }]);
+    expect(page.sedesPara('COMERCIAL').map(s => s.id)).toEqual([2]);
+    page.form.sedes = [1, 2]; page.form.sedePrincipalId = 1; page.form.rolCodigo = 'COMERCIAL';
+    page.alCambiarRol();
+    expect(page.form.sedes).toEqual([2]);
+    expect(page.form.sedePrincipalId).toBe(2);
+  });
+
+  it('las iniciales ignoran paréntesis y símbolos', () => {
+    const { page } = crear();
+    expect(page.iniciales('Almacén de prueba (evidencias)')).toBe('AE');
+    expect(page.iniciales('Luciana Gutierrez')).toBe('LG');
   });
 });

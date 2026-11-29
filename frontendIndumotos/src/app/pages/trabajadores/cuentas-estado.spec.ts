@@ -38,6 +38,7 @@ describe('HU-16 y HU-17: cuentas', () => {
     http.expectOne('/api/v1/usuarios/2').flush(detalle('ACTIVO'));
     http.expectOne('/api/v1/usuarios/2/estado/historial').flush([]);
     http.expectOne('/api/v1/usuarios/2/datos').flush(datos);
+    http.expectOne('/api/v1/usuarios/2/sedes').flush([{ id: 1, codigo: 'ALM', nombre: 'Almacén Puruchuco', tipo: 'ALMACEN', principal: true }, { id: 2, codigo: 'TDA', nombre: 'Tienda Puruchuco', tipo: 'TIENDA', principal: false }]);
     fixture.detectChanges();
     expect(dialog.textContent).toContain('Miguel Rojas');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -52,11 +53,14 @@ describe('HU-16 y HU-17: cuentas', () => {
     http.expectOne('/api/v1/usuarios/2').flush(detalle('ACTIVO'));
     http.expectOne('/api/v1/usuarios/2/estado/historial').flush([]);
     http.expectOne('/api/v1/usuarios/2/datos').flush(datos);
+    http.expectOne('/api/v1/usuarios/2/sedes').flush([{ id: 1, codigo: 'ALM', nombre: 'Almacén Puruchuco', tipo: 'ALMACEN', principal: true }, { id: 2, codigo: 'TDA', nombre: 'Tienda Puruchuco', tipo: 'TIENDA', principal: false }]);
     fixture.detectChanges();
     const ficha = fixture.nativeElement.textContent as string;
     expect(ficha).toContain('75711318');
     expect(ficha).toContain('miguel@indumotos.pe');
     expect(ficha).toContain('por @admin');
+    expect(ficha).toContain('Almacén Puruchuco · principal');
+    expect(ficha).toContain('Tienda Puruchuco');
     expect(ficha).not.toContain('Datos del trabajador');
     expect(ficha).not.toContain('Editar datos');
 

@@ -38,9 +38,9 @@ describe('UsuariosPage', () => {
     const page=fixture.componentInstance;
     expect(fixture.nativeElement.querySelector('#nuevoTitulo')).toBeNull();
     page.abrirNuevo();
-    page.form={tipoDocumento:'DNI',documento:'',nombreCompleto:'Ana Lima',nombreUsuario:'ana',telefono:'',correo:'',rolCodigo:'COMERCIAL',tiendaId:null,clave:'ClaveTemporal123'};
+    page.form={tipoDocumento:'DNI',documento:'',nombreCompleto:'Ana Lima',nombreUsuario:'ana',telefono:'',correo:'',rolCodigo:'COMERCIAL',tiendaId:null,clave:'ClaveTemporal123',sedes:[],sedePrincipalId:null};
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#tiendaNueva')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#sedesNuevo')).not.toBeNull();
     page.guardar();
     expect(page.error()).toContain('sede');
     page.form.tiendaId=4;
