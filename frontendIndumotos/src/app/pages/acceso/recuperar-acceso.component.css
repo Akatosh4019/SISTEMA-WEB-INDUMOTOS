@@ -9,19 +9,13 @@ h3 svg { color: var(--acento-login, var(--im-navy-700)); }
 .nota { margin: 0 0 var(--im-space-4); font-size: var(--im-text-xs); color: var(--im-text-muted); line-height: 1.5; }
 form { display: flex; flex-direction: column; }
 label { margin: 0 0 var(--im-space-2); font-size: var(--im-text-sm); font-weight: 700; color: var(--im-text-secondary); }
-.opcional { font-weight: 500; color: var(--im-text-muted); }
 .input { height: 46px; margin: 0 0 var(--im-space-4); padding: 0 14px; border: 1px solid var(--im-border-strong); border-radius: var(--im-radius-md);
   background: var(--im-card); color: var(--im-ink); font: inherit; font-size: var(--im-text); outline: none; }
 .input:focus { border-color: var(--im-navy-700); box-shadow: var(--im-ring); }
-.input.codigo { letter-spacing: .3em; font-variant-numeric: tabular-nums; font-weight: 700; }
-.clave { position: relative; display: flex; }
-.clave .input { flex: 1; min-width: 0; padding-right: 46px; }
-.clave button { position: absolute; right: 6px; top: 5px; display: grid; place-items: center; width: 36px; height: 36px; border: 0;
-  border-radius: var(--im-radius-sm); background: transparent; color: var(--im-text-muted); cursor: pointer; }
 .error { margin: 0 0 var(--im-space-3); padding: var(--im-space-3) var(--im-space-4); border-radius: var(--im-radius-sm);
   background: var(--im-danger-bg); color: var(--im-danger); font-size: var(--im-text-sm); }
 .principal { height: 50px; border: 0; border-radius: var(--im-radius-md); background: var(--im-fill-primary, var(--im-navy-700));
   color: var(--im-on-fill, #fff); font: inherit; font-weight: 700; cursor: pointer; }
 .principal:disabled { opacity: .6; cursor: not-allowed; }
-.enlace { align-self: center; margin-top: var(--im-space-4); border: 0; background: none; font: inherit; font-size: var(--im-text-sm);
-  font-weight: 700; color: var(--im-navy-700); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+form + .nota { margin: var(--im-space-4) 0 0; }

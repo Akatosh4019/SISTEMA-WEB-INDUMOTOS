@@ -56,9 +56,9 @@ export interface DetalleCuenta {
 }
 /** Trabajador que pidió recuperar su acceso (GET /api/v1/solicitudes-acceso). */
 export interface SolicitudAcceso { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string;
-  tieneCorreo: boolean; solicitadaEn: string; }
+  solicitadaEn: string; }
 /** Resultado de aprobar: código enviado al correo o contraseña temporal para entregar en persona. */
-interface Aprobacion { metodo: 'CORREO' | 'TEMPORAL'; correoEnmascarado: string | null; claveTemporal: string | null; }
+interface Aprobacion { claveTemporal: string; }
 
 /** Respuesta de /api/v1/consulta-dni: nombres de RENIEC y un usuario libre sugerido. */
 export interface PersonaDni { dni: string; nombres: string; apellidoPaterno: string; apellidoMaterno: string;

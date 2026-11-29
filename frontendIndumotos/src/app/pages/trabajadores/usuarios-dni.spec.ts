@@ -210,27 +210,29 @@ describe('Bandeja de solicitudes de acceso', () => {
   it('muestra el aviso, aprueba con contraseña temporal y la quita de la lista', () => {
     const { fixture, http, page } = crear();
     http.expectOne('/api/v1/solicitudes-acceso').flush([
-      { id: 4, nombreCompleto: 'Miguel Rojas', nombreUsuario: 'miguel', rolCodigo: 'INVENTARIOS', tieneCorreo: false, solicitadaEn: '2026-11-29T08:00:00Z' }]);
+      { id: 4, nombreCompleto: 'Miguel Rojas', nombreUsuario: 'miguel', rolCodigo: 'INVENTARIOS', solicitadaEn: '2026-11-29T08:00:00Z' }]);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('1 trabajador pidió recuperar su acceso');
     page.abrirBandeja(); fixture.detectChanges();
     page.aprobarSolicitud(page.solicitudesAcceso()[0]);
-    http.expectOne('/api/v1/solicitudes-acceso/4/aprobar').flush({ metodo: 'TEMPORAL', correoEnmascarado: null, claveTemporal: 'Ab3#kLmn7Pq2Xy' });
+    http.expectOne('/api/v1/solicitudes-acceso/4/aprobar').flush({ claveTemporal: 'Ab3#kLmn7Pq2Xy' });
     fixture.detectChanges();
     expect(page.solicitudesAcceso().length).toBe(0);
     expect(el.textContent).toContain('Entrégale esta contraseña temporal');
     expect((el.querySelector('.acceso-resultado input') as HTMLInputElement).value).toBe('Ab3#kLmn7Pq2Xy');
   });
 
-  it('al aprobar con correo informa el correo enmascarado', () => {
+  it('muestra el error si la solicitud ya venció y recarga la bandeja', () => {
     const { fixture, http, page } = crear();
     http.expectOne('/api/v1/solicitudes-acceso').flush([
-      { id: 5, nombreCompleto: 'Ana Lima', nombreUsuario: 'ana', rolCodigo: 'COMERCIAL', tieneCorreo: true, solicitadaEn: '2026-11-29T08:00:00Z' }]);
+      { id: 5, nombreCompleto: 'Ana Lima', nombreUsuario: 'ana', rolCodigo: 'COMERCIAL', solicitadaEn: '2026-11-28T08:00:00Z' }]);
     page.abrirBandeja();
     page.aprobarSolicitud(page.solicitudesAcceso()[0]);
-    http.expectOne('/api/v1/solicitudes-acceso/5/aprobar').flush({ metodo: 'CORREO', correoEnmascarado: 'an•••••@gmail.com', claveTemporal: null });
+    http.expectOne('/api/v1/solicitudes-acceso/5/aprobar').flush({ error: 'La solicitud venció. Pide al trabajador que la envíe de nuevo.' },
+      { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('an•••••@gmail.com');
+    expect(page.errorBandeja()).toContain('venció');
+    http.expectOne('/api/v1/solicitudes-acceso').flush([]);
   });
 });

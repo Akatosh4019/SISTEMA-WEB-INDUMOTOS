@@ -407,23 +407,19 @@
     @if (errorBandeja()) { <p class="im-message im-message--error" role="alert">{{ errorBandeja() }}</p> }
     @if (aprobado(); as a) {
       <div class="acceso-resultado" role="status">
-        @if (a.resultado.metodo === 'CORREO') {
-          <p><strong>Solicitud de {{ a.nombre }} aprobada.</strong> Le enviamos un código a <span class="im-mono">{{ a.resultado.correoEnmascarado }}</span> para que cree su contraseña.</p>
-        } @else {
-          <p><strong>Solicitud de {{ a.nombre }} aprobada.</strong> Entrégale esta contraseña temporal en persona; al ingresar deberá cambiarla.</p>
-          <div class="password-row">
-            <input class="im-input im-mono" [value]="a.resultado.claveTemporal" readonly aria-label="Contraseña temporal" />
-            <button type="button" class="im-btn im-btn--secondary" (click)="copiarClave(a.resultado.claveTemporal!)"><svg lucideCopy [size]="15"></svg> {{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button>
-          </div>
-          <small class="im-field-hint">Solo se muestra esta vez.</small>
-        }
+        <p><strong>Solicitud de {{ a.nombre }} aprobada.</strong> Entrégale esta contraseña temporal en persona; al ingresar deberá cambiarla.</p>
+        <div class="password-row">
+          <input class="im-input im-mono" [value]="a.resultado.claveTemporal" readonly aria-label="Contraseña temporal" />
+          <button type="button" class="im-btn im-btn--secondary" (click)="copiarClave(a.resultado.claveTemporal)"><svg lucideCopy [size]="15"></svg> {{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button>
+        </div>
+        <small class="im-field-hint">Solo se muestra esta vez. Vence a las 72 horas si no la cambia.</small>
       </div>
     }
     @for (s of solicitudesAcceso(); track s.id) {
       <div class="acceso-fila">
         <span class="im-cell-icon initials" aria-hidden="true">{{ iniciales(s.nombreCompleto) }}</span>
         <span class="acceso-datos"><strong>{{ s.nombreCompleto }}</strong>
-          <small>&#64;{{ s.nombreUsuario }} · {{ nombreRol(s.rolCodigo) }} · {{ s.solicitadaEn | date:'dd/MM HH:mm' }}{{ s.tieneCorreo ? ' · tiene correo' : '' }}</small></span>
+          <small>&#64;{{ s.nombreUsuario }} · {{ nombreRol(s.rolCodigo) }} · {{ s.solicitadaEn | date:'dd/MM HH:mm' }}</small></span>
         <span class="acceso-botones">
           <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="rechazarSolicitud(s)" [disabled]="atendiendo() !== null">Rechazar</button>
           <button type="button" class="im-btn im-btn--primary im-btn--sm" (click)="aprobarSolicitud(s)" [disabled]="atendiendo() !== null">{{ atendiendo() === s.id ? 'Aprobando…' : 'Aprobar' }}</button>
