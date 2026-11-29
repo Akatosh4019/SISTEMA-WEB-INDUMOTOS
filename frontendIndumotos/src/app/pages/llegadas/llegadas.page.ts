@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import {
   LucideArrowRight, LucideCalendarCheck, LucideCalendarDays, LucideCamera, LucideCheck, LucideChevronLeft, LucideChevronRight, LucideClipboardList, LucideExternalLink, LucideEye, LucideFileText, LucideHistory, LucideImageUp, LucideInfo, LucideMessageSquareText, LucidePackage, LucidePackageCheck, LucidePencil, LucidePlus, LucideRotateCcw, LucideShieldCheck, LucideTrash2, LucideTriangleAlert, LucideTruck, LucideUserRound, LucideX, LucideBike, LucideHash, LucideScanSearch, LucideMaximize2
@@ -57,7 +58,11 @@ export class LlegadasPage implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   readonly busy = signal(false);
+  /** Carga del listado de guías. */
   readonly searchBusy = signal(false);
+  /** Carga del detalle de una guía; independiente del listado. */
+  readonly detailBusy = signal(false);
+  readonly detailError = signal('');
   readonly error = signal('');
   readonly fieldErrors = signal<Partial<Record<'numeroGuia' | 'cantidadDeclarada' | 'cantidadRecibida' | 'imagenes', string>>>({});
   readonly searchError = signal('');
@@ -102,6 +107,9 @@ export class LlegadasPage implements OnInit, OnDestroy {
   private guiaEnRetiro: Llegada | null = null;
   private consultaListado = 0;
   private consultaDetalle = 0;
+  /** Peticiones en curso: se cancelan al reemplazarlas o al cerrar. */
+  private listadoEnCurso?: Subscription;
+  private detalleEnCurso = new Subscription();
   private temporizador?: ReturnType<typeof setTimeout>;
   imagenes: File[] = [];
   vistasPrevias: string[] = [];
@@ -124,7 +132,13 @@ export class LlegadasPage implements OnInit, OnDestroy {
       }
     });
   }
-  ngOnDestroy(): void { clearTimeout(this.temporizador); this.limpiarFotos(); this.descartarFotosPendientes(); }
+  ngOnDestroy(): void {
+    clearTimeout(this.temporizador); this.listadoEnCurso?.unsubscribe(); this.detalleEnCurso.unsubscribe();
+    this.limpiarFotos(); this.descartarFotosPendientes();
+  }
+
+  /** Cancela el detalle, sus fotos e historial pendientes. */
+  private cancelarDetalle(): void { this.detalleEnCurso.unsubscribe(); this.detalleEnCurso = new Subscription(); }
 
   abrirNueva(): void { this.resetearNueva(); this.nuevaAbierta.set(true); }
   cerrarNueva(): void { if (!this.busy()) { this.nuevaAbierta.set(false); this.resetearNueva(); } }
@@ -220,57 +234,62 @@ export class LlegadasPage implements OnInit, OnDestroy {
   abrir(llegada: Llegada): void {
     this.cerrarEdicionFotos();
     this.limpiarFotos();
+    this.cancelarDetalle();
     this.detalleAbierto.set(true);
     this.fotosError.set('');
+    this.detailError.set('');
     this.detail.set(null);
     this.correccionError.set('');
     this.historial.set([]);
     const consulta = ++this.consultaDetalle;
-    this.searchBusy.set(true);
-    this.http.get<DetalleLlegada>(`/api/v1/llegadas/${llegada.id}/detalle`).subscribe({
+    this.detailBusy.set(true);
+    this.detalleEnCurso.add(this.http.get<DetalleLlegada>(`/api/v1/llegadas/${llegada.id}/detalle`).subscribe({
       next: detalle => { if (consulta !== this.consultaDetalle) return;
-        this.detail.set(detalle); this.searchBusy.set(false); this.cargarFotos(llegada.id, consulta);
+        this.detail.set(detalle); this.detailBusy.set(false); this.cargarFotos(llegada.id, consulta);
         this.cargarHistorial(llegada.id); },
       error: (error: unknown) => { if (consulta !== this.consultaDetalle) return;
-        this.fotosError.set(this.message(error)); this.searchBusy.set(false); }
-    });
+        this.detailError.set(this.message(error)); this.detailBusy.set(false); }
+    }));
   }
 
   cerrarDetalle(): void {
     if (this.correccionBusy()) return;
     this.cerrarEdicionFotos();
+    this.cancelarDetalle();
     ++this.consultaDetalle; this.detalleAbierto.set(false); this.detail.set(null); this.fotoAmpliada.set(null);
+    this.detailBusy.set(false); this.detailError.set('');
     this.fotosCargando.set(false); this.limpiarFotos();
   }
 
   private cargarFotos(llegadaId: number, consulta: number): void {
     this.fotosCargando.set(true);
-    this.http.get<GuiaImagen[]>(`/api/v1/llegadas/${llegadaId}/guias`).subscribe({
+    this.detalleEnCurso.add(this.http.get<GuiaImagen[]>(`/api/v1/llegadas/${llegadaId}/guias`).subscribe({
       next: imagenes => {
         if (consulta !== this.consultaDetalle) return;
         if (!imagenes.length) { this.fotosCargando.set(false); return; }
         let pendientes = imagenes.length;
         for (const imagen of imagenes) {
-          this.http.get(`/api/v1/llegadas/${llegadaId}/guias/${imagen.id}`, {responseType:'blob'}).subscribe({
+          this.detalleEnCurso.add(this.http.get(`/api/v1/llegadas/${llegadaId}/guias/${imagen.id}`, {responseType:'blob'}).subscribe({
             next: blob => { if (consulta === this.consultaDetalle) {
               this.fotos.update(actual => [...actual, {...imagen, url:URL.createObjectURL(blob)}]
                 .sort((a, b) => a.orden - b.orden));
             } if (--pendientes === 0 && consulta === this.consultaDetalle) this.fotosCargando.set(false); },
-            error: () => { if (consulta === this.consultaDetalle) this.fotosError.set('No se pudo cargar una foto de la guía.');
+            error: () => { if (consulta === this.consultaDetalle)
+                this.fotosError.set('No se pudo cargar una foto de la guía; las demás continúan disponibles.');
               if (--pendientes === 0 && consulta === this.consultaDetalle) this.fotosCargando.set(false); }
-          });
+          }));
         }
       },
       error: error => { if (consulta === this.consultaDetalle) { this.fotosError.set(this.message(error)); this.fotosCargando.set(false); } }
-    });
+    }));
   }
 
   private limpiarFotos(): void { this.fotos().forEach(foto => URL.revokeObjectURL(foto.url)); this.fotos.set([]); }
 
   private cargarHistorial(id: number): void {
-    this.http.get<EventoGuia[]>(`/api/v1/llegadas/${id}/historial`).subscribe({
+    this.detalleEnCurso.add(this.http.get<EventoGuia[]>(`/api/v1/llegadas/${id}/historial`).subscribe({
       next: eventos => this.historial.set(eventos), error: () => this.historial.set([])
-    });
+    }));
   }
 
   abrirPapelera(): void {
@@ -513,10 +532,13 @@ export class LlegadasPage implements OnInit, OnDestroy {
 
   listar(pagina: number): void {
     if (pagina < 0) return;
+    // Una consulta explícita (página, pestaña, botón) reemplaza la búsqueda automática pendiente.
+    clearTimeout(this.temporizador);
+    this.listadoEnCurso?.unsubscribe();
     const consulta = ++this.consultaListado;
     this.searchError.set('');
     this.searchBusy.set(true);
-    this.http.get<PaginaLlegadas>('/api/v1/llegadas/pagina',
+    this.listadoEnCurso = this.http.get<PaginaLlegadas>('/api/v1/llegadas/pagina',
       {params:{numeroGuia:this.numeroGuia.trim(),pagina,estado:this.estadoFiltro,
         ...(this.fechaFiltro ? {fecha:this.fechaFiltro} : {}),
         receptor:this.receptorFiltro.trim()}}).subscribe({

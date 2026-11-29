@@ -14,8 +14,9 @@ import { ModalComponent } from '../../shared/modal/modal.component';
 import { ModeloEditorComponent } from './modelo-editor.component';
 import { TiposPanel } from './tipos.panel';
 
-/** Combinación del catálogo; `activo` indica si ese color se ofrece en nuevas solicitudes. */
-interface Combinacion { id?: number; marca: string; modelo: string; color: string; activo?: boolean; }
+interface Combinacion { marca: string; modelo: string; color: string; }
+/** Combinación tal como la ve Administración: incluye las deshabilitadas. */
+interface CombinacionEstado extends Combinacion { id: number; activo: boolean; }
 type Rapido = 'todas' | Motorizacion | 'pendientes';
 
 /** Administración → Modelos: marcas, modelos, colores, ficha técnica, fotos y tipos de moto. */
@@ -36,15 +37,24 @@ export class ModelosPage implements OnDestroy {
   readonly iconoTipo = iconoTipo;
   readonly fichaCompleta = fichaCompleta;
   readonly iconoNuevo = LucidePlus;
+  readonly iconoColores = LucidePalette;
 
   readonly vista = signal<'modelos' | 'tipos'>('modelos');
   readonly modelos = signal<ModeloResumen[]>([]);
-  readonly combinaciones = signal<Combinacion[]>([]);
+  readonly combinaciones = signal<CombinacionEstado[]>([]);
+
+  // Estado de cada color (combinación marca + modelo + color).
+  readonly coloresDe = signal<ModeloResumen | null>(null);
+  readonly cambiando = signal<number | null>(null);
+  readonly errorColores = signal('');
+  readonly combinacionesDelModelo = computed(() => {
+    const m = this.coloresDe();
+    return m ? this.combinacionesDe(m) : [];
+  });
   readonly tipos = signal<TipoMoto[]>([]);
   readonly cargando = signal(true);
   readonly cargandoTipos = signal(true);
   readonly error = signal('');
-  readonly cambiandoColor = signal(false);
   readonly aviso = signal('');
   readonly portadas = signal<Record<number, string>>({});
   readonly editando = signal<number | null>(null);
@@ -119,7 +129,15 @@ export class ModelosPage implements OnDestroy {
       next: lista => { this.modelos.set(lista); this.cargando.set(false); this.cargarPortadas(lista); },
       error: e => { this.cargando.set(false); this.error.set(apiError(e)); }
     });
-    this.http.get<Combinacion[]>('/api/v1/catalogo-motocicletas').subscribe({ next: c => this.combinaciones.set(c), error: () => {} });
+    this.cargarCombinaciones();
+  }
+
+  /** Todas las combinaciones, incluidas las deshabilitadas (solo Administración). */
+  cargarCombinaciones(): void {
+    this.http.get<CombinacionEstado[]>('/api/v1/catalogo-motocicletas').subscribe({
+      next: c => this.combinaciones.set(c),
+      error: e => this.errorColores.set(apiError(e))
+    });
   }
 
   cargarTipos(): void {
@@ -144,6 +162,34 @@ export class ModelosPage implements OnDestroy {
 
   tipoDe(m: ModeloResumen): TipoMoto | undefined { return m.idTipo ? this.tipoPorId().get(m.idTipo) : undefined; }
 
+  // ---------- Estado por color ----------
+
+  combinacionesDe(m: ModeloResumen): CombinacionEstado[] {
+    const n = (v: string) => v.trim().toLowerCase();
+    return this.combinaciones()
+      .filter(c => n(c.marca) === n(m.marca) && n(c.modelo) === n(m.modelo))
+      .sort((a, b) => a.color.localeCompare(b.color, 'es') || a.id - b.id);
+  }
+
+  deshabilitadosDe(m: ModeloResumen): number { return this.combinacionesDe(m).filter(c => !c.activo).length; }
+
+  abrirColores(m: ModeloResumen): void { this.errorColores.set(''); this.coloresDe.set(m); }
+  cerrarColores(): void { if (this.cambiando() === null) this.coloresDe.set(null); }
+
+  /** Habilita o deshabilita un color; deshabilitar lo retira de nuevas selecciones sin borrar registros. */
+  cambiarEstadoColor(c: CombinacionEstado): void {
+    if (this.cambiando() !== null) return;
+    this.cambiando.set(c.id); this.errorColores.set('');
+    this.http.put<CombinacionEstado>(`/api/v1/catalogo-motocicletas/${c.id}/estado`, { activo: !c.activo }).subscribe({
+      next: r => {
+        this.combinaciones.update(lista => lista.map(x => x.id === r.id ? r : x));
+        this.cambiando.set(null);
+        this.mostrarAviso(`${r.marca} ${r.modelo} · ${r.color} ${r.activo ? 'habilitado' : 'deshabilitado'}.`);
+      },
+      error: e => { this.cambiando.set(null); this.errorColores.set(apiError(e)); }
+    });
+  }
+
   quitarFiltro(key: string): void {
     if (key === 'tipo') this.filtroTipo.set(null);
     if (key === 'marca') this.filtroMarca.set('');
@@ -165,30 +211,6 @@ export class ModelosPage implements OnDestroy {
   // ---------- Alta ----------
 
   abrirAlta(): void { this.nueva = { marca: '', modelo: '', color: '', hex: '' }; this.errorAlta.set(''); this.creando.set(true); }
-  /** Colores (combinaciones) de un modelo con su estado propio. */
-  coloresDe(m: ModeloResumen): Combinacion[] {
-    return this.combinaciones().filter(c => c.marca === m.marca && c.modelo === m.modelo);
-  }
-
-  /** Activa o desactiva un color: inactivo deja de ofrecerse en nuevas solicitudes; las motos registradas no cambian. */
-  cambiarColor(c: Combinacion): void {
-    if (c.id == null || this.cambiandoColor()) return;
-    const desactivar = c.activo !== false;
-    const texto = desactivar
-      ? `¿Desactivar ${c.marca} ${c.modelo} · ${c.color}? Dejará de aparecer en las nuevas solicitudes de Comercial. Las motos ya registradas no cambian.`
-      : `¿Volver a activar ${c.marca} ${c.modelo} · ${c.color}? Aparecerá otra vez en las nuevas solicitudes.`;
-    if (!window.confirm(texto)) return;
-    this.cambiandoColor.set(true); this.error.set('');
-    this.http.put<Combinacion>(`/api/v1/catalogo-motocicletas/${c.id}/estado`, { activo: !desactivar }).subscribe({
-      next: actual => {
-        this.combinaciones.update(lista => lista.map(x => x.id === actual.id ? actual : x));
-        this.mostrarAviso(`${actual.marca} ${actual.modelo} · ${actual.color} quedó ${actual.activo ? 'activo' : 'inactivo'}.`);
-        this.cambiandoColor.set(false);
-      },
-      error: e => { this.error.set(apiError(e)); this.cambiandoColor.set(false); }
-    });
-  }
-
   cerrarAlta(): void { if (!this.busyAlta()) this.creando.set(false); }
 
   existeCombinacion(): boolean {

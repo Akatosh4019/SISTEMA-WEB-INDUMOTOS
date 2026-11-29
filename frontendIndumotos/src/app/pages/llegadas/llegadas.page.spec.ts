@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -248,5 +249,95 @@ describe('LlegadasPage', () => {
     expect(page.retiroAbierto()).toBe(false);
     expect(page.retiroGuiaId).toBeNull();
     http.verify();
+  });
+
+  describe('consultas concurrentes', () => {
+    const llegada = (id = 7) => ({ id, numeroGuia: `GR-${id}`, fechaLlegada: '2026-11-24T14:30:00Z', receptorUsuario: 'almacen',
+      cantidadDeclarada: 3, cantidadRecibida: 3, observacion: null, estadoRegistro: 'PENDIENTE' as const });
+    const vacia = { items: [], pagina: 0, tamano: 10, totalElementos: 0, totalPaginas: 2 };
+    function configurar() {
+      TestBed.configureTestingModule({imports:[LlegadasPage],providers:[provideHttpClient(),provideHttpClientTesting(),
+        provideRouter([]),{provide:AuthService,useValue:{can:(permiso:string) => permiso === 'INVENTARIO_CONSULTAR'}}]});
+      const fixture = TestBed.createComponent(LlegadasPage);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.detectChanges();
+      http.expectOne(req => req.url === '/api/v1/llegadas/pagina').flush(vacia);
+      return { fixture, http, page: fixture.componentInstance };
+    }
+    afterEach(() => vi.useRealTimers());
+
+    it('cambiar de página descarta la búsqueda automática pendiente', () => {
+      vi.useFakeTimers();
+      const { http, page } = configurar();
+      page.buscarGuia('GR-2');
+      page.listar(1);
+      http.expectOne(req => req.params.get('pagina') === '1').flush({ ...vacia, pagina: 1 });
+      vi.advanceTimersByTime(500);
+      http.expectNone(req => req.url === '/api/v1/llegadas/pagina');
+      expect(page.paginaLlegadas()?.pagina).toBe(1);
+      http.verify();
+    });
+
+    it('cancela el listado anterior cuando se pide otro', () => {
+      const { http, page } = configurar();
+      page.listar(0);
+      const anterior = http.expectOne(req => req.url === '/api/v1/llegadas/pagina');
+      page.elegirEstado('CONFIRMADA');
+      expect(anterior.cancelled).toBe(true);
+      http.expectOne(req => req.params.get('estado') === 'CONFIRMADA').flush(vacia);
+      http.verify();
+    });
+
+    it('separa la carga y el error del detalle de los del listado y de las fotos', () => {
+      const { fixture, http, page } = configurar();
+      page.listar(0);
+      page.abrir(llegada());
+      expect(page.detailBusy()).toBe(true);
+      http.expectOne(req => req.url === '/api/v1/llegadas/pagina').flush(vacia);
+      expect(page.searchBusy()).toBe(false);
+      expect(page.detailBusy()).toBe(true);
+      http.expectOne('/api/v1/llegadas/7/detalle').flush({}, { status: 500, statusText: 'Error' });
+      fixture.detectChanges();
+      expect(page.detailError()).toContain('servidor');
+      expect(page.fotosError()).toBe('');
+      expect(page.detailBusy()).toBe(false);
+      http.verify();
+    });
+
+    it('cancela el detalle anterior al cambiar de guía o cerrar la ventana', () => {
+      const { http, page } = configurar();
+      page.abrir(llegada(7));
+      const anterior = http.expectOne('/api/v1/llegadas/7/detalle');
+      page.abrir(llegada(8));
+      expect(anterior.cancelled).toBe(true);
+      const actual = http.expectOne('/api/v1/llegadas/8/detalle');
+      page.cerrarDetalle();
+      expect(actual.cancelled).toBe(true);
+      expect(page.detalleAbierto()).toBe(false);
+      expect(page.detailBusy()).toBe(false);
+      http.verify();
+    });
+
+    it('conserva las fotos válidas si otra falla y libera sus URL al cerrar', () => {
+      const crear = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:foto-1');
+      const liberar = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+      const { http, page } = configurar();
+      page.abrir(llegada());
+      http.expectOne('/api/v1/llegadas/7/detalle').flush({ llegada: llegada(), fichas: [], cantidadFichas: 0,
+        diferenciaInformativa: 3, confirmadoPor: null, confirmadoEn: null });
+      http.expectOne('/api/v1/llegadas/7/historial').flush([]);
+      http.expectOne('/api/v1/llegadas/7/guias').flush([
+        { id: 1, orden: 1, nombreArchivo: 'pagina-1.jpg', tipoMime: 'image/jpeg', tamano: 20 },
+        { id: 2, orden: 2, nombreArchivo: 'pagina-2.jpg', tipoMime: 'image/jpeg', tamano: 20 }]);
+      http.expectOne('/api/v1/llegadas/7/guias/1').flush(new Blob(['foto'], { type: 'image/jpeg' }));
+      http.expectOne('/api/v1/llegadas/7/guias/2').flush(new Blob([]), { status: 500, statusText: 'Error' });
+      expect(page.fotos().map(f => f.nombreArchivo)).toEqual(['pagina-1.jpg']);
+      expect(page.fotosError()).toContain('demás continúan disponibles');
+      expect(page.fotosCargando()).toBe(false);
+      page.cerrarDetalle();
+      expect(liberar).toHaveBeenCalledWith('blob:foto-1');
+      crear.mockRestore(); liberar.mockRestore();
+      http.verify();
+    });
   });
 });

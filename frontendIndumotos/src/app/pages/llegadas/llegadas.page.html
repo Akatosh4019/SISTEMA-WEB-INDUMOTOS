@@ -351,6 +351,7 @@
         </span>
       }
 
+      @if (detailError()) { <p class="message error" role="alert">{{ detailError() }}</p> }
       @if (fotosError()) { <p class="message error" role="alert">{{ fotosError() }}</p> }
 
       @if (detail(); as detalle) {
@@ -478,7 +479,7 @@
             }
           </div>
         </section>
-      } @else if (searchBusy()) {
+      } @else if (detailBusy()) {
         <div class="detail-skeleton" role="status" aria-label="Cargando detalle">
           <div class="im-skeleton im-skeleton-lg"></div><div class="im-skeleton"></div><div class="im-skeleton"></div><div class="im-skeleton im-skeleton-md"></div>
         </div>

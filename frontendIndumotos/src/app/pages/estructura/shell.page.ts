@@ -10,6 +10,7 @@ import {
 } from '@lucide/angular';
 import { AuthService } from '../../core/auth.service';
 import { roleName } from '../../core/roles';
+import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.component';
 import { PerfilModalComponent } from './perfil-modal.component';
 import { LogoComponent } from '../../shared/logo/logo.component';
 
@@ -60,7 +61,7 @@ const NAV: NavSection[] = [
 @Component({
   selector: 'app-shell-page',
   imports: [
-    RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, LogoComponent, LucideDynamicIcon,
+    RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, ThemeToggleComponent, LogoComponent, LucideDynamicIcon,
     LucideMenu, LucideX, LucideChevronsUpDown, LucideUserRound, LucideLogOut
   ],
   templateUrl: './shell.page.html',

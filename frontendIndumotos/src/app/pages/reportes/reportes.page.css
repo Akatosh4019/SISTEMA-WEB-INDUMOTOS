@@ -21,7 +21,7 @@
 .bar { fill: var(--im-navy-500); transition: fill .12s; }
 .bar.on { fill: var(--im-navy-900); }
 .hit { fill: transparent; cursor: default; }
-.tooltip { position: absolute; top: 0; transform: translate(-50%, -8px); display: grid; gap: 2px; padding: 8px 12px; border-radius: var(--im-radius-md); background: var(--im-navy-900); color: #fff; font-size: var(--im-text-xs); white-space: nowrap; pointer-events: none; box-shadow: var(--im-shadow-md); }
+.tooltip { position: absolute; top: 0; transform: translate(-50%, -8px); display: grid; gap: 2px; padding: 8px 12px; border-radius: var(--im-radius-md); background: var(--im-fill-deep); color: var(--im-on-fill); font-size: var(--im-text-xs); white-space: nowrap; pointer-events: none; box-shadow: var(--im-shadow-md); }
 .tooltip strong { font-size: var(--im-text-sm); }
 .chart-empty { position: absolute; inset: 0 0 26px 36px; display: grid; place-items: center; margin: 0; font-size: var(--im-text-sm); font-weight: 600; color: var(--im-text-subtle); }
 .table-scroll { max-height: 300px; overflow: auto; }

@@ -44,3 +44,13 @@ Pulsa tu nombre en la parte inferior del menú lateral. La ventana muestra nombr
 ## Iconos de la web
 
 El módulo Llegadas usa `@lucide/angular`: importa solo los iconos que muestra. Los botones y campos siguen siendo elementos HTML nativos con texto o nombre accesible; Lucide se usa únicamente para la parte visual. Al añadir iconos en otros módulos, sigue este patrón para mantener consistencia sin incorporar una biblioteca de controles completa.
+
+## Modo claro y oscuro
+
+El botón con luna o sol de la barra superior (y de la pantalla de acceso) alterna entre modo claro y oscuro. La elección se guarda en este navegador (`localStorage`, clave `indumotos_tema`); mientras la persona no elija, la web sigue el tema del sistema operativo. `index.html` aplica el tema antes de cargar Angular para evitar un destello, y `ThemeService` (`src/app/core/theme.service.ts`) lo mantiene. El tema solo cambia colores: no afecta datos, permisos ni la sesión.
+
+Los colores del modo oscuro están en `src/tokens.css` bajo `:root[data-theme="dark"]`. Al escribir estilos nuevos:
+
+- Usa `--im-card`, `--im-surface`, `--im-ink`, `--im-text-*` y `--im-border*`; no uses `#fff` ni colores hex sueltos.
+- Los `--im-navy-*` son para texto, íconos y bordes: en modo oscuro se aclaran.
+- Para fondos de marca con texto blanco (botón primario, íconos rellenos, estados activos) usa `--im-fill-primary`, `--im-fill-primary-strong`, `--im-fill-deep` o `--im-fill-deepest` con `--im-on-fill`; sobre amarillo, el texto va con `--im-on-accent`.

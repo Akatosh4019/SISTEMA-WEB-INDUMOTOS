@@ -18,7 +18,7 @@
 .worker-form { display: grid; gap: var(--im-space-4); }
 .form-section { margin: 0; padding: var(--im-space-4); border: 1px solid var(--im-border); border-radius: var(--im-radius-md); display: grid; gap: var(--im-space-3); min-width: 0; }
 .form-section legend { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-weight: 800; font-size: var(--im-text-sm); color: var(--im-navy-900); }
-.step { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--im-navy-700); color: #fff; font-size: 12px; }
+.step { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--im-fill-primary, var(--im-navy-700)); color: var(--im-on-fill, #fff); font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--im-space-3); align-items: start; }
 .obligatorios { margin: 0; }
 .sede-options.invalida .sede-option { border-color: var(--im-danger); }
@@ -63,10 +63,10 @@
 .sede-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
 .sede-text strong { font-size: var(--im-text-sm); color: var(--im-ink); }
 .sede-text small { font-size: 12px; color: var(--im-text-subtle); }
-.principal { flex: none; border: 1px solid var(--im-border-strong); border-radius: var(--im-radius-pill); background: #fff; padding: 3px 9px; font: inherit; font-size: 11px; font-weight: 700; color: var(--im-text-muted); cursor: pointer; }
-.principal.on { background: var(--im-navy-700); border-color: var(--im-navy-700); color: #fff; }
+.principal { flex: none; border: 1px solid var(--im-border-strong); border-radius: var(--im-radius-pill); background: var(--im-card, #fff); padding: 3px 9px; font: inherit; font-size: 11px; font-weight: 700; color: var(--im-text-muted); cursor: pointer; }
+.principal.on { background: var(--im-fill-primary, var(--im-navy-700)); border-color: var(--im-fill-primary, var(--im-navy-700)); color: var(--im-on-fill, #fff); }
 .sede-chip { display: inline-block; margin: 0 6px 4px 0; padding: 3px 10px; border-radius: var(--im-radius-pill); background: var(--im-navy-50); font-size: 13px; font-weight: 600; }
-.sede-chip.main { background: var(--im-navy-700); color: #fff; }
+.sede-chip.main { background: var(--im-fill-primary, var(--im-navy-700)); color: var(--im-on-fill, #fff); }
 .sede-chip small { font-weight: 500; opacity: .85; }
 
 /* Ficha */
@@ -89,17 +89,17 @@
 .permission-grid li > svg { flex: none; color: var(--im-success); margin-top: 2px; }
 .permission-grid li span { display: grid; gap: 2px; min-width: 0; }
 .permission-grid li small { font-size: 11px; font-weight: 500; color: var(--im-text-subtle); font-family: "JetBrains Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
-.permission-grid li.denied { border-color: #f3c9c1; background: var(--im-danger-bg); color: var(--im-danger); }
+.permission-grid li.denied { border-color: var(--im-danger); background: var(--im-danger-bg); color: var(--im-danger); }
 .last-change { font-size: var(--im-text-sm); color: var(--im-text-muted); margin: 0 0 var(--im-space-4); }
 .action-box { display: grid; gap: var(--im-space-3); padding: var(--im-space-4); margin-bottom: var(--im-space-4); border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-surface-soft); }
 .action-box h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
 .action-box .im-field-hint { margin: 0; }
-.danger-box { border-color: #f3c9c1; background: #fffaf8; }
+.danger-box { border-color: var(--im-danger); background: var(--im-danger-bg); }
 .im-message--warning { background: var(--im-warning-bg); color: var(--im-warning); }
 .state-history { list-style: none; margin: 0; padding: 0 0 0 6px; }
 .state-history li { position: relative; padding: 0 0 16px 22px; border-left: 2px solid var(--im-border); }
 .state-history li:last-child { border-left-color: transparent; padding-bottom: 0; }
-.state-history li::before { content: ""; position: absolute; left: -7px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--im-success); }
+.state-history li::before { content: ""; position: absolute; left: -7px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--im-card, #fff); border: 3px solid var(--im-success); }
 .state-history li.off::before { border-color: var(--im-danger); }
 .state-history li strong { display: block; color: var(--im-ink); }
 .state-history li span { font-size: 12px; color: var(--im-text-subtle); }
