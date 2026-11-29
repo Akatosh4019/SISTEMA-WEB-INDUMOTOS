@@ -50,7 +50,7 @@
                 <dl class="pf-lista">
                   <div class="pf-fila"><dt>Nombre completo</dt><dd>{{ p.nombreCompleto }}</dd></div>
                   <div class="pf-fila"><dt>Documento</dt>
-                    <dd>@if (documento(); as d) { <span class="pf-puntos">{{ d }}</span> } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
+                    <dd>@if (documento(); as d) { {{ d }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
                   <div class="pf-fila"><dt>Teléfono</dt>
                     <dd>@if (p.telefono) { +51 {{ p.telefono }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
                   <div class="pf-fila"><dt>Correo</dt>
@@ -145,7 +145,7 @@
                 <dl class="pf-lista pf-bloqueado">
                   <div class="pf-fila"><dt>Nombre completo</dt><dd>{{ p.nombreCompleto }}</dd><span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
                   <div class="pf-fila"><dt>Documento</dt>
-                    <dd>@if (documento(); as d) { <span class="pf-puntos">{{ d }}</span> } @else { <span class="pf-vacio">Sin registrar</span> }</dd>
+                    <dd>@if (documento(); as d) { {{ d }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd>
                     <span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
                   <div class="pf-fila"><dt>Correo</dt>
                     <dd>@if (p.correo) { {{ p.correo }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd>
