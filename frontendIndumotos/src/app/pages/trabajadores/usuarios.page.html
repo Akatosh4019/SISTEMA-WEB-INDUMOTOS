@@ -100,21 +100,31 @@
               @for (t of tiposDocumento; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
             </select></label>
           <label class="im-field"><span>Número de documento</span>
-            <div class="dni-field">
+            <div class="dni-input" [class.ok]="!!dniEncontrado() && !dniEncontrado()!.yaRegistrado"
+                 [class.alerta]="!!dniMensaje() || !!dniEncontrado()?.yaRegistrado" [class.con-lupa]="form.tipoDocumento === 'DNI'">
               <input class="im-input" id="documentoNuevo" name="documento" [(ngModel)]="form.documento" (ngModelChange)="alEscribirDni($event)"
                      [attr.maxlength]="form.tipoDocumento === 'DNI' ? 8 : 20" [attr.inputmode]="form.tipoDocumento === 'DNI' ? 'numeric' : null"
-                     [placeholder]="form.tipoDocumento === 'DNI' ? '8 dígitos' : 'Número del documento'" autocomplete="off" />
+                     [placeholder]="form.tipoDocumento === 'DNI' ? '8 dígitos' : 'Número del documento'" autocomplete="off"
+                     aria-describedby="dniAyuda" [attr.aria-busy]="buscandoDni()" />
+              <span class="dni-status" aria-hidden="true">
+                @if (buscandoDni()) { <svg lucideLoaderCircle [size]="18" class="girando"></svg> }
+                @else if (dniMensaje() || dniEncontrado()?.yaRegistrado) { <svg lucideTriangleAlert [size]="18"></svg> }
+                @else if (dniEncontrado()) { <svg lucideCircleCheck [size]="18"></svg> }
+              </span>
               @if (form.tipoDocumento === 'DNI') {
-                <button type="button" class="im-btn im-btn--secondary dni-buscar" (click)="buscarDni()" [disabled]="buscandoDni() || !esDni(form.documento)"><svg lucideSearch [size]="15"></svg> {{ buscandoDni() ? 'Buscando…' : 'Buscar en RENIEC' }}</button>
+                <button type="button" class="dni-lupa" (click)="buscarDni()" [disabled]="buscandoDni() || !esDni(form.documento)"
+                        aria-label="Buscar en RENIEC" title="Volver a buscar en RENIEC"><svg lucideSearch [size]="16"></svg></button>
               }
             </div></label>
         </div>
-        @if (buscandoDni()) { <p class="dni-estado" role="status">Consultando RENIEC…</p> }
-        @else if (dniEncontrado(); as p) {
-          <p class="dni-estado ok" role="status"><svg lucideBadgeCheck [size]="16"></svg> Datos de RENIEC: <strong>{{ p.nombreCompleto }}</strong>. Revisa y corrige si hace falta.</p>
-          @if (p.yaRegistrado) { <p class="dni-estado aviso" role="alert"><svg lucideTriangleAlert [size]="16"></svg> Este DNI ya pertenece a un trabajador registrado.</p> }
-        }
-        @else if (dniMensaje()) { <p class="dni-estado aviso" role="status">{{ dniMensaje() }}</p> }
+        <small id="dniAyuda" class="im-field-hint dni-ayuda" [class.ok]="!!dniEncontrado()" role="status">
+          @if (form.tipoDocumento !== 'DNI') { Este documento se registra a mano: RENIEC solo consulta DNI. }
+          @else if (buscandoDni()) { Consultando RENIEC… }
+          @else if (dniEncontrado(); as p) { Datos de RENIEC: <strong>{{ p.nombreCompleto }}</strong>. Revisa y corrige si hace falta. }
+          @else { Al escribir los 8 dígitos se completan el nombre y el usuario desde RENIEC. }
+        </small>
+        @if (dniEncontrado()?.yaRegistrado) { <p class="dni-estado aviso" role="alert"><svg lucideTriangleAlert [size]="16"></svg> Este DNI ya pertenece a un trabajador registrado.</p> }
+        @if (dniMensaje()) { <p class="dni-estado aviso" role="alert"><svg lucideTriangleAlert [size]="16"></svg> {{ dniMensaje() }}</p> }
         <label class="im-field"><span>Nombre completo</span>
           <input class="im-input" id="nombreCompleto" name="nombreCompleto" required maxlength="180" autocomplete="name" [(ngModel)]="form.nombreCompleto" placeholder="Nombres y apellidos" /></label>
       </fieldset>

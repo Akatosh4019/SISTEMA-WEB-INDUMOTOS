@@ -5,8 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  LucideArrowRight, LucideBadgeCheck, LucideCircleCheck, LucideCopy, LucideEye, LucideEyeOff, LucideHistory,
-  LucideIdCard, LucideKeyRound, LucideLockKeyhole, LucideMail, LucidePencil, LucidePhone, LucideSearch,
+  LucideArrowRight, LucideCircleCheck, LucideCopy, LucideEye, LucideEyeOff, LucideHistory,
+  LucideIdCard, LucideKeyRound, LucideLoaderCircle, LucideLockKeyhole, LucideMail, LucidePencil, LucidePhone, LucideSearch,
   LucideShieldCheck, LucideStore, LucideTriangleAlert, LucideUserCheck, LucideUserPlus, LucideUserRound,
   LucideUserX, LucideUsers, LucideWandSparkles
 } from '@lucide/angular';
@@ -73,9 +73,9 @@ export function generarClave(largo = 14): string {
 @Component({
   selector: 'app-usuarios-page',
   imports: [FormsModule, DatePipe, RouterLink, ModalComponent, FilterBarComponent, LucideUserRound, LucideArrowRight, LucideUserPlus,
-    LucideSearch, LucideIdCard, LucideMail, LucidePhone, LucideShieldCheck, LucideKeyRound, LucideStore, LucideHistory,
+    LucideSearch, LucideIdCard, LucideLoaderCircle, LucideMail, LucidePhone, LucideShieldCheck, LucideKeyRound, LucideStore, LucideHistory,
     LucideEye, LucideEyeOff, LucideCopy, LucideCircleCheck, LucideTriangleAlert, LucidePencil, LucideWandSparkles,
-    LucideUserCheck, LucideUserX, LucideUsers, LucideLockKeyhole, LucideBadgeCheck],
+    LucideUserCheck, LucideUserX, LucideUsers, LucideLockKeyhole],
   templateUrl: './usuarios.page.html',
   styleUrl: './usuarios.page.css'
 })

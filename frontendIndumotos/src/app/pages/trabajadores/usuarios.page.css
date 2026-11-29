@@ -22,9 +22,25 @@
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--im-space-3); }
 .doc-grid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); }
 .im-field > span svg { vertical-align: -2px; margin-right: 2px; color: var(--im-text-subtle); }
-.dni-field { display: flex; gap: 8px; }
-.dni-field input { flex: 1; min-width: 0; }
-.dni-buscar { white-space: nowrap; flex: none; }
+/* Campo DNI: lupa e indicador de estado dentro del campo */
+.dni-input { position: relative; display: flex; }
+.dni-input input { flex: 1; min-width: 0; padding-right: 40px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.dni-input.con-lupa input { padding-right: 76px; }
+.dni-input.ok input { border-color: var(--im-success); }
+.dni-input.alerta input { border-color: var(--im-warning); }
+.dni-status { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); display: grid; place-items: center; color: var(--im-text-subtle); pointer-events: none; }
+.dni-input.con-lupa .dni-status { right: 46px; }
+.dni-input.ok .dni-status { color: var(--im-success); }
+.dni-input.alerta .dni-status { color: var(--im-warning); }
+.dni-lupa { position: absolute; top: 50%; right: 5px; transform: translateY(-50%); display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: var(--im-navy-700); cursor: pointer; }
+.dni-lupa:hover:not(:disabled) { background: var(--im-navy-50); }
+.dni-lupa:disabled { color: var(--im-text-subtle); cursor: default; opacity: .6; }
+.dni-lupa:focus-visible { outline: 2px solid var(--im-navy-700); outline-offset: 1px; }
+.girando { animation: girar 0.9s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .girando { animation: none; } }
+.dni-ayuda { margin-top: calc(var(--im-space-1) * -1); }
+.dni-ayuda.ok { color: var(--im-success); }
 .dni-estado { display: flex; align-items: center; gap: 6px; margin: 0; padding: 9px 12px; border-radius: var(--im-radius-sm); font-size: 13px; line-height: 1.45; background: var(--im-navy-50); color: var(--im-text-secondary); }
 .dni-estado.ok { background: var(--im-success-bg); color: var(--im-success); }
 .dni-estado.aviso { background: var(--im-warning-bg); color: var(--im-warning); }
@@ -91,6 +107,5 @@
 @media (max-width: 720px) {
   .workers-table th:nth-child(4), .workers-table td:nth-child(4) { display: none; }
   .grid, .doc-grid, .facts, .permission-grid { grid-template-columns: 1fr; }
-  .dni-field { flex-direction: column; }
 }
 @media (max-width: 520px) { .workers-table th:nth-child(3), .workers-table td:nth-child(3) { display: none; } }

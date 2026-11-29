@@ -140,3 +140,33 @@ describe('Sedes del trabajador', () => {
     expect(page.iniciales('Luciana Gutierrez')).toBe('LG');
   });
 });
+
+describe('Campo DNI: indicador dentro del campo', () => {
+  it('muestra la ayuda, luego el check verde al encontrar y alerta si ya está registrado', async () => {
+    const { fixture, http, page } = crear();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#dniAyuda')?.textContent).toContain('Al escribir los 8 dígitos');
+    expect(el.querySelector('.dni-lupa')).not.toBeNull();
+    page.form.documento = '27427864'; page.alEscribirDni('27427864');
+    await espera();
+    http.expectOne('/api/v1/consulta-dni/27427864').flush(persona);
+    fixture.detectChanges();
+    expect(el.querySelector('.dni-input')?.classList).toContain('ok');
+    expect(el.querySelector('#dniAyuda')?.textContent).toContain('Datos de RENIEC');
+    page.form.documento = '27427865'; page.alEscribirDni('27427865');
+    await espera();
+    http.expectOne('/api/v1/consulta-dni/27427865').flush({ ...persona, dni: '27427865', yaRegistrado: true });
+    fixture.detectChanges();
+    expect(el.querySelector('.dni-input')?.classList).toContain('alerta');
+  });
+
+  it('sin DNI (carné o pasaporte) no muestra la lupa y explica que se llena a mano', () => {
+    const { fixture, page } = crear();
+    page.form.tipoDocumento = 'CE'; page.alCambiarTipo();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.dni-lupa')).toBeNull();
+    expect(el.querySelector('#dniAyuda')?.textContent).toContain('se registra a mano');
+  });
+});
