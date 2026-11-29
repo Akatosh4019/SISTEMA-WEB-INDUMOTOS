@@ -31,6 +31,10 @@ describe('UsuariosPage', () => {
     const fixture=TestBed.createComponent(UsuariosPage);
     const http=TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    http.expectOne('/api/v1/usuarios/roles').flush([
+      {codigo:'ALMACEN',nombre:'Almacén',descripcion:null,requiereTienda:false},
+      {codigo:'COMERCIAL',nombre:'Comercial',descripcion:null,requiereTienda:true},
+      {codigo:'SUPERVISOR',nombre:'Supervisor de tienda',descripcion:'Rol creado en Roles y permisos',requiereTienda:false}]);
     http.expectOne('/api/v1/ubicaciones').flush([{id:4,nombre:'Puruchuco',tipo:'TIENDA'},
       {id:5,nombre:'Almacén',tipo:'ALMACEN'}]);
     await new Promise(resolve=>setTimeout(resolve,300));
@@ -38,6 +42,10 @@ describe('UsuariosPage', () => {
     const page=fixture.componentInstance;
     expect(fixture.nativeElement.querySelector('#nuevoTitulo')).toBeNull();
     page.abrirNuevo();
+    fixture.detectChanges();
+    const opciones=[...fixture.nativeElement.querySelectorAll('#rol option')].map((o: HTMLOptionElement)=>o.textContent!.trim());
+    expect(opciones).toEqual(['Almacén','Comercial','Supervisor de tienda']);
+    await fixture.whenStable();
     page.form={nombreCompleto:'Ana Lima',nombreUsuario:'ana',rolCodigo:'COMERCIAL',clave:'ClaveTemporal123',tiendaId:null,documento:'',telefono:''};
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#tiendaNueva')).not.toBeNull();

@@ -7,11 +7,13 @@ import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
-import { ROLES_ASIGNABLES, roleName, rolConTienda } from '../../core/roles';
+import { roleName } from '../../core/roles';
 
 import { LucideArrowRight, LucideUserRound, LucideX } from '@lucide/angular';
 interface UsuarioCreado { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; }
 interface Tienda { id: number; nombre: string; tipo: string; }
+/** Rol activo de Roles y permisos que se puede asignar a una cuenta nueva. */
+interface RolAsignable { codigo: string; nombre: string; descripcion: string | null; requiereTienda: boolean; }
 interface DatosTrabajador { nombreCompleto: string; nombreUsuario: string; documento: string | null; telefono: string | null; }
 interface Cuenta { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; estado: string; }
 interface PaginaCuentas { items: Cuenta[]; pagina: number; tamano: number; totalElementos: number; }
@@ -36,7 +38,7 @@ export interface DetalleCuenta {
         <label for="nombreCompleto">Nombre completo</label><input id="nombreCompleto" name="nombreCompleto" required maxlength="180" autocomplete="name" [(ngModel)]="form.nombreCompleto" />
         <label for="nombreUsuario">Nombre de usuario</label><input id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" autocomplete="off" [(ngModel)]="form.nombreUsuario" />
         <div class="row"><div><label for="documentoNuevo">Documento de identidad</label><input id="documentoNuevo" name="documento" [(ngModel)]="form.documento" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" placeholder="DNI o carné" /></div><div><label for="telefonoNuevo">Teléfono</label><input id="telefonoNuevo" name="telefono" [(ngModel)]="form.telefono" maxlength="30" pattern="[+0-9 -]{6,30}" inputmode="tel" placeholder="Número de contacto" /></div></div>
-        <div class="row"><div><label for="rol">Rol</label><select id="rol" name="rol" [(ngModel)]="form.rolCodigo">@for (rol of rolesAsignables; track rol) { <option [value]="rol">{{nombreRol(rol)}}</option> }</select></div>
+        <div class="row"><div><label for="rol">Rol</label><select id="rol" name="rol" [(ngModel)]="form.rolCodigo">@for (rol of roles(); track rol.codigo) { <option [value]="rol.codigo">{{rol.nombre}}</option> } @empty { <option value="" disabled>Cargando roles…</option> }</select></div>
         <div><label for="clave">Contraseña inicial</label><div class="password-field"><input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" required minlength="12" maxlength="100" autocomplete="new-password" [(ngModel)]="form.clave" /><button type="button" class="password-toggle" (click)="verClave.set(!verClave())" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()" [title]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'">@if (verClave()) { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12.6 12.6 0 0 1-3.2 4.3M6.2 6.2A12.4 12.4 0 0 0 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 4.3-1"/></svg> } @else { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z"/><circle cx="12" cy="12" r="3"/></svg> }</button></div></div></div>
         @if (rolConTienda(form.rolCodigo)) { <label for="tiendaNueva">{{form.rolCodigo === 'VITRINA' ? 'Tienda del mostrador' : 'Sede de trabajo'}}</label><select id="tiendaNueva" name="tiendaId" [(ngModel)]="form.tiendaId" required><option [ngValue]="null">Selecciona una tienda</option>@for (tienda of tiendas(); track tienda.id) { <option [ngValue]="tienda.id">{{tienda.nombre}}</option> }</select><p class="hint">{{form.rolCodigo === 'VITRINA' ? 'Cuenta para la pantalla del mostrador: solo podrá ver el catálogo y el stock de esta tienda.' : 'La cuenta quedará vinculada a esta tienda.'}}</p> }
         @if (error()) { <p class="message error" role="alert">{{error()}}</p> }
@@ -118,8 +120,7 @@ export class UsuariosPage implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   readonly auth = inject(AuthService);
-  readonly rolesAsignables = ROLES_ASIGNABLES;
-  readonly rolConTienda = rolConTienda;
+  readonly roles = signal<RolAsignable[]>([]);
   private readonly busquedas = new Subject<{pagina:number; buscar:string}>();
   readonly busy = signal(false);
   readonly error = signal('');
@@ -149,6 +150,12 @@ export class UsuariosPage implements OnInit {
   form = { nombreCompleto: '', nombreUsuario: '', rolCodigo: 'ALMACEN', clave: '', tiendaId: null as number | null, documento:'', telefono:'' };
 
   ngOnInit(): void {
+    if (this.auth.can('USUARIOS_CREAR'))
+      this.http.get<RolAsignable[]>('/api/v1/usuarios/roles').subscribe({
+        next: roles => { this.roles.set(roles);
+          if (!roles.some(r => r.codigo === this.form.rolCodigo)) this.form.rolCodigo = roles[0]?.codigo ?? ''; },
+        error: err => this.error.set(apiError(err))
+      });
     if (this.auth.can('USUARIOS_CREAR') || this.auth.can('COMPANIA_CONSULTAR'))
       this.http.get<Tienda[]>('/api/v1/ubicaciones').subscribe({next: v => this.tiendas.set(v.filter(t => t.tipo === 'TIENDA'))});
     this.busquedas.pipe(
@@ -233,7 +240,11 @@ export class UsuariosPage implements OnInit {
   }
   limpiarBusqueda(): void { this.busqueda = ''; this.buscar(); }
   nombreRol(codigo: string): string {
-    return codigo === 'ADMIN' ? 'Administración' : roleName(codigo, codigo);
+    return this.roles().find(r => r.codigo === codigo)?.nombre ?? (codigo === 'ADMIN' ? 'Administración' : roleName(codigo, codigo));
+  }
+  /** Comercial, Facturación y Vitrina trabajan en una tienda; lo decide el backend. */
+  rolConTienda(codigo: string): boolean {
+    return this.roles().find(r => r.codigo === codigo)?.requiereTienda ?? ['COMERCIAL', 'FACTURACION', 'VITRINA'].includes(codigo);
   }
   totalPaginas(resultado: PaginaCuentas): number { return Math.ceil(resultado.totalElementos / 10); }
   paginasVisibles(total: number, actual: number): number[] {
@@ -250,11 +261,12 @@ export class UsuariosPage implements OnInit {
     if (!this.form.nombreCompleto.trim() || !this.form.nombreUsuario.trim() || this.form.clave.length < 12) {
       this.error.set('Completa los datos y usa una contraseña de al menos 12 caracteres.'); return;
     }
-    if (rolConTienda(this.form.rolCodigo) && !this.form.tiendaId) {
+    if (!this.form.rolCodigo) { this.error.set('Selecciona un rol.'); return; }
+    if (this.rolConTienda(this.form.rolCodigo) && !this.form.tiendaId) {
       this.error.set('Selecciona la sede de trabajo.'); return;
     }
     this.busy.set(true);
-    const tiendaId = rolConTienda(this.form.rolCodigo) ? this.form.tiendaId : null;
+    const tiendaId = this.rolConTienda(this.form.rolCodigo) ? this.form.tiendaId : null;
     this.http.post<UsuarioCreado>('/api/v1/usuarios', {...this.form, tiendaId}).subscribe({
       next: value => { this.created.set(value); this.form.clave = ''; this.busy.set(false); this.nuevoAbierto.set(false); this.busqueda = ''; this.irPagina(0); },
       error: err => { this.error.set(apiError(err)); this.busy.set(false); }

@@ -3,13 +3,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import {
-  LucideBike, LucideChevronsUpDown, LucideClipboardList, LucideDynamicIcon, LucideIcon,
+  LucideBike, LucideChartColumn, LucideChevronsUpDown, LucideClipboardList, LucideDynamicIcon, LucideIcon,
   LucideLayoutDashboard, LucideLogOut, LucideMapPin, LucideMenu, LucidePackage, LucideRoute,
   LucideShieldCheck, LucideTruck, LucideUserRound, LucideUsers, LucideX
 } from '@lucide/angular';
 import { AuthService } from '../../core/auth.service';
 import { roleName } from '../../core/roles';
 import { PerfilModalComponent } from './perfil-modal.component';
+import { LogoComponent } from '../../shared/logo/logo.component';
 
 interface NavItem {
   label: string;
@@ -35,7 +36,7 @@ const NAV: NavSection[] = [
     title: 'Distribución',
     items: [
       { label: 'Solicitudes', route: '/app/solicitudes', icon: LucideClipboardList, permissions: ['SOLICITUDES_CONSULTAR'] },
-      { label: 'Seguimiento', route: '/app/seguimiento', icon: LucideRoute, permissions: ['SOLICITUDES_CONSULTAR'] },
+      { label: 'Seguimiento', route: '/app/seguimiento', icon: LucideRoute, permissions: ['SOLICITUDES_CONSULTAR', 'UBICACIONES_CONSULTAR'] },
       { label: 'Ubicaciones', route: '/app/ubicaciones', icon: LucideMapPin, permissions: ['UBICACIONES_CONSULTAR'] }
     ]
   },
@@ -46,13 +47,19 @@ const NAV: NavSection[] = [
       { label: 'Trabajadores', route: '/app/usuarios', icon: LucideUsers, permissions: ['USUARIOS_CREAR', 'USUARIOS_CONSULTAR'] },
       { label: 'Roles y permisos', route: '/app/permisos', icon: LucideShieldCheck, permissions: ['PERMISOS_ASIGNAR'] }
     ]
+  },
+  {
+    title: 'Análisis',
+    items: [
+      { label: 'Reportes', route: '/app/reportes', icon: LucideChartColumn, permissions: ['REPORTES_CONSULTAR'] }
+    ]
   }
 ];
 
 @Component({
   selector: 'app-shell-page',
   imports: [
-    RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, LucideDynamicIcon,
+    RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, LogoComponent, LucideDynamicIcon,
     LucideMenu, LucideX, LucideChevronsUpDown, LucideUserRound, LucideLogOut
   ],
   templateUrl: './shell.page.html',

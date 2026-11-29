@@ -113,7 +113,9 @@
                 <label class="swatch" [style.background]="hex[c.nombre] || 'transparent'" [class.empty]="!hex[c.nombre]" [attr.aria-label]="'Elegir muestra para ' + c.nombre">
                   <input type="color" [value]="hex[c.nombre] || '#cccccc'" (change)="guardarColor(c.nombre, $any($event.target).value.toUpperCase())" />
                 </label>
-                <span class="color-name">{{ c.nombre }}</span>
+                <span class="color-name">{{ c.nombre }} · {{ c.activo ? 'Activo' : 'Inactivo' }}</span>
+                <button type="button" class="im-btn im-btn--ghost im-btn--sm" [disabled]="cambiandoEstadoColor() !== null"
+                        (click)="cambiarEstadoColor(c.id, !c.activo)">{{ c.activo ? 'Desactivar' : 'Activar' }}</button>
                 <span class="im-mono hex">{{ hex[c.nombre] || 'Sin muestra' }}</span>
                 @if (colorGuardado() === c.nombre) { <span class="saved"><svg lucideCheck [size]="14"></svg> Guardado</span> }
                 @else if (hex[c.nombre]) { <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="guardarColor(c.nombre, '')">Quitar</button> }
