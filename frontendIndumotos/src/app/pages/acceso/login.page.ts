@@ -74,6 +74,11 @@ export class LoginPage {
       const mensaje = (error.error as { error?: string } | null)?.error;
       return mensaje || 'Demasiados intentos. Espera unos minutos o pide ayuda a Administración.';
     }
+    if (error.status === 403) {
+      // Por ejemplo: la contraseña temporal venció y Administración debe asignar una nueva.
+      const mensaje = (error.error as { error?: string } | null)?.error;
+      if (mensaje) return mensaje;
+    }
     if (error.status === 0) return 'No hay conexión con el servidor. Revisa tu internet o avisa a soporte técnico.';
     return 'El sistema no está disponible en este momento. Inténtalo de nuevo en unos minutos.';
   }

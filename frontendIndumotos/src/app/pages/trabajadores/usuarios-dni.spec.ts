@@ -65,14 +65,14 @@ describe('Nuevo trabajador: datos completos y contraseña', () => {
   it('envía tipo de documento, correo y teléfono, y exige sede para Comercial', async () => {
     const { http, page } = crear();
     page.form = { tipoDocumento: 'DNI', documento: '27427864', nombreCompleto: 'Jose Pedro Castillo Terrones',
-      nombreUsuario: 'jcastillo', telefono: '987 654 321', correo: 'jose@indumotos.pe', rolCodigo: 'ALMACEN', tiendaId: null, clave: '', sedes: [1, 5], sedePrincipalId: 5 };
+      nombreUsuario: 'jcastillo', telefono: '987 654 321', correo: 'jose@indumotos.pe', rolCodigo: 'ALMACEN', tiendaId: null, clave: '', sedes: [5], sedePrincipalId: 5 };
     page.generarClaveNueva();
-    expect(page.form.clave.length).toBe(14);
+    expect(page.form.clave.length).toBe(16);
     expect(page.verClave()).toBe(true);
     page.guardar();
     const req = http.expectOne('/api/v1/usuarios');
     expect(req.request.body).toMatchObject({ tipoDocumento: 'DNI', documento: '27427864', correo: 'jose@indumotos.pe',
-      telefono: '987 654 321', rolCodigo: 'ALMACEN', tiendaId: null, sedes: [1, 5], sedePrincipalId: 5 });
+      telefono: '987 654 321', rolCodigo: 'ALMACEN', tiendaId: null, sedes: [5], sedePrincipalId: 5 });
     req.flush({ id: 9, nombreCompleto: 'Jose Pedro Castillo Terrones', nombreUsuario: 'jcastillo', rolCodigo: 'ALMACEN' });
     expect(page.created()?.nombreUsuario).toBe('jcastillo');
   });
@@ -99,31 +99,40 @@ describe('Nuevo trabajador: datos completos y contraseña', () => {
 });
 
 describe('Contraseña generada', () => {
-  it('tiene 14 caracteres con mayúscula, minúscula, número y símbolo', async () => {
-    const { generarClave } = await import('./usuarios.page');
-    for (let i = 0; i < 20; i++) {
-      const clave = generarClave();
-      expect(clave).toHaveLength(14);
-      expect(clave).toMatch(/[A-Z]/); expect(clave).toMatch(/[a-z]/); expect(clave).toMatch(/[0-9]/); expect(clave).toMatch(/[#$%&*+\-=?@]/);
-      expect(clave).not.toMatch(/[0O1lI]/);
-    }
+  it('Trabajadores usa el generador único de core/clave (16 caracteres que cumplen la política)', () => {
+    const { page } = crear();
+    page.generarClaveNueva();
+    expect(page.form.clave).toHaveLength(16);
+    expect(page.form.clave).not.toMatch(/[0O1lI]/);
   });
 });
 
 describe('Sedes del trabajador', () => {
-  it('pide al menos una sede (salvo Administración) y la primera marcada queda como principal', () => {
+  it('pide la sede (salvo Administración e Inventarios) y elegir otra reemplaza la anterior', () => {
     const { page } = crear();
     page.sedesEmpresa.set([{ id: 1, nombre: 'Almacén Puruchuco', tipo: 'ALMACEN' }, { id: 2, nombre: 'Tienda Puruchuco', tipo: 'TIENDA' },
       { id: 3, nombre: 'Tienda Norte', tipo: 'TIENDA' }]);
-    page.form = { ...page.form, documento: '27427864', nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'ClaveSegura12345', rolCodigo: 'ALMACEN' };
+    page.form = { ...page.form, documento: '27427864', nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'Clave-Segura12345', rolCodigo: 'ALMACEN' };
     page.guardar();
-    expect(page.error()).toContain('al menos una sede');
-    expect(page.err('sedes')).toContain('al menos una sede');
+    expect(page.error()).toContain('la sede donde trabaja');
+    expect(page.err('sedes')).toContain('la sede donde trabaja');
     expect(page.err('nombreCompleto')).toBe('');
-    page.alternarSedeNueva(2); page.alternarSedeNueva(1);
-    expect(page.form.sedePrincipalId).toBe(2);
-    page.alternarSedeNueva(2);
+    page.elegirSedeNueva(2); page.elegirSedeNueva(1);
+    expect(page.form.sedes).toEqual([1]);
     expect(page.form.sedePrincipalId).toBe(1);
+    expect(page.sedeObligatoria('ADMIN')).toBe(false);
+    expect(page.sedeObligatoria('INVENTARIOS')).toBe(false);
+    expect(page.alcanceGlobal('INVENTARIOS')).toBe(true);
+  });
+
+  it('usa los tipos de sede que permite cada rol', () => {
+    const { page } = crear();
+    page.roles.set([{ codigo: 'ALMACEN', nombre: 'Almacén', descripcion: null, requiereTienda: false, minimoSedes: 1, maximoSedes: 1,
+      tiposSede: ['ALMACEN', 'DESPACHO'], alcanceGlobal: false }]);
+    page.sedesEmpresa.set([{ id: 1, nombre: 'Almacén Puruchuco', tipo: 'ALMACEN' }, { id: 2, nombre: 'Tienda Puruchuco', tipo: 'TIENDA' },
+      { id: 4, nombre: 'Despacho Ate', tipo: 'DESPACHO' }]);
+    expect(page.sedesPara('ALMACEN').map(s => s.id)).toEqual([1, 4]);
+    expect(page.nombreTipoSede('DESPACHO')).toBe('Despacho');
   });
 
   it('Comercial solo puede elegir tiendas y al cambiar de rol se quitan las que no corresponden', () => {
@@ -186,7 +195,7 @@ describe('Formulario: obligatorios y errores por campo', () => {
     page.guardar();
     fixture.detectChanges();
     expect(page.err('documento')).toContain('número de documento');
-    expect(page.err('telefono')).toContain('solo números');
+    expect(page.err('telefono')).toContain('celular de 9 dígitos'); // misma regla que Mi perfil y la API
     expect(page.err('correo')).toContain('correo válido');
     expect(page.err('clave')).toContain('contraseña inicial');
     expect(el.querySelectorAll('.im-field-error').length).toBeGreaterThanOrEqual(5);

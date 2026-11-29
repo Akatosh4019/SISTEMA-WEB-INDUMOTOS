@@ -155,3 +155,5 @@ h1,h2,h3{letter-spacing:-.02em}
 :root[data-theme="dark"] .im-page .im-timeline li.bad::before{border-color:var(--im-danger)}
 :root[data-theme="dark"] .im-page .im-timeline strong{color:var(--im-ink)}
 :root[data-theme="dark"] .im-page .im-timeline p{color:var(--im-text-muted)}
+/* Edge/IE agregan su propio botón de "ver contraseña": se oculta porque la app ya tiene el suyo (evita dos ojos). */
+input::-ms-reveal,input::-ms-clear{display:none}

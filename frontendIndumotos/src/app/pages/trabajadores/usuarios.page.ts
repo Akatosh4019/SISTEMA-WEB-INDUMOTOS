@@ -5,13 +5,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  LucideArrowRight, LucideCircleCheck, LucideCopy, LucideEye, LucideEyeOff, LucideHistory,
+  LucideArrowRight, LucideCircle, LucideCircleCheck, LucideCopy, LucideEye, LucideEyeOff, LucideHistory,
   LucideIdCard, LucideKeyRound, LucideLoaderCircle, LucideLockKeyhole, LucideMail, LucidePencil, LucidePhone, LucideSearch,
   LucideShieldCheck, LucideStore, LucideTriangleAlert, LucideUserCheck, LucideUserPlus, LucideUserRound,
   LucideUserX, LucideUsers, LucideWandSparkles
 } from '@lucide/angular';
 import { EMPTY, Subject, catchError, debounceTime, switchMap, tap } from 'rxjs';
 import { apiError } from '../../core/api-error';
+import { contieneDatoPersonal } from '../../core/clave';
+import { ReglaClave, cumpleComposicion, generarClaveTemporal as nuevaClave, reglasDeComposicion } from '../../core/clave';
+import { normalizarCelular } from '../estructura/perfil-rol';
 import { AuthService } from '../../core/auth.service';
 import { nombrePermiso } from '../../core/permisos';
 import { ROLES_ASIGNABLES, roleName, rolConTienda as rolConTiendaBase } from '../../core/roles';
@@ -20,19 +23,28 @@ import { ModalComponent } from '../../shared/modal/modal.component';
 
 interface UsuarioCreado { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; }
 /** Rol activo de Roles y permisos que se puede asignar a una cuenta nueva (GET /api/v1/usuarios/roles). */
-interface RolAsignable { codigo: string; nombre: string; descripcion: string | null; requiereTienda: boolean; minimoSedes?: number; maximoSedes?: number; }
-/** Ubicación de la empresa (almacén, tienda o taller). */
+interface RolAsignable { codigo: string; nombre: string; descripcion: string | null; requiereTienda: boolean; minimoSedes?: number; maximoSedes?: number;
+  /** Tipos de sede permitidos y si ve todas las sedes (PoliticaSedes en el backend). */
+  tiposSede?: string[]; alcanceGlobal?: boolean; }
+/** Ubicación de la empresa (almacén, tienda, taller o despacho). */
 interface Tienda { id: number; nombre: string; tipo: string; activo?: boolean; }
 /** Sede asignada a un trabajador (GET/PUT /api/v1/usuarios/{id}/sedes). */
 export interface SedeAsignada { id: number; codigo: string; nombre: string; tipo: string; principal: boolean; }
 /** Datos personales y de contacto del trabajador (GET/PUT /api/v1/usuarios/{id}/datos). */
+/** Un cambio de contraseña registrado en la bitácora (nunca la contraseña). */
+interface EventoClave { fecha: string; actor: string | null; origen: 'ADMINISTRACION' | 'PERFIL' | 'RECUPERACION'; }
+
 interface DatosTrabajador {
   nombreCompleto: string; nombreUsuario: string; tipoDocumento: string | null; documento: string | null;
   telefono: string | null; correo: string | null; creadoPor: string | null; debeCambiarClave: boolean;
+  /** Vencimiento de la contraseña inicial o temporal que aún no se reemplaza. */
+  claveTemporalVence?: string | null;
 }
 interface Cuenta {
   id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; estado: string;
   tiendaNombre?: string | null; documento?: string | null; sedePrincipal?: string | null; sedes?: number;
+  /** Motivo por el que su sede no cumple la regla del rol (cuentas anteriores a la regla). */
+  revisarSedes?: string | null;
 }
 interface PaginaCuentas { items: Cuenta[]; pagina: number; tamano: number; totalElementos: number; }
 export interface EventoEstado { estadoAnterior: string; estadoNuevo: string; motivo: string; actor: string; fecha: string; }
@@ -61,28 +73,22 @@ export const TIPOS_DOCUMENTO: { valor: TipoDocumento; nombre: string }[] = [
   { valor: 'PASAPORTE', nombre: 'Pasaporte' }, { valor: 'OTRO', nombre: 'Otro' }
 ];
 
+/** Roles que ven todas las sedes (respaldo si /usuarios/roles no responde). */
+const ROLES_ALCANCE_GLOBAL = ['ADMIN', 'INVENTARIOS'];
+const NOMBRES_TIPO_SEDE: Record<string, string> = { ALMACEN: 'Almacén', TIENDA: 'Tienda', TALLER: 'Taller', DESPACHO: 'Despacho' };
+
 function formularioVacio() {
   return { tipoDocumento: 'DNI' as TipoDocumento, documento: '', nombreCompleto: '', nombreUsuario: '',
     telefono: '', correo: '', rolCodigo: 'ALMACEN', tiendaId: null as number | null, clave: '',
     sedes: [] as number[], sedePrincipalId: null as number | null };
 }
 
-/** Contraseña aleatoria de 14 caracteres sin letras confusas (0/O, 1/l), con mayúscula, minúscula, número y símbolo. */
-export function generarClave(largo = 14): string {
-  const grupos = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '#$%&*+-=?@'];
-  const todos = grupos.join('');
-  const azar = (n: number) => { const v = new Uint32Array(1); crypto.getRandomValues(v); return v[0] % n; };
-  const letras = grupos.map(g => g[azar(g.length)]);
-  while (letras.length < largo) letras.push(todos[azar(todos.length)]);
-  for (let i = letras.length - 1; i > 0; i--) { const j = azar(i + 1); [letras[i], letras[j]] = [letras[j], letras[i]]; }
-  return letras.join('');
-}
 
 @Component({
   selector: 'app-usuarios-page',
   imports: [FormsModule, DatePipe, RouterLink, ModalComponent, FilterBarComponent, LucideUserRound, LucideArrowRight, LucideUserPlus,
     LucideSearch, LucideIdCard, LucideLoaderCircle, LucideMail, LucidePhone, LucideShieldCheck, LucideKeyRound, LucideStore, LucideHistory,
-    LucideEye, LucideEyeOff, LucideCopy, LucideCircleCheck, LucideTriangleAlert, LucidePencil, LucideWandSparkles,
+    LucideEye, LucideEyeOff, LucideCopy, LucideCircle, LucideCircleCheck, LucideTriangleAlert, LucidePencil, LucideWandSparkles,
     LucideUserCheck, LucideUserX, LucideUsers, LucideLockKeyhole],
   templateUrl: './usuarios.page.html',
   styleUrl: './usuarios.page.css'
@@ -166,6 +172,8 @@ export class UsuariosPage implements OnInit {
   readonly restableciendo = signal(false);
   readonly mensajeClave = signal('');
   readonly errorClave = signal('');
+  readonly confirmandoClave = signal(false);
+  readonly verTemporal = signal(false);
   claveTemporal = '';
 
   // Solicitudes de recuperación de acceso
@@ -248,33 +256,27 @@ export class UsuariosPage implements OnInit {
     return this.roles().find(r => r.codigo === codigo)?.requiereTienda ?? rolConTiendaBase(codigo);
   }
   nombrePermiso(codigo: string): string { return nombrePermiso(codigo); }
-  nombreTipoSede(tipo: string): string { return tipo === 'ALMACEN' ? 'Almacén' : tipo === 'TIENDA' ? 'Tienda' : tipo === 'TALLER' ? 'Taller' : tipo; }
-  /** Sedes que se pueden elegir según el rol: Comercial y Facturación solo tiendas. */
-  sedesPara(rol: string): Tienda[] { return this.rolConTienda(rol) ? this.tiendas() : this.sedesEmpresa(); }
-  /** Marca o desmarca una sede en el formulario de alta; la primera elegida queda como principal. */
-  /** Cuántas sedes admite el rol (PoliticaSedes en el backend): Vitrina, una sola tienda. */
-  maximoSedes(rol: string): number {
-    return this.roles().find(r => r.codigo === rol)?.maximoSedes ?? (rol === 'VITRINA' ? 1 : 10);
+  nombreTipoSede(tipo: string): string { return NOMBRES_TIPO_SEDE[tipo] ?? tipo; }
+  private regla(rol: string): RolAsignable | undefined { return this.roles().find(r => r.codigo === rol); }
+  /** Sedes que se pueden elegir según el rol (PoliticaSedes): p. ej. Comercial solo tiendas, Almacén almacén o despacho. */
+  sedesPara(rol: string): Tienda[] {
+    const tipos = this.regla(rol)?.tiposSede;
+    if (tipos?.length) return this.sedesEmpresa().filter(s => tipos.includes(s.tipo));
+    return this.rolConTienda(rol) ? this.tiendas() : this.sedesEmpresa();
   }
-  /** Marca o desmarca una sede; si el rol admite una sola, la nueva reemplaza a la anterior. */
-  private alternar(sedes: number[], id: number, rol: string): number[] {
-    if (sedes.includes(id)) return sedes.filter(x => x !== id);
-    return this.maximoSedes(rol) === 1 ? [id] : [...sedes, id];
+  /** Administración e Inventarios ven todas las sedes y no necesitan una; los demás roles, sí. */
+  alcanceGlobal(rol: string): boolean { return this.regla(rol)?.alcanceGlobal ?? ROLES_ALCANCE_GLOBAL.includes(rol); }
+  sedeObligatoria(rol: string): boolean {
+    const minimo = this.regla(rol)?.minimoSedes;
+    return minimo !== undefined ? minimo > 0 : !ROLES_ALCANCE_GLOBAL.includes(rol);
   }
-  alternarSedeNueva(id: number): void {
-    this.form.sedes = this.alternar(this.form.sedes, id, this.form.rolCodigo);
-    if (!this.form.sedePrincipalId || !this.form.sedes.includes(this.form.sedePrincipalId)) this.form.sedePrincipalId = this.form.sedes[0] ?? null;
-  }
-  /** Igual que la anterior, para editar las sedes de un trabajador ya creado. */
-  alternarSedeFicha(id: number): void {
-    const f = this.sedesForm;
-    f.sedes = this.alternar(f.sedes, id, this.detalle()?.rolCodigo ?? '');
-    if (!f.principalId || !f.sedes.includes(f.principalId)) f.principalId = f.sedes[0] ?? null;
-  }
+  /** Cada trabajador trabaja en una sola sede: elegir otra reemplaza la anterior; null deja la cuenta sin sede. */
+  elegirSedeNueva(id: number | null): void { this.form.sedes = id === null ? [] : [id]; this.form.sedePrincipalId = id; }
+  elegirSedeFicha(id: number | null): void { this.sedesForm = { sedes: id === null ? [] : [id], principalId: id }; }
   alCambiarRol(): void {
     const permitidas = new Set(this.sedesPara(this.form.rolCodigo).map(t => t.id));
-    this.form.sedes = this.form.sedes.filter(id => permitidas.has(id)).slice(0, this.maximoSedes(this.form.rolCodigo));
-    if (!this.form.sedePrincipalId || !this.form.sedes.includes(this.form.sedePrincipalId)) this.form.sedePrincipalId = this.form.sedes[0] ?? null;
+    const actual = this.form.sedes.find(id => permitidas.has(id)) ?? null;
+    this.elegirSedeNueva(actual);
   }
   nombreTipo(tipo: string | null | undefined): string { return TIPOS_DOCUMENTO.find(t => t.valor === tipo)?.nombre ?? 'Documento'; }
   iniciales(nombre: string): string {
@@ -335,20 +337,22 @@ export class UsuariosPage implements OnInit {
     else if (f.tipoDocumento === 'DNI' && !this.esDni(doc)) e['documento'] = 'El DNI debe tener 8 dígitos.';
     else if (!/^[A-Za-z0-9-]{5,20}$/.test(doc)) e['documento'] = 'Usa entre 5 y 20 letras, números o guiones.';
     if (!f.nombreCompleto.trim()) e['nombreCompleto'] = 'Escribe el nombre completo.';
-    if (f.telefono.trim() && !/^[+0-9 -]{6,30}$/.test(f.telefono.trim())) e['telefono'] = 'Usa solo números, espacios, + o guiones (mínimo 6).';
+    if (f.telefono.trim() && !normalizarCelular(f.telefono)) e['telefono'] = 'Escribe un celular de 9 dígitos que empiece con 9.';
     if (f.correo.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.correo.trim())) e['correo'] = 'Escribe un correo válido, por ejemplo nombre@correo.com.';
     const usuario = f.nombreUsuario.trim();
     if (!usuario) e['nombreUsuario'] = 'Escribe el nombre de usuario.';
     else if (!/^[A-Za-z0-9._-]{3,80}$/.test(usuario)) e['nombreUsuario'] = 'Mínimo 3 caracteres: letras, números, punto, guion o guion bajo.';
-    if (f.rolCodigo !== 'ADMIN' && !f.sedes.length && !f.tiendaId)
-      e['sedes'] = this.rolConTienda(f.rolCodigo) ? 'Selecciona la sede de trabajo (al menos una tienda).' : 'Selecciona al menos una sede donde trabaja.';
-    if (f.clave.length < 12) e['clave'] = f.clave ? 'La contraseña debe tener al menos 12 caracteres.' : 'Escribe o genera la contraseña inicial.';
+    if (this.sedeObligatoria(f.rolCodigo) && !f.sedes.length && !f.tiendaId)
+      e['sedes'] = this.rolConTienda(f.rolCodigo) ? 'Selecciona la tienda donde trabaja.' : 'Selecciona la sede donde trabaja.';
+    if (!f.clave) e['clave'] = 'Escribe o genera la contraseña inicial.';
+    else if (contieneDatoPersonal(f.clave, [f.nombreUsuario, f.nombreCompleto])) e['clave'] = 'No debe contener el nombre ni el usuario del trabajador.';
+    else if (!cumpleComposicion(f.clave)) e['clave'] ='Debe tener de 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios.';
     return e;
   }
   /** Error de un campo, solo después de intentar guardar. */
   err(campo: string): string { return this.intentado() ? (this.erroresNuevo()[campo] ?? '') : ''; }
 
-  generarClaveNueva(): void { this.form.clave = generarClave(); this.verClave.set(true); this.claveCopiada.set(false); }
+  generarClaveNueva(): void { this.form.clave = nuevaClave(); this.verClave.set(true); this.claveCopiada.set(false); }
   copiarClave(clave: string): void {
     navigator.clipboard?.writeText(clave).then(() => this.claveCopiada.set(true), () => this.claveCopiada.set(false));
   }
@@ -361,8 +365,8 @@ export class UsuariosPage implements OnInit {
     }
     // Compatibilidad: quien llene solo "tiendaId" sigue funcionando.
     if (!this.form.sedes.length && this.form.tiendaId) { this.form.sedes = [this.form.tiendaId]; this.form.sedePrincipalId = this.form.tiendaId; }
-    if (this.form.rolCodigo !== 'ADMIN' && !this.form.sedes.length) {
-      this.error.set(this.rolConTienda(this.form.rolCodigo) ? 'Selecciona la sede de trabajo (al menos una tienda).' : 'Selecciona al menos una sede donde trabaja.'); return;
+    if (this.sedeObligatoria(this.form.rolCodigo) && !this.form.sedes.length) {
+      this.error.set(this.rolConTienda(this.form.rolCodigo) ? 'Selecciona la tienda donde trabaja.' : 'Selecciona la sede donde trabaja.'); return;
     }
     this.busy.set(true);
     const principal = this.form.sedePrincipalId ?? this.form.sedes[0] ?? null;
@@ -382,17 +386,34 @@ export class UsuariosPage implements OnInit {
     this.editandoDatos.set(false); this.editandoSedes.set(false); this.sedesTrabajador.set([]); this.pestana.set('datos');
     this.seleccionId.set(id); this.detalle.set(null); this.datos.set(null); this.historial.set([]); this.detalleCargando.set(true);
     this.errorDetalle.set(''); this.errorEstado.set(''); this.mensajeEstado.set('');
-    this.mensajeClave.set(''); this.errorClave.set(''); this.claveTemporal = '';
+    this.mensajeClave.set(''); this.errorClave.set(''); this.claveTemporal = ''; this.confirmandoClave.set(false); this.verTemporal.set(false);
     this.motivo = ''; this.confirmando.set(false);
     this.http.get<DetalleCuenta>(`/api/v1/usuarios/${id}`).subscribe({
       next: cuenta => {
         if (this.seleccionId() !== id) return;
         this.detalleCargando.set(false); this.detalle.set(cuenta); this.tiendaDetalle = 0;
-        this.cargarHistorial(id); this.cargarDatos(id); this.cargarSedes(id);
+        this.cargarHistorial(id); this.cargarDatos(id); this.cargarSedes(id); this.cargarHistorialClave(id);
       },
       error: err => { if (this.seleccionId() !== id) return; this.detalleCargando.set(false); this.errorDetalle.set(apiError(err)); }
     });
   }
+  /** Cambios de contraseña de la cuenta (fecha, autor y origen), solo para quien consulta trabajadores. */
+  readonly historialClave = signal<EventoClave[]>([]);
+  private cargarHistorialClave(id: number): void {
+    this.historialClave.set([]);
+    this.http.get<EventoClave[]>(`/api/v1/usuarios/${id}/clave/historial`).subscribe({
+      next: eventos => { if (this.seleccionId() === id) this.historialClave.set(eventos); },
+      error: () => this.historialClave.set([])
+    });
+  }
+  /** Texto del origen de un cambio de contraseña para el historial. */
+  origenClave(origen: string): string {
+    return origen === 'PERFIL' ? 'La cambió la propia persona'
+      : origen === 'RECUPERACION' ? 'Recuperación de acceso' : 'Restablecida por Administración';
+  }
+  /** La contraseña entregada ya venció sin que la persona la reemplace. */
+  claveVencida(vence: string | null | undefined): boolean { return !!vence && new Date(vence).getTime() < Date.now(); }
+
   private cargarDatos(id: number): void {
     this.http.get<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`).subscribe({
       next: datos => { if (this.seleccionId() === id) this.datos.set(datos); },
@@ -407,7 +428,9 @@ export class UsuariosPage implements OnInit {
   }
   abrirSedes(): void {
     const actuales = this.sedesTrabajador();
-    this.sedesForm = { sedes: actuales.map(s => s.id), principalId: actuales.find(s => s.principal)?.id ?? null };
+    // Una sola sede: si una cuenta antigua tenía varias, se propone la principal.
+    const principal = actuales.find(s => s.principal) ?? actuales[0];
+    this.elegirSedeFicha(principal?.id ?? null);
     this.errorDetalle.set(''); this.editandoSedes.set(true);
   }
   guardarSedes(id: number): void {
@@ -451,6 +474,9 @@ export class UsuariosPage implements OnInit {
     if (this.guardandoDatos()) return;
     if (this.datosForm.tipoDocumento === 'DNI' && this.datosForm.documento.trim() && !this.esDni(this.datosForm.documento)) {
       this.errorDetalle.set('El DNI debe tener 8 dígitos.'); return;
+    }
+    if (this.datosForm.telefono.trim() && !normalizarCelular(this.datosForm.telefono)) {
+      this.errorDetalle.set('El teléfono debe ser un celular de 9 dígitos que empiece con 9.'); return;
     }
     this.guardandoDatos.set(true); this.errorDetalle.set('');
     const tipoDocumento = this.datosForm.documento.trim() ? this.datosForm.tipoDocumento : null;
@@ -522,19 +548,40 @@ export class UsuariosPage implements OnInit {
   }
 
   // ---------- Restablecer contraseña ----------
-  generarClaveTemporal(): void { this.claveTemporal = generarClave(); this.claveCopiada.set(false); this.errorClave.set(''); }
+  /** Reglas que exige la API para la temporal: largo, mayúscula, minúscula, número, símbolo y sin espacios. */
+  reglasTemporal(): ReglaClave[] {
+    const cuenta = this.detalle();
+    return reglasDeComposicion(this.claveTemporal, [cuenta?.nombreUsuario, cuenta?.nombreCompleto]);
+  }
+  /** Reglas de la política única de contraseñas para cualquier valor (contraseña inicial o temporal). */
+  reglasDe(valor: string, personales: (string | null | undefined)[] = []): ReglaClave[] { return reglasDeComposicion(valor, personales); }
+  reglasCumplidas(): number { return this.reglasTemporal().filter(regla => regla.ok).length; }
+  /** Vitrina es una cuenta compartida de pantalla: no se le obliga a cambiar la contraseña. */
+  esCompartida(rolCodigo: string): boolean { return rolCodigo === 'VITRINA'; }
+  alEscribirTemporal(): void { this.confirmandoClave.set(false); this.claveCopiada.set(false); this.errorClave.set(''); this.mensajeClave.set(''); }
+  generarClaveTemporal(): void { this.claveTemporal = nuevaClave(); this.verTemporal.set(true); this.alEscribirTemporal(); }
   restablecerClave(): void {
     const cuenta = this.detalle();
     if (!cuenta || this.restableciendo()) return;
-    if (this.claveTemporal.length < 12) { this.errorClave.set('Usa una contraseña de al menos 12 caracteres.'); return; }
+    if (!this.reglasTemporal().every(regla => regla.ok)) {
+      this.confirmandoClave.set(false);
+      this.errorClave.set('La contraseña temporal aún no cumple todas las reglas. Usa "Generar" para crear una válida.');
+      return;
+    }
+    // Primer clic: pide confirmar; el segundo asigna la contraseña.
+    if (!this.confirmandoClave()) { this.confirmandoClave.set(true); return; }
     this.restableciendo.set(true); this.errorClave.set(''); this.mensajeClave.set('');
     this.http.put(`/api/v1/usuarios/${cuenta.id}/clave`, { clave: this.claveTemporal }).subscribe({
       next: () => {
-        this.restableciendo.set(false);
-        this.mensajeClave.set(`Contraseña temporal asignada. Entrégasela a ${cuenta.nombreCompleto}: al ingresar deberá cambiarla.`);
+        this.restableciendo.set(false); this.confirmandoClave.set(false);
+        this.mensajeClave.set(this.esCompartida(cuenta.rolCodigo)
+          ? `Contraseña asignada a la cuenta compartida ${cuenta.nombreUsuario}. Ingrésala en el equipo de la tienda.`
+          : `Contraseña temporal asignada. Entrégasela a ${cuenta.nombreCompleto}: al ingresar deberá cambiarla.`);
+        this.claveTemporal = ''; this.verTemporal.set(false);
         this.cargarDatos(cuenta.id);
+        this.cargarHistorialClave(cuenta.id);
       },
-      error: err => { this.restableciendo.set(false); this.errorClave.set(apiError(err)); }
+      error: err => { this.restableciendo.set(false); this.confirmandoClave.set(false); this.errorClave.set(apiError(err)); }
     });
   }
 }

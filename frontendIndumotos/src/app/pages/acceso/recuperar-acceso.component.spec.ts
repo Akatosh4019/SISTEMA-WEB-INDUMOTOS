@@ -36,14 +36,14 @@ describe('Recuperar acceso', () => {
     page.irACodigo(); fixture.detectChanges();
     page.codigo = '12345'; page.confirmar();
     expect(page.error()).toContain('6 dígitos');
-    page.codigo = '123 456'; page.claveNueva = 'ClaveNuevaSegura1'; page.claveConfirmar = 'otra';
+    page.codigo = '123 456'; page.claveNueva = 'Clave-NuevaSegura1'; page.claveConfirmar = 'otra';
     page.confirmar();
     expect(page.error()).toContain('no coinciden');
     http.expectNone('/api/v1/auth/recuperacion/confirmar');
-    page.claveConfirmar = 'ClaveNuevaSegura1';
+    page.claveConfirmar = 'Clave-NuevaSegura1';
     page.confirmar();
     const req = http.expectOne('/api/v1/auth/recuperacion/confirmar');
-    expect(req.request.body).toEqual({ usuario: 'miguel', codigo: '123456', claveNueva: 'ClaveNuevaSegura1' });
+    expect(req.request.body).toEqual({ usuario: 'miguel', codigo: '123456', claveNueva: 'Clave-NuevaSegura1' });
     req.flush(null, { status: 204, statusText: 'No Content' });
     expect(page.paso()).toBe('listo');
     expect(page.claveNueva).toBe('');

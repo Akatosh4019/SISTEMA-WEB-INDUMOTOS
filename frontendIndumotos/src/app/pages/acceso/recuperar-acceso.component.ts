@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideArrowLeft, LucideCircleCheck, LucideCircleHelp, LucideEye, LucideEyeOff, LucideMailCheck } from '@lucide/angular';
+import { cumpleComposicion } from '../../core/clave';
 
 type Paso = 'pedir' | 'enviado' | 'codigo' | 'listo';
 
@@ -56,7 +57,7 @@ type Paso = 'pedir' | 'enviado' | 'codigo' | 'listo';
           </div>
           <label for="codConfirmar">Repite la contraseña nueva</label>
           <input id="codConfirmar" name="codConfirmar" class="input" [type]="verClave() ? 'text' : 'password'" [(ngModel)]="claveConfirmar" autocomplete="new-password" maxlength="100" />
-          <small class="nota">Mínimo 12 caracteres.</small>
+          <small class="nota">De 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios.</small>
           @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
           <button type="submit" class="principal" [disabled]="ocupado()">{{ ocupado() ? 'Guardando…' : 'Guardar contraseña' }}</button>
         </form>
@@ -111,7 +112,9 @@ export class RecuperarAccesoComponent implements OnInit {
     const codigo = this.codigo.replace(/\s/g, '');
     if (!this.usuarioTexto.trim()) { this.error.set('Escribe tu usuario o correo.'); return; }
     if (!/^[0-9]{6}$/.test(codigo)) { this.error.set('El código tiene 6 dígitos.'); return; }
-    if (this.claveNueva.length < 12) { this.error.set('La contraseña nueva debe tener al menos 12 caracteres.'); return; }
+    if (!cumpleComposicion(this.claveNueva)) {
+      this.error.set('La contraseña nueva debe tener de 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios.'); return;
+    }
     if (this.claveNueva !== this.claveConfirmar) { this.error.set('Las contraseñas no coinciden.'); return; }
     this.ocupado.set(true);
     this.http.post('/api/v1/auth/recuperacion/confirmar',

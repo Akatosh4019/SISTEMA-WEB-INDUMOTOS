@@ -3,7 +3,7 @@
     <div>
       <span class="im-eyebrow">Personal</span>
       <h1>Trabajadores</h1>
-      <p>Cada trabajador tiene su propia cuenta. Registra sus datos, su rol y las sedes donde trabaja; desactiva su acceso cuando deje la empresa sin perder su historial.</p>
+      <p>Cada trabajador tiene su propia cuenta. Registra sus datos, su rol y la sede donde trabaja; desactiva su acceso cuando deje la empresa sin perder su historial.</p>
     </div>
     @if (puedeCrear()) {
       <div class="im-page-actions"><button type="button" class="im-btn im-btn--primary" (click)="abrirNuevo()"><svg lucideUserPlus [size]="16"></svg> Nuevo trabajador</button></div>
@@ -66,8 +66,9 @@
                 <td data-label="Rol"><span class="im-badge im-badge--neutral">{{ nombreRol(cuenta.rolCodigo) }}</span></td>
                 <td data-label="Sede">
                   @if (cuenta.sedePrincipal || cuenta.tiendaNombre) { <span class="sede">{{ cuenta.sedePrincipal || cuenta.tiendaNombre }}@if ((cuenta.sedes ?? 0) > 1) { <small> +{{ (cuenta.sedes ?? 0) - 1 }}</small> }</span> }
-                  @else if (cuenta.rolCodigo === 'ADMIN') { <span class="im-muted">Todas las sedes</span> }
-                  @else { <span class="im-muted">Sin asignar</span> }</td>
+                  @else if (alcanceGlobal(cuenta.rolCodigo)) { <span class="im-muted">Todas las sedes</span> }
+                  @else { <span class="im-muted">Sin asignar</span> }
+                  @if (cuenta.revisarSedes) { <span class="im-badge im-badge--warning revisar" [title]="cuenta.revisarSedes">Revisar sede</span> }</td>
                 <td data-label="Estado"><span class="im-badge" [class.im-badge--success]="cuenta.estado === 'ACTIVO'" [class.im-badge--neutral]="cuenta.estado !== 'ACTIVO'">{{ cuenta.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</span></td>
                 @if (puedeConsultar()) {
                   <td class="action"><button type="button" class="im-btn im-btn--ghost im-btn--sm link-button" (click)="verDetalle(cuenta.id)" [attr.aria-label]="'Ver ficha de ' + cuenta.nombreCompleto">Ver ficha <svg lucideArrowRight [size]="15"></svg></button></td>
@@ -165,26 +166,25 @@
             </select>
             <small class="im-field-hint">Define qué puede hacer en el sistema.</small></label>
         </div>
-        @if (form.rolCodigo === 'ADMIN') {
-          <p class="im-field-hint sede-nota"><svg lucideStore [size]="14"></svg> Administración consulta todas las sedes; no necesita una asignada.</p>
-        } @else {
-          <div class="im-field" role="group" aria-labelledby="sedesTitulo">
-            <span id="sedesTitulo"><svg lucideStore [size]="14"></svg> {{ rolConTienda(form.rolCodigo) ? 'Tiendas donde trabaja' : 'Sedes donde trabaja' }} <span class="im-required" aria-hidden="true">*</span></span>
-            <div class="sede-options" id="sedesNuevo" [class.invalida]="!!err('sedes')">
-              @for (sede of sedesPara(form.rolCodigo); track sede.id) {
-                <label class="sede-option" [class.checked]="form.sedes.includes(sede.id)">
-                  <input type="checkbox" [checked]="form.sedes.includes(sede.id)" (change)="alternarSedeNueva(sede.id)" />
-                  <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
-                  @if (form.sedes.includes(sede.id)) {
-                    <button type="button" class="principal" [class.on]="form.sedePrincipalId === sede.id" (click)="$event.preventDefault(); form.sedePrincipalId = sede.id" [attr.aria-pressed]="form.sedePrincipalId === sede.id">{{ form.sedePrincipalId === sede.id ? 'Principal' : 'Hacer principal' }}</button>
-                  }
-                </label>
-              } @empty { <span class="im-muted">No hay sedes activas. Regístralas en Ubicaciones.</span> }
-            </div>
-            @if (err('sedes'); as e) { <small class="im-field-error">{{ e }}</small> }
-            <small class="im-field-hint">{{ rolConTienda(form.rolCodigo) ? 'Podrá consultar la información de cada tienda marcada; la principal se abre por defecto.' : 'Marca todas las sedes donde trabaja. La principal es donde suele estar.' }}</small>
+        <div class="im-field" role="radiogroup" aria-labelledby="sedesTitulo">
+          <span id="sedesTitulo"><svg lucideStore [size]="14"></svg> {{ rolConTienda(form.rolCodigo) ? 'Tienda donde trabaja' : 'Sede donde trabaja' }}@if (sedeObligatoria(form.rolCodigo)) { <span class="im-required" aria-hidden="true">*</span> }</span>
+          <div class="sede-options" id="sedesNuevo" [class.invalida]="!!err('sedes')">
+            @if (!sedeObligatoria(form.rolCodigo)) {
+              <label class="sede-option" [class.checked]="!form.sedes.length">
+                <input type="radio" name="sedeNueva" [checked]="!form.sedes.length" (change)="elegirSedeNueva(null)" />
+                <span class="sede-text"><strong>Todas las sedes</strong><small>Sin sede fija</small></span>
+              </label>
+            }
+            @for (sede of sedesPara(form.rolCodigo); track sede.id) {
+              <label class="sede-option" [class.checked]="form.sedes.includes(sede.id)">
+                <input type="radio" name="sedeNueva" [checked]="form.sedes.includes(sede.id)" (change)="elegirSedeNueva(sede.id)" />
+                <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
+              </label>
+            } @empty { <span class="im-muted">No hay sedes activas de este tipo. Regístralas en Ubicaciones.</span> }
           </div>
-        }
+          @if (err('sedes'); as e) { <small class="im-field-error">{{ e }}</small> }
+          <small class="im-field-hint">{{ alcanceGlobal(form.rolCodigo) ? 'Este rol consulta todas las sedes; la sede es opcional.' : 'Cada trabajador trabaja en una sola sede; verá la información de esa sede.' }}</small>
+        </div>
         <label class="im-field"><span><svg lucideKeyRound [size]="14"></svg> Contraseña inicial <span class="im-required" aria-hidden="true">*</span></span>
           <div class="password-row">
             <div class="password-field">
@@ -196,7 +196,10 @@
             @if (form.clave) { <button type="button" class="im-btn im-btn--ghost" (click)="copiarClave(form.clave)" [attr.aria-label]="'Copiar contraseña'"><svg lucideCopy [size]="15"></svg> {{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button> }
           </div>
           @if (err('clave'); as e) { <small class="im-field-error">{{ e }}</small> }
-          <small class="im-field-hint">Mínimo 12 caracteres. Entrégasela al trabajador: el sistema le pedirá cambiarla al ingresar.</small></label>
+          @if (form.clave) {
+            <ul class="reglas-temporal" aria-label="Reglas de la contraseña">@for (regla of reglasDe(form.clave, [form.nombreUsuario, form.nombreCompleto]); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCircleCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{ regla.texto }}</li> }</ul>
+          }
+          <small class="im-field-hint">{{ form.rolCodigo === 'VITRINA' ? 'Cuenta compartida de la tienda: la contraseña queda vigente hasta que Administración la cambie.' : 'Entrégasela al trabajador: el sistema le pedirá crear una propia al ingresar.' }}</small></label>
       </fieldset>
       @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
     </form>
@@ -232,9 +235,10 @@
             <div><dt><svg lucideMail [size]="14"></svg> Correo</dt><dd>{{ datos()?.correo || 'Sin registrar' }}</dd></div>
             <div><dt><svg lucideUserRound [size]="14"></svg> Usuario</dt><dd>&#64;{{ cuenta.nombreUsuario }}</dd></div>
             <div><dt><svg lucideShieldCheck [size]="14"></svg> Rol</dt><dd>{{ cuenta.rolNombre || nombreRol(cuenta.rolCodigo) }}</dd></div>
-            <div><dt><svg lucideStore [size]="14"></svg> Sedes</dt><dd>
-              @for (sede of sedesTrabajador(); track sede.id) { <span class="sede-chip" [class.main]="sede.principal">{{ sede.nombre }}@if (sede.principal) { <small> · principal</small> }</span> }
-              @empty { {{ cuenta.rolCodigo === 'ADMIN' ? 'Todas las sedes' : 'Sin asignar' }} }</dd></div>
+            <div><dt><svg lucideStore [size]="14"></svg> Sede</dt><dd>
+              @for (sede of sedesTrabajador(); track sede.id) { <span class="sede-chip" [class.main]="sede.principal">{{ sede.nombre }}</span> }
+              @empty { {{ alcanceGlobal(cuenta.rolCodigo) ? 'Todas las sedes' : 'Sin asignar' }} }
+              @if (sedesTrabajador().length > 1) { <small class="im-field-error">Tiene varias sedes; deja solo una.</small> }</dd></div>
             <div class="wide"><dt><svg lucideHistory [size]="14"></svg> Registro</dt><dd>Creada el {{ cuenta.creadoEn | date:'dd/MM/yyyy HH:mm' }}{{ datos()?.creadoPor ? ' por @' + datos()!.creadoPor : '' }}</dd></div>
           </dl>
           @if (auth.can('USUARIOS_CREAR')) {
@@ -250,7 +254,7 @@
                   @for (t of tiposDocumento; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
                 </select></label>
               <label class="im-field"><span>Número de documento</span><input class="im-input" id="editarDocumento" name="editarDocumento" [(ngModel)]="datosForm.documento" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" /></label>
-              <label class="im-field"><span>Teléfono</span><input class="im-input" id="editarTelefono" name="editarTelefono" [(ngModel)]="datosForm.telefono" maxlength="30" pattern="[+0-9 -]{6,30}" inputmode="tel" /></label>
+              <label class="im-field"><span>Teléfono</span><input class="im-input" id="editarTelefono" name="editarTelefono" [(ngModel)]="datosForm.telefono" maxlength="16" inputmode="tel" placeholder="987 654 321" /></label>
               <label class="im-field"><span>Correo electrónico</span><input class="im-input" id="editarCorreo" name="editarCorreo" type="email" email [(ngModel)]="datosForm.correo" maxlength="160" /></label>
             </div>
             <label class="im-field"><span>Usuario</span><input class="im-input" id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" />
@@ -263,24 +267,27 @@
         }
         @if (auth.can('USUARIOS_CREAR') && cuenta.estado === 'ACTIVO' && !editandoDatos()) {
           @if (!editandoSedes()) {
-            <button type="button" class="im-btn im-btn--secondary edit-worker" (click)="abrirSedes()"><svg lucideStore [size]="15"></svg> Cambiar sedes</button>
+            <button type="button" class="im-btn im-btn--secondary edit-worker" (click)="abrirSedes()"><svg lucideStore [size]="15"></svg> Cambiar sede</button>
           } @else {
-            <div class="worker-edit">
-              <h3>Sedes donde trabaja</h3>
+            <div class="worker-edit" role="radiogroup" aria-label="Sede donde trabaja">
+              <h3>Sede donde trabaja</h3>
               <div class="sede-options">
+                @if (!sedeObligatoria(cuenta.rolCodigo)) {
+                  <label class="sede-option" [class.checked]="!sedesForm.sedes.length">
+                    <input type="radio" name="sedeFicha" [checked]="!sedesForm.sedes.length" (change)="elegirSedeFicha(null)" />
+                    <span class="sede-text"><strong>Todas las sedes</strong><small>Sin sede fija</small></span>
+                  </label>
+                }
                 @for (sede of sedesPara(cuenta.rolCodigo); track sede.id) {
                   <label class="sede-option" [class.checked]="sedesForm.sedes.includes(sede.id)">
-                    <input type="checkbox" [checked]="sedesForm.sedes.includes(sede.id)" (change)="alternarSedeFicha(sede.id)" />
+                    <input type="radio" name="sedeFicha" [checked]="sedesForm.sedes.includes(sede.id)" (change)="elegirSedeFicha(sede.id)" />
                     <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
-                    @if (sedesForm.sedes.includes(sede.id)) {
-                      <button type="button" class="principal" [class.on]="sedesForm.principalId === sede.id" (click)="$event.preventDefault(); sedesForm.principalId = sede.id">{{ sedesForm.principalId === sede.id ? 'Principal' : 'Hacer principal' }}</button>
-                    }
                   </label>
                 }
               </div>
               <div class="form-actions">
                 <button type="button" class="im-btn im-btn--secondary" (click)="editandoSedes.set(false)" [disabled]="guardandoSedes()">Cancelar</button>
-                <button type="button" class="im-btn im-btn--primary" (click)="guardarSedes(cuenta.id)" [disabled]="guardandoSedes() || (cuenta.rolCodigo !== 'ADMIN' && !sedesForm.sedes.length)">{{ guardandoSedes() ? 'Guardando…' : 'Guardar sedes' }}</button>
+                <button type="button" class="im-btn im-btn--primary" (click)="guardarSedes(cuenta.id)" [disabled]="guardandoSedes() || (sedeObligatoria(cuenta.rolCodigo) && !sedesForm.sedes.length)">{{ guardandoSedes() ? 'Guardando…' : 'Guardar sede' }}</button>
               </div>
             </div>
           }
@@ -304,24 +311,69 @@
       }
 
       @if (pestana() === 'seguridad') {
-        @if (datos()?.debeCambiarClave) { <p class="im-callout im-callout--info"><svg lucideKeyRound [size]="16"></svg> Aún no cambia la contraseña que se le entregó.</p> }
+        @if (datos()?.debeCambiarClave) {
+          @if (claveVencida(datos()?.claveTemporalVence)) {
+            <p class="im-callout im-callout--danger"><svg lucideKeyRound [size]="16"></svg> La contraseña entregada venció el {{ datos()?.claveTemporalVence | date:'dd/MM/yyyy HH:mm' }} sin que la reemplace. Asígnale una nueva para que pueda ingresar.</p>
+          } @else {
+            <p class="im-callout im-callout--info"><svg lucideKeyRound [size]="16"></svg> Aún no reemplaza la contraseña que se le entregó.@if (datos()?.claveTemporalVence) { Vence el {{ datos()?.claveTemporalVence | date:'dd/MM/yyyy HH:mm' }}. }</p>
+          }
+        }
         @if (cuenta.ultimoCambioEstado; as ultimo) {
           <p class="last-change">Último cambio: {{ ultimo.estadoNuevo === 'ACTIVO' ? 'reactivada' : 'desactivada' }} por {{ ultimo.actor }} el {{ ultimo.fecha | date:'dd/MM/yyyy HH:mm' }}: {{ ultimo.motivo }}</p>
         }
         @if (auth.can('USUARIOS_CREAR') && !esPropia() && cuenta.estado === 'ACTIVO') {
-          <section class="action-box">
-            <h3><svg lucideKeyRound [size]="17"></svg> Restablecer contraseña</h3>
-            <p class="im-field-hint">Si olvidó su contraseña, asígnale una temporal. Se cerrarán sus sesiones y deberá cambiarla al ingresar.</p>
-            <div class="password-row">
-              <input class="im-input mono" name="claveTemporal" [(ngModel)]="claveTemporal" minlength="12" maxlength="100" placeholder="Contraseña temporal" autocomplete="off" aria-label="Contraseña temporal" />
-              <button type="button" class="im-btn im-btn--secondary" (click)="generarClaveTemporal()"><svg lucideWandSparkles [size]="15"></svg> Generar</button>
-              @if (claveTemporal) { <button type="button" class="im-btn im-btn--ghost" (click)="copiarClave(claveTemporal)"><svg lucideCopy [size]="15"></svg> {{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button> }
-              <button type="button" class="im-btn im-btn--primary" (click)="restablecerClave()" [disabled]="restableciendo() || claveTemporal.length < 12">{{ restableciendo() ? 'Guardando…' : 'Asignar' }}</button>
+          <section class="reset-card" aria-labelledby="resetTitulo">
+            <header class="reset-head">
+              <span class="reset-badge" aria-hidden="true"><svg lucideKeyRound [size]="18"></svg></span>
+              <div>
+                <h3 id="resetTitulo">Restablecer contraseña</h3>
+                <p>Asigna una contraseña temporal a <strong>{{ cuenta.nombreCompleto }}</strong> (&#64;{{ cuenta.nombreUsuario }}).</p>
+              </div>
+            </header>
+            <ol class="reset-steps">
+              <li><span>1</span>Sus sesiones abiertas se cerrarán y la contraseña actual dejará de funcionar.</li>
+              <li><span>2</span>{{ esCompartida(cuenta.rolCodigo) ? 'Ingresa la nueva contraseña en el equipo de la tienda o entrégala a su encargado.' : 'Entrégale la contraseña en persona o por un medio privado.' }}</li>
+              <li><span>3</span>{{ esCompartida(cuenta.rolCodigo) ? 'Es una cuenta compartida: la contraseña queda vigente hasta que Administración la cambie.' : 'Al ingresar, deberá crear una contraseña propia. La temporal vence en 72 horas.' }}</li>
+            </ol>
+            <div class="reset-label">
+              <label for="claveTemporal">Contraseña temporal</label>
+              <button type="button" class="reset-link" (click)="generarClaveTemporal()" [disabled]="restableciendo()"><svg lucideWandSparkles [size]="15"></svg> Generar segura</button>
             </div>
-            @if (errorClave()) { <p class="im-message im-message--error" role="alert">{{ errorClave() }}</p> }
+            <div class="reset-field" [class.reset-field--error]="!!errorClave()">
+              <input id="claveTemporal" name="claveTemporal" [type]="verTemporal() ? 'text' : 'password'" maxlength="100" autocomplete="new-password" spellcheck="false" autocapitalize="off"
+                     aria-describedby="reglasTemporal" [(ngModel)]="claveTemporal" (ngModelChange)="alEscribirTemporal()" />
+              <button type="button" class="reset-icon" (click)="verTemporal.set(!verTemporal())" [attr.aria-label]="verTemporal() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verTemporal()" [title]="verTemporal() ? 'Ocultar' : 'Mostrar'">
+                @if (verTemporal()) { <svg lucideEyeOff [size]="18"></svg> } @else { <svg lucideEye [size]="18"></svg> }</button>
+              <button type="button" class="reset-icon" (click)="copiarClave(claveTemporal)" [disabled]="!claveTemporal" [attr.aria-label]="claveCopiada() ? 'Contraseña copiada' : 'Copiar contraseña'" [title]="claveCopiada() ? 'Copiada' : 'Copiar'">
+                @if (claveCopiada()) { <svg lucideCircleCheck [size]="18"></svg> } @else { <svg lucideCopy [size]="18"></svg> }</button>
+            </div>
+            <div class="reset-meter" aria-hidden="true">@for (regla of reglasTemporal(); track regla.clave) { <i [class.on]="regla.ok"></i> }</div>
+            <ul class="reglas-temporal" id="reglasTemporal" aria-label="Reglas de la contraseña">
+              @for (regla of reglasTemporal(); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCircleCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{ regla.texto }}</li> }
+            </ul>
+            @if (confirmandoClave()) { <p class="reset-alert" role="status"><svg lucideTriangleAlert [size]="16"></svg><span>¿Confirmas restablecer la contraseña de <strong>&#64;{{ cuenta.nombreUsuario }}</strong>? Su contraseña actual dejará de funcionar de inmediato.</span></p> }
+            @if (errorClave()) { <p class="reset-alert reset-alert--error" role="alert"><svg lucideTriangleAlert [size]="16"></svg><span>{{ errorClave() }}</span></p> }
             @if (mensajeClave()) { <p class="im-message im-message--success" role="status">{{ mensajeClave() }}</p> }
+            <footer class="reset-actions">
+              @if (confirmandoClave()) { <button type="button" class="im-btn im-btn--secondary" (click)="confirmandoClave.set(false)" [disabled]="restableciendo()">Cancelar</button> }
+              <button type="button" class="im-btn" [class.im-btn--primary]="!confirmandoClave()" [class.im-btn--danger]="confirmandoClave()" (click)="restablecerClave()" [disabled]="restableciendo() || !claveTemporal">
+                {{ restableciendo() ? 'Guardando…' : confirmandoClave() ? 'Sí, restablecer' : 'Restablecer contraseña' }}</button>
+            </footer>
           </section>
         }
+        <section class="clave-historial" aria-labelledby="historialClaveTitulo">
+          <h3 id="historialClaveTitulo"><svg lucideHistory [size]="16"></svg> Historial de contraseña</h3>
+          @if (historialClave().length) {
+            <ol>
+              @for (evento of historialClave(); track $index) {
+                <li><strong>{{ origenClave(evento.origen) }}</strong>
+                  <span>{{ evento.fecha | date:'dd/MM/yyyy HH:mm' }}@if (evento.actor && evento.origen === 'ADMINISTRACION') { · por &#64;{{ evento.actor }} }</span></li>
+              }
+            </ol>
+          } @else {
+            <p class="im-field-hint">Sin cambios de contraseña registrados desde que se creó la cuenta.</p>
+          }
+        </section>
         @if (puedeCambiarEstado()) {
           <form class="action-box state-form" [class.danger-box]="cuenta.estado === 'ACTIVO'" (ngSubmit)="confirmando() ? cambiarEstado() : pedirConfirmacion()">
             <h3>@if (cuenta.estado === 'ACTIVO') { <svg lucideUserX [size]="17"></svg> Desactivar cuenta } @else { <svg lucideUserCheck [size]="17"></svg> Reactivar cuenta }</h3>
