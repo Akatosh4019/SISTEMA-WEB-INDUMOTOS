@@ -1,5 +1,4 @@
 import { OpcionBuscableComponent } from '../../shared/opcion-buscable.component';
-import { ReferenciasMotocicletas, referenciasVacias } from '../../core/referencias-motocicletas';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -59,7 +58,6 @@ export class InventarioPage implements OnInit, OnDestroy {
   readonly fichaAbierta = signal<number | null>(null);
   readonly guiaFiltro = signal<{ id: number; numeroGuia: string } | null>(null);
   readonly sedes = signal<Sede[]>([]);
-  readonly referencias = signal(referenciasVacias());
   readonly catalogo = signal<Opcion[]>([]);
   readonly guiasPendientes = signal<number | null>(null);
   readonly casosPendientes = signal<number | null>(null);
@@ -78,13 +76,14 @@ export class InventarioPage implements OnInit, OnDestroy {
   private consultaEnCurso?: Subscription;
   private inicializado = false;
 
+ cambiarMarca(valor:string){if(valor===this.filtros.marca)return;this.filtros.marca=valor;this.filtros.modelo='';this.filtros.color='';this.alCambiarFiltro();}
+ cambiarModelo(valor:string){if(valor===this.filtros.modelo)return;this.filtros.modelo=valor;this.filtros.color='';this.alCambiarFiltro();}
   ngOnInit(): void {
-    this.http.get<ReferenciasMotocicletas>('/api/v1/referencias-motocicletas').subscribe({next:r=>this.referencias.set(r),error:()=>{}});
     if (this.auth.can('UBICACIONES_CONSULTAR')) this.http.get<Sede[]>('/api/v1/ubicaciones').subscribe({
       next: sedes => this.sedes.set(sedes), error: () => this.sedes.set([])
     });
-    if (this.modoInventario() && ['CATALOGO_GESTIONAR', 'FICHAS_REGISTRAR', 'FICHAS_EDITAR'].some(p => this.auth.can(p)))
-      this.http.get<Opcion[]>('/api/v1/catalogo-motocicletas').subscribe({
+    if (this.modoInventario())
+      this.http.get<Opcion[]>('/api/v1/comercial/opciones').subscribe({
         next: o => this.catalogo.set(o), error: () => this.catalogo.set([])
       });
     this.cargarContadores();
@@ -211,9 +210,9 @@ export class InventarioPage implements OnInit, OnDestroy {
     void this.router.navigate([], { relativeTo: this.route, queryParams: { llegadaId: null }, queryParamsHandling: 'merge' });
   }
 
-  modelos(): string[] { return [...new Set(this.catalogo().filter(o => o.marca === this.filtros.marca).map(o => o.modelo))]; }
+  modelos(): string[] { return [...new Set(this.catalogo().filter(o => !this.filtros.marca || o.marca === this.filtros.marca).map(o => o.modelo))]; }
   colores(): string[] {
-    return [...new Set(this.catalogo().filter(o => o.marca === this.filtros.marca && o.modelo === this.filtros.modelo).map(o => o.color))];
+    return [...new Set(this.catalogo().filter(o => (!this.filtros.marca || o.marca === this.filtros.marca) && (!this.filtros.modelo || o.modelo === this.filtros.modelo)).map(o => o.color))];
   }
 
   // ---------- Datos ----------
