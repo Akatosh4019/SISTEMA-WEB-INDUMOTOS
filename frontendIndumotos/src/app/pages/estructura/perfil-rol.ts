@@ -32,11 +32,9 @@ export function iniciales(nombre: string | null | undefined, respaldo = ''): str
   return letras.toUpperCase() || 'IM';
 }
 
-/** Muestra solo los últimos 4 caracteres del documento. */
-export function documentoEnmascarado(documento: string | null | undefined): string | null {
-  if (!documento) return null;
-  const valor = documento.trim();
-  return valor.length <= 4 ? valor : '•'.repeat(4) + valor.slice(-4);
+/** Número de documento completo, sin ocultar ni agregar el tipo (por ejemplo "46218357"). */
+export function documentoCompleto(documento: string | null | undefined): string | null {
+  return documento?.trim() || null;
 }
 
 /** Celular peruano: 9 dígitos que empiezan con 9, con o sin +51. Devuelve "987 654 321" o null si es inválido. */

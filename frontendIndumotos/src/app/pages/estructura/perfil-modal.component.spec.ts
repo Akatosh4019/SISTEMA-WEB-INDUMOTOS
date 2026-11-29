@@ -8,12 +8,12 @@ import { PerfilModalComponent } from './perfil-modal.component';
 
 interface PerfilPrueba { nombreCompleto: string; nombreUsuario: string; rolCodigo: string; rolNombre: string; estado: string;
   tiendaNombre: string | null; documento: string | null; telefono: string | null; creadoEn: string; actualizadoEn: string;
-  claveActualizadaEn?: string | null; claveTemporalVence?: string | null; debeCambiarClave?: boolean; }
+  claveActualizadaEn?: string | null; claveTemporalVence?: string | null; debeCambiarClave?: boolean; tipoDocumento?: string | null; }
 
 const base = { estado: 'ACTIVO', creadoEn: '2026-11-01T00:00:00Z', actualizadoEn: '2026-11-01T00:00:00Z' };
 const PERFILES: Record<string, PerfilPrueba> = {
   comercial: { ...base, nombreCompleto: 'María Ramos Quispe', nombreUsuario: 'mramos', rolCodigo: 'COMERCIAL', rolNombre: 'Comercial',
-    tiendaNombre: 'Tienda Puruchuco', documento: '45871236', telefono: null },
+    tiendaNombre: 'Tienda Puruchuco', tipoDocumento: 'DNI', documento: '45871236', telefono: null },
   admin: { ...base, nombreCompleto: 'Administrador inicial', nombreUsuario: 'admin', rolCodigo: 'ADMIN', rolNombre: 'Administrador',
     tiendaNombre: null, documento: null, telefono: '987 654 321' },
   almacen: { ...base, nombreCompleto: 'Carlos Mendoza Ríos', nombreUsuario: 'cmendoza', rolCodigo: 'ALMACEN', rolNombre: 'Almacén',
@@ -45,8 +45,9 @@ describe('PerfilModalComponent', () => {
     expect(c.modo()).toBe('ver');
     expect(texto()).toContain('Información personal');
     expect(texto()).toContain('MR');
-    expect(texto()).toContain('••••1236');
-    expect(texto()).not.toContain('45871236');
+    expect(texto()).toContain('45871236'); // el número se muestra completo
+    expect(texto()).not.toContain('DNI 45871236'); // sin la palabra DNI
+    expect(texto()).not.toContain('••••');
     expect(texto()).toContain('Tienda Puruchuco');
     expect(texto()).not.toContain('permiso');
     expect(texto()).not.toContain('Apariencia');
@@ -152,11 +153,11 @@ describe('PerfilModalComponent', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ nombreCompleto: 'Administrador General', nombreUsuario: 'admin', tipoDocumento: 'DNI',
       documento: '41234567', telefono: '987 654 321', correo: 'admin@indumotos.pe' }); // conserva el correo
-    req.flush({ nombreCompleto: 'Administrador General', nombreUsuario: 'admin', documento: '41234567', telefono: '987 654 321' });
+    req.flush({ nombreCompleto: 'Administrador General', nombreUsuario: 'admin', tipoDocumento: 'DNI', documento: '41234567', telefono: '987 654 321' });
     fixture.detectChanges();
     expect(c.modo()).toBe('ver');
     expect(texto()).toContain('Administrador General');
-    expect(texto()).toContain('••••4567');
+    expect(texto()).toContain('41234567');
     expect(texto()).toContain('Datos actualizados');
   });
 
