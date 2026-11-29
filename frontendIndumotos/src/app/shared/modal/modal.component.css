@@ -32,11 +32,11 @@
 }
 .im-modal-header::before {
   content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px;
-  background: linear-gradient(90deg, var(--im-navy-700) 0 70%, var(--im-yellow-500) 70%);
+  background: linear-gradient(90deg, var(--im-fill-primary) 0 70%, var(--im-yellow-500) 70%);
 }
 .im-modal-icon {
   display: grid; place-items: center; flex: none; width: 48px; height: 48px;
-  border-radius: var(--im-radius-md); background: var(--im-navy-700); color: var(--im-yellow-500);
+  border-radius: var(--im-radius-md); background: var(--im-fill-primary); color: var(--im-yellow-500);
   box-shadow: 0 8px 20px rgba(25, 61, 97, .2);
 }
 .im-modal-heading { flex: 1; min-width: 0; display: grid; gap: 4px; }

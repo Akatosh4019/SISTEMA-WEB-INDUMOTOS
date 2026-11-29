@@ -46,9 +46,9 @@ describe('UsuariosPage', () => {
     const opciones=[...fixture.nativeElement.querySelectorAll('#rol option')].map((o: HTMLOptionElement)=>o.textContent!.trim());
     expect(opciones).toEqual(['Almacén','Comercial','Supervisor de tienda']);
     await fixture.whenStable();
-    page.form={nombreCompleto:'Ana Lima',nombreUsuario:'ana',rolCodigo:'COMERCIAL',clave:'ClaveTemporal123',tiendaId:null,documento:'',telefono:''};
+    page.form={tipoDocumento:'DNI',documento:'27427864',nombreCompleto:'Ana Lima',nombreUsuario:'ana',telefono:'',correo:'',rolCodigo:'COMERCIAL',tiendaId:null,clave:'ClaveTemporal123',sedes:[],sedePrincipalId:null};
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#tiendaNueva')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#sedesNuevo')).not.toBeNull();
     page.guardar();
     expect(page.error()).toContain('sede');
     page.form.tiendaId=4;
@@ -58,6 +58,7 @@ describe('UsuariosPage', () => {
     request.flush({id:9,nombreCompleto:'Ana Lima',nombreUsuario:'ana',rolCodigo:'COMERCIAL'});
     await new Promise(resolve=>setTimeout(resolve,300));
     http.expectOne(req=>req.url==='/api/v1/usuarios').flush({items:[],pagina:0,tamano:10,totalElementos:0});
+    http.expectOne('/api/v1/solicitudes-acceso').flush([]);
     http.verify();
   });
 });

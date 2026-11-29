@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, HostListener, OnInit, inject, output, signal } from '@angular/core';
+import { Component, HostListener, OnInit, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -16,6 +16,8 @@ interface Perfil {
   tiendaNombre: string | null;
   documento: string | null;
   telefono: string | null;
+  correo?: string | null;
+  debeCambiarClave?: boolean;
   creadoEn: string;
   actualizadoEn: string;
 }
@@ -31,6 +33,8 @@ export class PerfilModalComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly cerrar = output<void>();
+  /** Abre directamente el cambio de contraseña (primer ingreso o contraseña temporal). */
+  readonly iniciarCambioClave = input(false);
   readonly perfil = signal<Perfil | null>(null);
   readonly cargando = signal(true);
   readonly guardando = signal(false);
@@ -45,7 +49,7 @@ export class PerfilModalComponent implements OnInit {
 
   ngOnInit(): void {
     this.http.get<Perfil>('/api/v1/auth/perfil').subscribe({
-      next: perfil => { this.perfil.set(perfil); this.cargando.set(false); },
+      next: perfil => { this.perfil.set(perfil); this.cargando.set(false); if (this.iniciarCambioClave()) this.editar('clave'); },
       error: err => { this.error.set(apiError(err)); this.cargando.set(false); }
     });
   }

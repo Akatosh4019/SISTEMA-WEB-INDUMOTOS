@@ -107,7 +107,7 @@ const POR_PAGINA = 10;
       </section></div>
     }
   </div>`,
-  styles: [`.muted{color:#7d8fa3;font-size:12px}.wide{width:min(940px,100%)}.linea{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 100px auto;gap:10px;align-items:end;padding:14px;background:#f6f9fc;border:1px solid #e5edf4;border-radius:12px}.add-line{justify-self:start}h3{font-size:15px;margin:20px 0 10px}.obs{background:#f6f9fc;border-radius:9px;padding:10px 12px;margin:14px 0 0;color:#33475c}@media(max-width:850px){.linea{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.linea{grid-template-columns:1fr}}`]
+  styles: [`:host-context([data-theme=dark]) .muted{color:var(--im-text-subtle)}:host-context([data-theme=dark]) .linea{background:var(--im-surface-soft);border-color:var(--im-border)}:host-context([data-theme=dark]) .obs{background:var(--im-surface-soft);color:var(--im-text-secondary)}.muted{color:#7d8fa3;font-size:12px}.wide{width:min(940px,100%)}.linea{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 100px auto;gap:10px;align-items:end;padding:14px;background:#f6f9fc;border:1px solid #e5edf4;border-radius:12px}.add-line{justify-self:start}h3{font-size:15px;margin:20px 0 10px}.obs{background:#f6f9fc;border-radius:9px;padding:10px 12px;margin:14px 0 0;color:#33475c}@media(max-width:850px){.linea{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.linea{grid-template-columns:1fr}}`]
 })
 export class SolicitudesPage implements OnInit, OnDestroy {
   private temporizadorBorrador?: ReturnType<typeof setTimeout>;

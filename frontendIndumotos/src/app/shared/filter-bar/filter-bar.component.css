@@ -45,7 +45,7 @@
 .im-filter-toggle:focus-visible { outline: 2px solid var(--im-navy-700); outline-offset: 2px; }
 .im-filter-toggle .count {
   display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--im-radius-pill);
-  background: var(--im-navy-700); color: #fff; font-size: 11px; font-weight: 800;
+  background: var(--im-fill-primary); color: var(--im-on-fill); font-size: 11px; font-weight: 800;
 }
 .im-filter-toggle .chevron { transition: transform .2s; }
 .is-open .im-filter-toggle .chevron { transform: rotate(180deg); }

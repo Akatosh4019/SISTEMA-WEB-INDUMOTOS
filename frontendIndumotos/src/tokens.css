@@ -18,6 +18,14 @@
   --im-yellow-500: #dce039;
   --im-yellow-100: #f5f6d0;
 
+  /* Colores del logo oficial de Indumotos (wordmark blanco y barras dorada, azul, dorada). */
+  --im-brand-ink: #0f1b2b;
+  --im-brand-gold: #f2c230;
+  --im-brand-gold-soft: #fdf4d8;
+  --im-brand-gold-text: #7a5a00;
+  --im-brand-blue: #2257a6;
+  --im-brand-blue-soft: #e5edf8;
+
   /* Neutros */
   --im-ink: #1a2433;
   --im-text-secondary: #3d4b5e;
@@ -77,6 +85,90 @@
   /* Layout */
   --im-sidebar-width: 272px;
   --im-topbar-height: 68px;
+
+  /* Rellenos de marca (fondos con texto blanco encima). Úsalos para botones
+     primarios, íconos rellenos y estados activos; los --im-navy-* son para
+     texto y bordes y cambian de tono en modo oscuro. */
+  --im-fill-primary: #193d61;
+  --im-fill-primary-strong: #123350;
+  --im-fill-primary-hover: #3a6a96;
+  --im-fill-deep: #123350;
+  --im-fill-deepest: #0d2136;
+  --im-on-fill: #ffffff;
+  --im-on-accent: #123350;            /* texto sobre amarillo */
+
+  /* Superficies especiales */
+  --im-topbar-bg: rgba(255, 255, 255, .86);
+  --im-float-bg: rgba(255, 255, 255, .92);   /* botones y etiquetas sobre fotos */
+  --im-float-bg-hover: #ffffff;
+  --im-surface-success: #fbfefc;
+  --im-input-ring: 0 0 0 3px rgba(25, 61, 97, .13);
+  --im-success-border: #c9ead6;
+  --im-danger-border:  #f3cfc7;
+  --im-warning-border: #f1dfb8;
+  --im-info-border:    #cfe1f3;
+
+  color-scheme: light;
+}
+
+/* ==========================================================================
+   Modo oscuro
+   Se activa con <html data-theme="dark"> (ThemeService). Solo redefine
+   colores: tipografía, espaciado, radios y layout son los mismos.
+   ========================================================================== */
+:root[data-theme="dark"] {
+  /* Azules usados como texto, íconos y bordes: más claros para leerse en fondo oscuro */
+  --im-navy-900: #d9e7f5;
+  --im-navy-700: #8fbbe8;
+  --im-navy-500: #6f9fd0;
+  --im-navy-300: #7f9cba;
+  --im-navy-100: #22384f;
+  --im-navy-50:  #1a2b3f;
+  --im-navy-950: #060e18;   /* solo se usa como fondo (visores) */
+
+  --im-yellow-100: #3b3c14;
+
+  /* Neutros */
+  --im-ink: #e8eef5;
+  --im-text-secondary: #c3cfdc;
+  --im-text-muted: #a3b1c1;
+  --im-text-subtle: #8190a3;
+  --im-border: #2a3b50;
+  --im-border-strong: #3a4f68;
+  --im-surface: #0e1722;
+  --im-surface-soft: #132031;
+  --im-card: #172536;
+
+  /* Estados */
+  --im-success: #63d29a;  --im-success-bg: #133524;
+  --im-danger:  #ff9585;  --im-danger-bg:  #3d1c19;
+  --im-warning: #f0bc63;  --im-warning-bg: #3b2b10;
+  --im-info:    #88bff1;  --im-info-bg:    #142b44;
+  --im-success-border: #1f5a3c;
+  --im-danger-border:  #6b2d26;
+  --im-warning-border: #6a4c1b;
+  --im-info-border:    #24507a;
+
+  /* Sombras: más profundas sobre fondo oscuro */
+  --im-shadow-sm: 0 1px 2px rgba(0, 0, 0, .3), 0 1px 3px rgba(0, 0, 0, .25);
+  --im-shadow-md: 0 6px 20px rgba(0, 0, 0, .35);
+  --im-shadow-lg: 0 24px 64px rgba(0, 0, 0, .55);
+  --im-ring: 0 0 0 3px rgba(143, 187, 232, .28);
+  --im-input-ring: 0 0 0 3px rgba(143, 187, 232, .22);
+
+  /* Rellenos de marca: siguen siendo azules oscuros con texto blanco */
+  --im-fill-primary: #2a5f93;
+  --im-fill-primary-strong: #3570aa;
+  --im-fill-primary-hover: #3570aa;
+  --im-fill-deep: #0f2235;
+  --im-fill-deepest: #08131f;
+
+  --im-topbar-bg: rgba(19, 32, 49, .86);
+  --im-float-bg: rgba(23, 37, 54, .92);
+  --im-float-bg-hover: #172536;
+  --im-surface-success: #14261d;
+
+  color-scheme: dark;
 }
 
 /* ==========================================================================
