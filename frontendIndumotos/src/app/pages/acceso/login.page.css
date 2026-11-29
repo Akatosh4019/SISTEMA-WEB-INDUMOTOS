@@ -84,19 +84,28 @@ label { margin: 0 0 var(--im-space-2); font-size: var(--im-text-sm); font-weight
 
 .form-error { margin: 0 0 var(--im-space-3); padding: var(--im-space-3) var(--im-space-4); border-radius: var(--im-radius-sm); background: var(--im-danger-bg); color: var(--im-danger); font-size: var(--im-text-sm); }
 
+/* Botón principal: contenido centrado (texto + flecha juntos), degradado sutil de la marca,
+   brillo superior y sombra suave. Al pasar el cursor se eleva un poco y la flecha avanza. */
 .primary-button {
-  display: flex; justify-content: space-between; align-items: center; width: 100%; height: 54px; margin-top: var(--im-space-2);
-  padding: 0 var(--im-space-5); border: 0; border-radius: var(--im-radius-md);
-  background: var(--im-fill-primary); color: var(--im-on-fill); font: inherit; font-size: var(--im-text); font-weight: 700; cursor: pointer;
-  box-shadow: 0 10px 24px rgba(25, 61, 97, .22);
-  transition: background .18s, box-shadow .18s, transform .18s;
+  position: relative; display: inline-flex; justify-content: center; align-items: center; gap: 10px;
+  width: 100%; height: 52px; margin-top: var(--im-space-2); padding: 0 var(--im-space-5);
+  border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--im-fill-primary) 84%, #fff) 0%, var(--im-fill-primary) 100%);
+  color: var(--im-on-fill); font: inherit; font-size: var(--im-text); font-weight: 700; letter-spacing: .01em; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(15, 35, 60, .18), 0 8px 20px rgba(25, 61, 97, .22);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
-.primary-button svg { transition: transform .18s; }
-.primary-button:hover:not(:disabled) { background: var(--im-fill-primary-strong); box-shadow: 0 14px 30px rgba(25, 61, 97, .3); }
-.primary-button:hover:not(:disabled) svg { transform: translateX(3px); }
-.primary-button:active:not(:disabled) { transform: translateY(1px); }
-.primary-button:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
-.primary-button:focus-visible { outline: 3px solid var(--acento-login); outline-offset: 2px; }
+.primary-button svg { flex: none; transition: transform .2s ease; }
+.primary-button:hover:not(:disabled) {
+  filter: brightness(1.08); transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 2px 4px rgba(15, 35, 60, .18), 0 14px 28px rgba(25, 61, 97, .3);
+}
+.primary-button:hover:not(:disabled) svg:not(.spin) { transform: translateX(4px); }
+.primary-button:active:not(:disabled) { transform: translateY(0); filter: brightness(.97);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .18), 0 4px 10px rgba(25, 61, 97, .2); }
+.primary-button:disabled { opacity: .65; cursor: progress; transform: none; }
+.primary-button:focus-visible { outline: 3px solid var(--acento-login); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .primary-button, .primary-button svg { transition: none; } }
 
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
