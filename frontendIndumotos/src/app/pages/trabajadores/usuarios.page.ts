@@ -14,11 +14,13 @@ import { EMPTY, Subject, catchError, debounceTime, switchMap, tap } from 'rxjs';
 import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 import { nombrePermiso } from '../../core/permisos';
-import { ROLES_ASIGNABLES, roleName, rolConTienda } from '../../core/roles';
+import { ROLES_ASIGNABLES, roleName, rolConTienda as rolConTiendaBase } from '../../core/roles';
 import { FilterBarComponent, FilterChip } from '../../shared/filter-bar/filter-bar.component';
 import { ModalComponent } from '../../shared/modal/modal.component';
 
 interface UsuarioCreado { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; }
+/** Rol activo de Roles y permisos que se puede asignar a una cuenta nueva (GET /api/v1/usuarios/roles). */
+interface RolAsignable { codigo: string; nombre: string; descripcion: string | null; requiereTienda: boolean; }
 /** Ubicación de la empresa (almacén, tienda o taller). */
 interface Tienda { id: number; nombre: string; tipo: string; activo?: boolean; }
 /** Sede asignada a un trabajador (GET/PUT /api/v1/usuarios/{id}/sedes). */
@@ -83,8 +85,11 @@ export class UsuariosPage implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   readonly auth = inject(AuthService);
-  readonly rolesAsignables = ROLES_ASIGNABLES;
-  readonly rolConTienda = rolConTienda;
+  /** Roles configurados en Roles y permisos; si aún no cargan, se usa la lista conocida. */
+  readonly roles = signal<RolAsignable[]>([]);
+  readonly rolesAsignables = computed<RolAsignable[]>(() => this.roles().length ? this.roles()
+    : ROLES_ASIGNABLES.map(codigo => ({ codigo, nombre: codigo === 'ADMIN' ? 'Administración' : roleName(codigo, codigo),
+        descripcion: null, requiereTienda: rolConTiendaBase(codigo) })));
   readonly tiposDocumento = TIPOS_DOCUMENTO;
   readonly iconoNuevo = LucideUserPlus;
   readonly iconoFicha = LucideIdCard;
@@ -161,6 +166,14 @@ export class UsuariosPage implements OnInit {
 
   ngOnInit(): void {
     this.iniciarConsultaDni();
+    if (this.auth.can('USUARIOS_CREAR'))
+      this.http.get<RolAsignable[]>('/api/v1/usuarios/roles').subscribe({
+        next: roles => {
+          this.roles.set(roles);
+          if (roles.length && !roles.some(r => r.codigo === this.form.rolCodigo)) this.form.rolCodigo = roles[0].codigo;
+        },
+        error: () => { /* Se usa la lista conocida de roles. */ }
+      });
     if (this.auth.can('USUARIOS_CREAR') || this.auth.can('COMPANIA_CONSULTAR'))
       this.http.get<Tienda[]>('/api/v1/ubicaciones').subscribe({ next: v => this.sedesEmpresa.set(v.filter(t => t.activo !== false)) });
     this.busquedas.pipe(
@@ -212,11 +225,17 @@ export class UsuariosPage implements OnInit {
   }
 
   // ---------- Presentación ----------
-  nombreRol(codigo: string): string { return codigo === 'ADMIN' ? 'Administración' : roleName(codigo, codigo); }
+  nombreRol(codigo: string): string {
+    return this.roles().find(r => r.codigo === codigo)?.nombre ?? (codigo === 'ADMIN' ? 'Administración' : roleName(codigo, codigo));
+  }
+  /** Si el rol trabaja en una tienda concreta, según Roles y permisos (o la regla conocida). */
+  rolConTienda(codigo: string): boolean {
+    return this.roles().find(r => r.codigo === codigo)?.requiereTienda ?? rolConTiendaBase(codigo);
+  }
   nombrePermiso(codigo: string): string { return nombrePermiso(codigo); }
   nombreTipoSede(tipo: string): string { return tipo === 'ALMACEN' ? 'Almacén' : tipo === 'TIENDA' ? 'Tienda' : tipo === 'TALLER' ? 'Taller' : tipo; }
   /** Sedes que se pueden elegir según el rol: Comercial y Facturación solo tiendas. */
-  sedesPara(rol: string): Tienda[] { return rolConTienda(rol) ? this.tiendas() : this.sedesEmpresa(); }
+  sedesPara(rol: string): Tienda[] { return this.rolConTienda(rol) ? this.tiendas() : this.sedesEmpresa(); }
   /** Marca o desmarca una sede en el formulario de alta; la primera elegida queda como principal. */
   alternarSedeNueva(id: number): void {
     this.form.sedes = this.form.sedes.includes(id) ? this.form.sedes.filter(x => x !== id) : [...this.form.sedes, id];
@@ -242,6 +261,8 @@ export class UsuariosPage implements OnInit {
   // ---------- Nuevo trabajador ----------
   abrirNuevo(): void {
     this.error.set(''); this.created.set(null); this.form = formularioVacio(); this.limpiarDni();
+    const roles = this.rolesAsignables();
+    if (roles.length && !roles.some(r => r.codigo === this.form.rolCodigo)) this.form.rolCodigo = roles[0].codigo;
     this.verClave.set(false); this.claveCopiada.set(false); this.intentado.set(false); this.nuevoAbierto.set(true);
   }
   cerrarNuevo(): void { if (!this.busy()) { this.nuevoAbierto.set(false); this.error.set(''); this.form.clave = ''; } }
@@ -296,7 +317,7 @@ export class UsuariosPage implements OnInit {
     if (!usuario) e['nombreUsuario'] = 'Escribe el nombre de usuario.';
     else if (!/^[A-Za-z0-9._-]{3,80}$/.test(usuario)) e['nombreUsuario'] = 'Mínimo 3 caracteres: letras, números, punto, guion o guion bajo.';
     if (f.rolCodigo !== 'ADMIN' && !f.sedes.length && !f.tiendaId)
-      e['sedes'] = rolConTienda(f.rolCodigo) ? 'Selecciona la sede de trabajo (al menos una tienda).' : 'Selecciona al menos una sede donde trabaja.';
+      e['sedes'] = this.rolConTienda(f.rolCodigo) ? 'Selecciona la sede de trabajo (al menos una tienda).' : 'Selecciona al menos una sede donde trabaja.';
     if (f.clave.length < 12) e['clave'] = f.clave ? 'La contraseña debe tener al menos 12 caracteres.' : 'Escribe o genera la contraseña inicial.';
     return e;
   }
@@ -317,11 +338,11 @@ export class UsuariosPage implements OnInit {
     // Compatibilidad: quien llene solo "tiendaId" sigue funcionando.
     if (!this.form.sedes.length && this.form.tiendaId) { this.form.sedes = [this.form.tiendaId]; this.form.sedePrincipalId = this.form.tiendaId; }
     if (this.form.rolCodigo !== 'ADMIN' && !this.form.sedes.length) {
-      this.error.set(rolConTienda(this.form.rolCodigo) ? 'Selecciona la sede de trabajo (al menos una tienda).' : 'Selecciona al menos una sede donde trabaja.'); return;
+      this.error.set(this.rolConTienda(this.form.rolCodigo) ? 'Selecciona la sede de trabajo (al menos una tienda).' : 'Selecciona al menos una sede donde trabaja.'); return;
     }
     this.busy.set(true);
     const principal = this.form.sedePrincipalId ?? this.form.sedes[0] ?? null;
-    const tiendaId = rolConTienda(this.form.rolCodigo) ? principal : null;
+    const tiendaId = this.rolConTienda(this.form.rolCodigo) ? principal : null;
     const tipoDocumento = this.form.documento.trim() ? this.form.tipoDocumento : null;
     this.http.post<UsuarioCreado>('/api/v1/usuarios', { ...this.form, tiendaId, tipoDocumento, sedePrincipalId: principal }).subscribe({
       next: value => {

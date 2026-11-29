@@ -122,31 +122,7 @@ describe('Solicitudes en tabla', () => {
   });
 });
 
-describe('Reportes', () => {
-  it('carga el mes por defecto y cambia de periodo', () => {
-    TestBed.configureTestingModule({ imports: [ReportesPage], providers: proveedores });
-    const fixture = TestBed.createComponent(ReportesPage);
-    const page = fixture.componentInstance;
-    const http = TestBed.inject(HttpTestingController);
-    const reporte = { periodo: 'MES', desde: '2026-10-26', hasta: '2026-11-24', unidadesVendidas: 4, importeTotal: 40000,
-      masVendidos: [{ marca: 'Honda', modelo: 'CB 190R', cantidad: 3, importe: 29400 }],
-      menosVendidos: [{ marca: 'Bajaj', modelo: 'Pulsar N 250', cantidad: 0, importe: 0 }],
-      porTienda: [{ tienda: 'Tienda norte', cantidad: 4, importe: 40000 }],
-      serie: [{ fecha: '2026-11-23', cantidad: 1 }, { fecha: '2026-11-24', cantidad: 3 }],
-      stock: [{ marca: 'Honda', modelo: 'CB 190R', total: 5, enAlmacen: 3, enTienda: 1, enCamino: 1 }] };
-    http.expectOne('/api/v1/reportes/ventas?periodo=MES').flush(reporte);
-    fixture.detectChanges();
-    const texto = fixture.nativeElement.textContent as string;
-    expect(texto).toContain('CB 190R');
-    expect(texto).toContain('Pulsar N 250');
-    expect(page.maximo()).toBe(3);
-    expect(page.stockTotal()).toBe(5);
-    page.cambiar('ANIO');
-    http.expectOne('/api/v1/reportes/ventas?periodo=ANIO').flush({ ...reporte, periodo: 'ANIO' });
-    expect(page.etiqueta('2026-11-01')).toBe('Nov 2026');
-    http.verify();
-  });
-});
+// Las pruebas de Reportes están en pages/reportes/reportes.page.spec.ts.
 
 describe('Nombres de roles', () => {
   it('usa un solo nombre por rol, incluido Facturación', () => {

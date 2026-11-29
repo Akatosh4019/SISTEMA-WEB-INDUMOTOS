@@ -38,7 +38,6 @@ const NAV: NavSection[] = [
     items: [
       { label: 'Solicitudes', route: '/app/solicitudes', icon: LucideClipboardList, permissions: ['SOLICITUDES_CONSULTAR'] },
       { label: 'Seguimiento', route: '/app/seguimiento', icon: LucideRoute, permissions: ['SOLICITUDES_CONSULTAR', 'UBICACIONES_CONSULTAR'] },
-      { label: 'Reportes', route: '/app/reportes', icon: LucideChartColumn, permissions: ['REPORTES_CONSULTAR'] },
       { label: 'Ubicaciones', route: '/app/ubicaciones', icon: LucideMapPin, permissions: ['UBICACIONES_CONSULTAR'] }
     ]
   },
@@ -48,6 +47,12 @@ const NAV: NavSection[] = [
       { label: 'Modelos', route: '/app/modelos', icon: LucideBike, permissions: ['CATALOGO_GESTIONAR'] },
       { label: 'Trabajadores', route: '/app/usuarios', icon: LucideUsers, permissions: ['USUARIOS_CREAR', 'USUARIOS_CONSULTAR'] },
       { label: 'Roles y permisos', route: '/app/permisos', icon: LucideShieldCheck, permissions: ['PERMISOS_ASIGNAR'] }
+    ]
+  },
+  {
+    title: 'Análisis',
+    items: [
+      { label: 'Reportes', route: '/app/reportes', icon: LucideChartColumn, permissions: ['REPORTES_CONSULTAR'] }
     ]
   }
 ];

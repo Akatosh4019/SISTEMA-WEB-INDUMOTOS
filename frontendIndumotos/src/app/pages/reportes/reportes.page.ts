@@ -1,111 +1,138 @@
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucidePackage, LucideStore,
+  LucideTable2, LucideTrendingUp, LucideWarehouse
+} from '@lucide/angular';
 import { apiError } from '../../core/api-error';
 
-type Periodo = 'SEMANA' | 'MES' | 'ANIO';
-interface Modelo { marca: string; modelo: string; cantidad: number; importe: number }
-interface Tienda { tienda: string; cantidad: number; importe: number }
-interface Punto { fecha: string; cantidad: number }
-interface Stock { marca: string; modelo: string; total: number; enAlmacen: number; enTienda: number; enCamino: number }
-interface Reporte { periodo: Periodo; desde: string; hasta: string; unidadesVendidas: number; importeTotal: number;
-  masVendidos: Modelo[]; menosVendidos: Modelo[]; porTienda: Tienda[]; serie: Punto[]; stock: Stock[] }
+export type Periodo = 'SEMANA' | 'MES' | 'ANIO';
+export interface ModeloVendido { marca: string; modelo: string; cantidad: number; importe: number; }
+export interface TiendaVentas { tienda: string; cantidad: number; importe: number; }
+export interface Punto { fecha: string; cantidad: number; }
+export interface StockModelo { marca: string; modelo: string; total: number; enAlmacen: number; enTienda: number; enCamino: number; }
+export interface Reporte {
+  periodo: Periodo; desde: string; hasta: string; unidadesVendidas: number; importeTotal: number;
+  masVendidos: ModeloVendido[]; menosVendidos: ModeloVendido[]; porTienda: TiendaVentas[]; serie: Punto[]; stock: StockModelo[];
+}
+
+/** Una barra del gráfico, ya posicionada en el lienzo SVG. */
+interface Barra { x: number; y: number; ancho: number; alto: number; centro: number; punto: Punto; etiqueta: string; d: string; }
 
 const PERIODOS: { codigo: Periodo; nombre: string }[] = [
-  { codigo: 'SEMANA', nombre: 'Últimos 7 días' }, { codigo: 'MES', nombre: 'Últimos 30 días' }, { codigo: 'ANIO', nombre: 'Últimos 12 meses' }
+  { codigo: 'SEMANA', nombre: '7 días' }, { codigo: 'MES', nombre: '30 días' }, { codigo: 'ANIO', nombre: '12 meses' }
 ];
+const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const SOLES = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', maximumFractionDigits: 0 });
+const NUMERO = new Intl.NumberFormat('es-PE');
 
+/** Márgenes del gráfico en px; el ancho se mide del contenedor para que el texto no se deforme. */
+export const LIENZO = { ancho: 720, alto: 240, izq: 36, der: 8, arriba: 14, abajo: 26 };
+
+/** Tope "redondo" y par del eje, para que el tope y su mitad sean enteros fáciles de leer. */
+export function topeEje(maximo: number): number {
+  if (maximo <= 4) return 4;
+  const base = 10 ** Math.floor(Math.log10(maximo));
+  return [1, 2, 4, 6, 8, 10].map(f => f * base).find(v => v >= maximo) ?? maximo;
+}
+
+/** Análisis → Reportes: ventas por periodo, por tienda y por modelo, y stock actual. */
 @Component({
-  selector: 'app-reportes', imports: [CurrencyPipe, DatePipe, DecimalPipe],
-  template: `<div class="im-page">
-    <header class="page-heading"><div><span class="eyebrow">ADMINISTRACIÓN · REPORTES</span><h1>Reportes de ventas y stock</h1>
-      <p>Qué modelos se venden más y menos, cuánto se vendió en cada tienda y cuántas motos quedan por modelo. Se calcula con las ventas registradas por Facturación.</p></div></header>
-    <nav class="im-tabs" aria-label="Periodo del reporte">
-      @for (p of periodos; track p.codigo) { <button type="button" [class.active]="periodo() === p.codigo" (click)="cambiar(p.codigo)">{{p.nombre}}</button> }
-    </nav>
-    @if (error()) { <p class="im-alert error" role="alert">{{error()}}</p> }
-    @if (cargando() && !reporte()) { <p class="im-alert info">Calculando reporte…</p> }
-    @if (reporte(); as r) {
-      <p class="rango">Del {{r.desde | date:'dd/MM/yyyy'}} al {{r.hasta | date:'dd/MM/yyyy'}}</p>
-      <div class="kpis">
-        <div class="kpi"><span>Motos vendidas</span><strong>{{r.unidadesVendidas | number}}</strong></div>
-        <div class="kpi"><span>Importe vendido</span><strong>{{r.importeTotal | currency:'PEN':'S/ ':'1.0-0'}}</strong></div>
-        <div class="kpi"><span>Precio promedio</span><strong>{{(r.unidadesVendidas ? r.importeTotal / r.unidadesVendidas : 0) | currency:'PEN':'S/ ':'1.0-0'}}</strong></div>
-        <div class="kpi"><span>Motos en stock</span><strong>{{stockTotal() | number}}</strong></div>
-      </div>
-
-      <section class="im-card"><h2>Ventas {{periodo() === 'ANIO' ? 'por mes' : 'por día'}}</h2>
-        <div class="chart" role="img" [attr.aria-label]="'Gráfico de ventas: ' + r.unidadesVendidas + ' motos en el periodo'">
-          @for (p of r.serie; track p.fecha) {
-            <div class="bar-col" [title]="etiqueta(p.fecha) + ': ' + p.cantidad + ' moto(s)'">
-              <span class="bar-value">{{p.cantidad || ''}}</span>
-              <div class="bar" [style.height.%]="p.cantidad ? (p.cantidad / maximo()) * 100 : 0"></div>
-              <span class="bar-label">{{etiquetaCorta(p.fecha, $index)}}</span>
-            </div>
-          }
-        </div>
-      </section>
-
-      <div class="two-col">
-        <section class="im-card"><h2>Modelos más vendidos</h2>
-          <div class="im-table-wrap"><table class="im-table compact"><thead><tr><th>Modelo</th><th class="num">Motos</th><th class="num">Importe</th></tr></thead><tbody>
-            @for (m of r.masVendidos; track m.marca + m.modelo) { <tr><td><strong>{{m.marca}}</strong> {{m.modelo}}</td><td class="num">{{m.cantidad}}</td><td class="num">{{m.importe | currency:'PEN':'S/ ':'1.0-0'}}</td></tr> }
-            @empty { <tr><td colspan="3" class="im-empty">Sin ventas en este periodo.</td></tr> }
-          </tbody></table></div></section>
-        <section class="im-card"><h2>Modelos menos vendidos</h2><p class="hint">Incluye modelos activos o con stock que no vendieron.</p>
-          <div class="im-table-wrap"><table class="im-table compact"><thead><tr><th>Modelo</th><th class="num">Motos</th><th class="num">Importe</th></tr></thead><tbody>
-            @for (m of r.menosVendidos; track m.marca + m.modelo) { <tr><td><strong>{{m.marca}}</strong> {{m.modelo}}</td><td class="num">{{m.cantidad}}</td><td class="num">{{m.importe | currency:'PEN':'S/ ':'1.0-0'}}</td></tr> }
-            @empty { <tr><td colspan="3" class="im-empty">Sin modelos registrados.</td></tr> }
-          </tbody></table></div></section>
-      </div>
-
-      <section class="im-card"><h2>Ventas por tienda</h2>
-        <div class="im-table-wrap"><table class="im-table compact"><thead><tr><th>Tienda</th><th class="num">Motos</th><th class="num">Importe</th></tr></thead><tbody>
-          @for (t of r.porTienda; track t.tienda) { <tr><td>{{t.tienda}}</td><td class="num">{{t.cantidad}}</td><td class="num">{{t.importe | currency:'PEN':'S/ ':'1.0-0'}}</td></tr> }
-          @empty { <tr><td colspan="3" class="im-empty">Sin ventas en este periodo.</td></tr> }
-        </tbody></table></div></section>
-
-      <section class="im-card"><h2>Stock por modelo</h2><p class="hint">Motos que aún no se venden, según su ubicación confirmada.</p>
-        <div class="im-table-wrap"><table class="im-table compact"><thead><tr><th>Modelo</th><th class="num">Total</th><th class="num">En almacén</th><th class="num">En tienda</th><th class="num">En camino</th></tr></thead><tbody>
-          @for (s of r.stock; track s.marca + s.modelo) { <tr><td><strong>{{s.marca}}</strong> {{s.modelo}}</td><td class="num"><strong>{{s.total}}</strong></td><td class="num">{{s.enAlmacen}}</td><td class="num">{{s.enTienda}}</td><td class="num">{{s.enCamino}}</td></tr> }
-          @empty { <tr><td colspan="5" class="im-empty">No hay motos en stock.</td></tr> }
-        </tbody></table></div></section>
-    }
-  </div>`,
-  styles: [`.rango{color:#627893;margin:-6px 0 16px;font-size:13px}.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}.kpi{background:#fff;border:1px solid #dfe7ef;border-radius:14px;padding:16px 18px;display:grid;gap:6px;box-shadow:0 10px 30px #1836560a;position:relative;overflow:hidden}.kpi::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;background:#dce039;border-radius:0 3px 3px 0}.kpi span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7d8fa3;font-weight:700}.kpi strong{font-size:26px;color:#102a49;letter-spacing:-.02em}h2{font-size:18px;margin:0 0 12px}.hint{font-size:12px;color:#7d8fa3;margin:-6px 0 12px}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}.two-col .im-card{margin-bottom:20px}.compact{min-width:0}.chart{display:flex;align-items:flex-end;gap:4px;height:220px;padding:8px 0 0;border-bottom:1px solid #e3eaf1}.bar-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}.bar{width:100%;max-width:42px;min-height:2px;background:#183d66;border-radius:5px 5px 0 0;transition:height .3s}.bar-col:hover .bar{background:#245684}.bar-value{font-size:11px;font-weight:700;color:#33475c;min-height:14px}.bar-label{font-size:10px;color:#7d8fa3;height:14px;white-space:nowrap}@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col{grid-template-columns:1fr;gap:0}}@media(max-width:420px){.kpi strong{font-size:21px}}`]
+  selector: 'app-reportes-page',
+  imports: [LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucidePackage, LucideStore,
+    LucideTable2, LucideTrendingUp, LucideWarehouse],
+  templateUrl: './reportes.page.html',
+  styleUrl: './reportes.page.css'
 })
 export class ReportesPage {
   private readonly http = inject(HttpClient);
+
   readonly periodos = PERIODOS;
+  readonly ancho = signal(LIENZO.ancho);
+  readonly lienzo = computed(() => ({ ...LIENZO, ancho: this.ancho() }));
+  private readonly grafico = viewChild<ElementRef<HTMLElement>>('grafico');
   readonly periodo = signal<Periodo>('MES');
   readonly reporte = signal<Reporte | null>(null);
   readonly cargando = signal(false);
   readonly error = signal('');
-  readonly maximo = computed(() => Math.max(1, ...(this.reporte()?.serie.map(p => p.cantidad) ?? [1])));
-  readonly stockTotal = computed(() => (this.reporte()?.stock ?? []).reduce((suma, s) => suma + s.total, 0));
+  readonly vistaModelos = signal<'mas' | 'menos'>('mas');
+  readonly activa = signal<number | null>(null);
+  readonly verTabla = signal(false);
   private consulta = 0;
 
-  constructor() { this.cargar(); }
+  readonly precioPromedio = computed(() => { const r = this.reporte(); return r && r.unidadesVendidas ? r.importeTotal / r.unidadesVendidas : 0; });
+  readonly stockTotal = computed(() => (this.reporte()?.stock ?? []).reduce((s, x) => s + x.total, 0));
+  readonly tope = computed(() => topeEje(Math.max(0, ...(this.reporte()?.serie ?? []).map(p => p.cantidad))));
+  readonly marcasEje = computed(() => { const t = this.tope(); return [0, t / 2, t]; });
 
-  cambiar(periodo: Periodo): void { if (periodo !== this.periodo()) { this.periodo.set(periodo); this.cargar(); } }
+  readonly barras = computed<Barra[]>(() => {
+    const serie = this.reporte()?.serie ?? []; if (!serie.length) return [];
+    const L = this.lienzo(), anchoUtil = L.ancho - L.izq - L.der, altoUtil = L.alto - L.arriba - L.abajo;
+    const banda = anchoUtil / serie.length, ancho = Math.max(3, Math.min(28, banda * 0.62)), r = Math.min(4, ancho / 2);
+    const paso = serie.length > 14 ? 5 : 1;
+    return serie.map((p, i) => {
+      const alto = p.cantidad ? Math.max(2, (p.cantidad / this.tope()) * altoUtil) : 0;
+      const centro = L.izq + banda * i + banda / 2, x = centro - ancho / 2, y = L.arriba + altoUtil - alto;
+      const base = L.arriba + altoUtil, radio = Math.min(r, alto);
+      // Rectángulo con solo las esquinas superiores redondeadas (el extremo de datos), anclado a la línea base.
+      const d = alto ? `M${x},${base}V${y + radio}Q${x},${y} ${x + radio},${y}H${x + ancho - radio}Q${x + ancho},${y} ${x + ancho},${y + radio}V${base}Z` : '';
+      const ultimo = i === serie.length - 1;
+      return { x, y, ancho, alto, centro, punto: p, d, etiqueta: i % paso === 0 || (ultimo && paso === 1) ? this.etiquetaCorta(p.fecha) : '' };
+    });
+  });
+
+  readonly maxTienda = computed(() => Math.max(1, ...(this.reporte()?.porTienda ?? []).map(t => t.cantidad)));
+  readonly modelos = computed(() => this.vistaModelos() === 'mas' ? this.reporte()?.masVendidos ?? [] : this.reporte()?.menosVendidos ?? []);
+
+  /** Mide el contenedor del gráfico: 1 unidad del SVG = 1 px, así el texto del eje no se deforma. */
+  private readonly observador = typeof ResizeObserver === 'undefined' ? null
+    : new ResizeObserver(([e]) => this.ancho.set(Math.max(280, Math.round(e.contentRect.width))));
+
+  constructor() {
+    this.cargar();
+    effect(onCleanup => {
+      const el = this.grafico()?.nativeElement;
+      if (!el || !this.observador) return;
+      this.observador.observe(el);
+      onCleanup(() => this.observador?.unobserve(el));
+    });
+    inject(DestroyRef).onDestroy(() => this.observador?.disconnect());
+  }
+
+  cambiar(p: Periodo): void { if (p !== this.periodo()) { this.periodo.set(p); this.activa.set(null); this.cargar(); } }
+
   cargar(): void {
     const consulta = ++this.consulta;
     this.cargando.set(true); this.error.set('');
     this.http.get<Reporte>('/api/v1/reportes/ventas', { params: { periodo: this.periodo() } }).subscribe({
-      next: r => { if (consulta !== this.consulta) return; this.reporte.set(r); this.cargando.set(false); },
-      error: err => { if (consulta !== this.consulta) return; this.error.set(apiError(err)); this.cargando.set(false); }
+      next: r => { if (consulta === this.consulta) { this.reporte.set(r); this.cargando.set(false); } },
+      error: e => { if (consulta === this.consulta) { this.error.set(apiError(e)); this.cargando.set(false); } }
     });
   }
-  etiqueta(fecha: string): string {
-    const [a, m, d] = fecha.split('-');
-    return this.periodo() === 'ANIO' ? `${MESES[Number(m) - 1]} ${a}` : `${d}/${m}`;
-  }
-  /** En 30 días se rotula uno de cada cinco para que las fechas no se encimen. */
-  etiquetaCorta(fecha: string, indice: number): string {
-    if (this.periodo() === 'MES' && indice % 5 !== 0) return '';
-    const [, m, d] = fecha.split('-');
-    return this.periodo() === 'ANIO' ? MESES[Number(m) - 1] : `${d}/${m}`;
-  }
-}
 
-const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  soles(v: number): string { return SOLES.format(v ?? 0); }
+  numero(v: number): string { return NUMERO.format(v ?? 0); }
+
+  /** "28/11/2026" para rangos. */
+  fecha(iso: string): string { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; }
+  /** Etiqueta del tooltip: "28 Nov" o "Nov 2026". */
+  etiquetaLarga(iso: string): string {
+    const [a, m, d] = iso.split('-');
+    return this.periodo() === 'ANIO' ? `${MESES[+m - 1]} ${a}` : `${+d} ${MESES[+m - 1]}`;
+  }
+  etiquetaCorta(iso: string): string {
+    const [, m, d] = iso.split('-');
+    return this.periodo() === 'ANIO' ? MESES[+m - 1] : `${d}/${m}`;
+  }
+
+  yDe(valor: number): number {
+    const L = this.lienzo(); return L.arriba + (L.alto - L.arriba - L.abajo) * (1 - valor / this.tope());
+  }
+
+  /** Posición del tooltip en % del ancho, para que siga a la barra al cambiar el tamaño. */
+  izquierdaTooltip(b: Barra): number { return (b.centro / this.ancho()) * 100; }
+  /** Ancho de la franja de cada barra (área de interacción). */
+  banda(): number { const L = this.lienzo(); return (L.ancho - L.izq - L.der) / Math.max(1, this.barras().length); }
+
+  porcentajeTienda(t: TiendaVentas): number { return (t.cantidad / this.maxTienda()) * 100; }
+}

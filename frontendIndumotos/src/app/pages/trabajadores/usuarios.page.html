@@ -28,7 +28,7 @@
       <label class="im-field"><span>Rol</span>
         <select class="im-input" [(ngModel)]="filtroRol" (ngModelChange)="alCambiarFiltro()">
           <option value="">Todos</option>
-          @for (rol of rolesAsignables; track rol) { <option [value]="rol">{{ nombreRol(rol) }}</option> }
+          @for (rol of rolesAsignables(); track rol.codigo) { <option [value]="rol.codigo">{{ rol.nombre }}</option> }
         </select></label>
       <label class="im-field"><span>Sede</span>
         <select class="im-input" [(ngModel)]="filtroSede" (ngModelChange)="alCambiarFiltro()">
@@ -154,7 +154,7 @@
             @else { <small class="im-field-hint">Se sugiere con el DNI; puedes cambiarlo.</small> }</label>
           <label class="im-field"><span>Rol <span class="im-required" aria-hidden="true">*</span></span>
             <select class="im-input" id="rol" name="rol" [(ngModel)]="form.rolCodigo" (ngModelChange)="alCambiarRol()">
-              @for (rol of rolesAsignables; track rol) { <option [value]="rol">{{ nombreRol(rol) }}</option> }
+              @for (rol of rolesAsignables(); track rol.codigo) { <option [value]="rol.codigo">{{ rol.nombre }}</option> }
             </select>
             <small class="im-field-hint">Define qué puede hacer en el sistema.</small></label>
         </div>

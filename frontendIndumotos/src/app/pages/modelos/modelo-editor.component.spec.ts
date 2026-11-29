@@ -7,7 +7,7 @@ import { ModeloEditorComponent } from './modelo-editor.component';
 const detalle: ModeloDetalle = {
   id: 7, marca: 'Sunra', modelo: 'Robo S', descripcion: 'Scooter urbana', activo: true, tienePortada: false, tipoNombre: null,
   ficha: { ...fichaVacia(), motorizacion: 'COMBUSTION', cilindradaCc: 150, rendimientoKmGal: 110 },
-  colores: [{ nombre: 'Blanco', colorHex: null }], fotos: []
+  colores: [{ id: 12, nombre: 'Blanco', colorHex: null, activo: true }], fotos: []
 };
 
 describe('ModeloEditorComponent', () => {
@@ -43,6 +43,25 @@ describe('ModeloEditorComponent', () => {
       cilindradaCc: null, rendimientoKmGal: null, bateria: null }));
     ficha.flush({});
     expect(mensaje).toBe('Sunra Robo S actualizado.');
+    http.verify();
+  });
+
+  it('desactiva un color sin cambiar el estado del modelo', () => {
+    TestBed.configureTestingModule({ imports: [ModeloEditorComponent], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(ModeloEditorComponent);
+    fixture.componentRef.setInput('id', 7);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/catalogo-modelos/7').flush(detalle);
+
+    const editor = fixture.componentInstance;
+    editor.cambiarEstadoColor(12, false);
+    const cambio = http.expectOne('/api/v1/catalogo-motocicletas/12/estado');
+    expect(cambio.request.method).toBe('PUT');
+    expect(cambio.request.body).toEqual({ activo: false });
+    cambio.flush({ activo: false });
+    expect(editor.detalle()?.colores[0].activo).toBe(false);
+    expect(editor.detalle()?.activo).toBe(true);
     http.verify();
   });
 

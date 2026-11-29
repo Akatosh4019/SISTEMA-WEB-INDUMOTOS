@@ -216,9 +216,9 @@ export class SeguimientoPage {
     if (chasis.length < 4 || (chasis.length === 4 && !/^\d{4}$/.test(chasis))) return;
     const consulta = ++this.consultaMoto;
     this.buscando.set(true);
-    this.http.get<{items:Moto[]}>('/api/v1/motocicletas', {params:{chasis, pagina:0, tamano:10}}).subscribe({
-      next: page => { if (consulta !== this.consultaMoto) return; this.buscando.set(false); this.coincidencias.set(page.items);
-        if (!page.items.length) this.error.set('No se encontraron motocicletas con ese chasis.'); },
+    this.http.get<Moto[]>('/api/v1/motocicletas/recorridos', {params:{chasis}}).subscribe({
+      next: motos => { if (consulta !== this.consultaMoto) return; this.buscando.set(false); this.coincidencias.set(motos);
+        if (!motos.length) this.error.set('No se encontraron motocicletas con ese chasis.'); },
       error: err => { if (consulta !== this.consultaMoto) return; this.buscando.set(false); this.error.set(apiError(err)); }
     });
   }

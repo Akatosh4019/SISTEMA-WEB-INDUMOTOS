@@ -78,7 +78,13 @@ describe('SeguimientoPage', () => {
     const page=fixture.componentInstance;
     const http=TestBed.inject(HttpTestingController);
     expect(page.vistaActual()).toBe('recorrido');
-    page.seleccionar({id:7,marca:'Honda',modelo:'CB 190R',color:'Rojo',chasisVista:'****0001'});
+    const moto = {id:7,marca:'Honda',modelo:'CB 190R',color:'Rojo',chasisVista:'****0001'};
+    page.chasis = '0001';
+    page.buscarMotocicletas();
+    const busqueda = http.expectOne('/api/v1/motocicletas/recorridos?chasis=0001');
+    busqueda.flush([moto]);
+    expect(page.coincidencias()).toEqual([moto]);
+    page.seleccionar(moto);
     http.expectOne('/api/v1/motocicletas/7/recorrido').flush({
       moto:{id:7,marca:'Honda',modelo:'CB 190R',color:'Rojo',chasis:'IND-0001'}, ubicacionActual:'Almacén central',
       enCamino:null, vendida:false, eventos:[
