@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 
@@ -20,10 +21,10 @@ const POR_PAGINA = 10;
 
 @Component({
   selector: 'app-solicitudes',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RouterLink],
   template: `<div class="im-page">
     <header class="page-heading"><div><span class="eyebrow">OPERACIÓN COMERCIAL</span><h1>Reposición de tienda</h1>
-      <p>Comercial pide modelos, colores y cantidades para su tienda. Almacén prepara las unidades y registra la salida; la tienda confirma la recepción en Seguimiento.</p></div>
+      <p>Comercial envía el pedido a Facturación. Cristian revisa si requiere ensamblaje o traslado y lo envía a Almacén para su preparación.</p></div>
       @if (access.can('SOLICITUDES_CREAR')) { <button type="button" class="im-btn" (click)="abrirFormulario(null)">+ Nueva solicitud</button> }</header>
     @if (confirmacion()) { <p class="im-alert ok" role="status">{{confirmacion()}}</p> }
     @if (error() && !formAbierto() && !anulando()) { <p class="im-alert error" role="alert">{{error()}}</p> }
@@ -35,16 +36,16 @@ const POR_PAGINA = 10;
         </select>
       </div>
       <div class="im-table-wrap"><table class="im-table">
-        <thead><tr><th>N.°</th><th>Fecha</th><th>Tienda destino</th><th>Solicitante</th><th>Motos pedidas</th><th>Estado</th><th class="num">Acciones</th></tr></thead>
+        <thead><tr><th>N.°</th><th>Fecha</th><th>Tienda destino</th><th>Solicitante</th><th>Motos pedidas</th><th>Estado</th><th>Coordinación</th><th class="num">Acciones</th></tr></thead>
         <tbody>
           @for (s of solicitudes(); track s.id) {
             <tr><td><strong>#{{s.id}}</strong></td><td><span class="muted">{{s.creadaEn | date:'dd/MM/yyyy HH:mm'}}</span></td><td>{{s.destinoNombre}}</td><td>{{s.solicitante}}</td>
               <td>{{resumenLineas(s)}}</td>
               <td><span class="im-badge" [class.warn]="s.estado === 'PENDIENTE' || s.estado === 'EN_PREPARACION'" [class.ok]="s.estado === 'ATENDIDA'" [class.bad]="s.estado === 'RECHAZADA' || s.estado === 'ANULADA'">{{nombreEstado(s.estado)}}</span></td>
-              <td><div class="actions"><button type="button" class="im-btn small light" (click)="ver(s)">Ver</button>
+              <td><span class="im-badge">{{envio(s.id)?'Enviada a Almacén':'Pendiente de Facturación'}}</span></td><td><div class="actions"><button type="button" class="im-btn small light" (click)="ver(s)">Ver</button>
                 @if (puedeEditar(s)) { <button type="button" class="im-btn small light" (click)="abrirFormulario(s)">Editar</button> }
                 @if (access.can('SOLICITUDES_ANULAR') && s.estado === 'PENDIENTE') { <button type="button" class="im-btn small danger" (click)="pedirAnulacion(s)">Anular</button> }</div></td></tr>
-          } @empty { <tr><td colspan="7" class="im-empty">{{cargando() ? 'Cargando solicitudes…' : 'No hay solicitudes que coincidan con la búsqueda.'}}</td></tr> }
+          } @empty { <tr><td colspan="8" class="im-empty">{{cargando() ? 'Cargando solicitudes…' : 'No hay solicitudes que coincidan con la búsqueda.'}}</td></tr> }
         </tbody>
       </table></div>
       <div class="im-pager"><span>{{resumen()}}</span>
@@ -82,6 +83,11 @@ const POR_PAGINA = 10;
           @for (l of d.lineas; track $index) { <tr><td>{{l.marca}}</td><td>{{l.modelo}}</td><td>{{l.color}}</td><td class="num">{{l.cantidad}}</td></tr> }
         </tbody></table></div>
         @if (d.observacion) { <p class="obs"><strong>Observación:</strong> {{d.observacion}}</p> }
+        @if(coordina()&&(d.estado==='PENDIENTE'||d.estado==='EN_PREPARACION')){
+          <section class="im-card"><h3>Coordinar la reposición</h3><p>Revisa las unidades del stock. Si están en caja, prepara un pedido de ensamblaje; si ya están armadas, envía la reposición a Almacén para el traslado.</p>
+          @for(l of d.lineas;track $index){<p><a class="im-btn light" routerLink="/app/ensamblaje" [queryParams]="{reposicion:d.id,marca:l.marca,modelo:l.modelo,color:l.color}">Buscar {{l.marca}} {{l.modelo}} para ensamblaje</a></p>}
+          <button class="im-btn" (click)="enviarAlmacen(d.id)" [disabled]="guardando()||!!envio(d.id)">{{envio(d.id)?'Ya enviada a Almacén':'Enviar reposición a Almacén'}}</button></section>
+        }
         <h3>Historial de estados</h3>
         <ol class="im-timeline">
           @for (e of eventos(); track e.id) { <li [class.ok]="e.estado === 'ATENDIDA'" [class.bad]="e.estado === 'RECHAZADA' || e.estado === 'ANULADA'" [class.warn]="e.estado === 'EN_PREPARACION'">
@@ -147,7 +153,12 @@ export class SolicitudesPage implements OnInit, OnDestroy {
   private consulta = 0;
   private opcionesCargadas = false;
 
-  ngOnInit(): void { this.cargar(); }
+  readonly envios = signal<{id:number;enviadaEn:string|null;coordinador:string|null}[]>([]);
+  coordina(){return ['ADMIN','FACTURACION'].includes(this.access.access()?.rolCodigo||'');}
+  envio(id:number){return this.envios().find(e=>e.id===id)?.enviadaEn;}
+  cargarEnvios(){if(['ADMIN','FACTURACION','ALMACEN','COMERCIAL'].includes(this.access.access()?.rolCodigo||''))this.http.get<{id:number;enviadaEn:string|null;coordinador:string|null}[]>('/api/v1/ensamblaje/reposiciones').subscribe({next:v=>this.envios.set(v),error:e=>this.error.set(apiError(e))});}
+  enviarAlmacen(id:number){if(this.guardando())return;this.guardando.set(true);this.http.post(`/api/v1/ensamblaje/reposiciones/${id}/enviar`,{}).subscribe({next:()=>{this.guardando.set(false);this.confirmacion.set(`Reposición #${id} enviada a Almacén.`);this.cargarEnvios();},error:e=>{this.guardando.set(false);this.error.set(apiError(e));}});}
+  ngOnInit(): void { this.cargar();this.cargarEnvios(); }
   ngOnDestroy(): void { clearTimeout(this.temporizadorBorrador); }
 
   /** Guarda la nueva solicitud como borrador del usuario (no aplica al editar una existente). */

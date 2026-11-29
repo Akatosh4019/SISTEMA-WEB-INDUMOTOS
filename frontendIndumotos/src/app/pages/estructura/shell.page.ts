@@ -43,7 +43,8 @@ const NAV: NavSection[] = [
       { label: 'Buscar motos', route: '/app/buscar-motos', icon: LucideBike, permissions: ['COMERCIAL_BUSCAR'] },
       { label: 'Solicitudes de venta', route: '/app/mis-solicitudes', icon: LucideClipboardList,
         permissions: ['VENTA_SOLICITAR', 'VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] },
-      { label: 'Iniciar venta', route: '/app/iniciar-venta', icon: LucideClipboardList, permissions: ['VENTAS_REGISTRAR'] }
+      { label: 'Iniciar venta', route: '/app/iniciar-venta', icon: LucideClipboardList, permissions: ['VENTAS_REGISTRAR'] },
+      { label: 'Iniciar ensamblaje', route: '/app/ensamblaje', icon: LucideBike, permissions: ['VENTA_ATENDER','PREPARACION_ACTUALIZAR'] }
     ]
   },
   {
@@ -143,6 +144,7 @@ export class ShellPage {
   cerrarPerfil(): void { this.profileOpen.set(false); this.cambioClaveAlAbrir.set(false); }
 
   private visible(item: NavItem): boolean {
+    if(item.route==='/app/ensamblaje'&&!['ADMIN','FACTURACION','ALMACEN'].includes(this.auth.access()?.rolCodigo||''))return false;
     return item.permissions.length === 0 || item.permissions.some(p => this.auth.can(p));
   }
 
