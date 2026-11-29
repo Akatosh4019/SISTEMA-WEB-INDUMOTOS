@@ -2,9 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import {
   LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucidePackage, LucideStore,
-  LucideTable2, LucideTrendingUp, LucideWarehouse
+  LucideTable2, LucideTrendingUp
 } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
+import { RotacionStockComponent } from './rotacion-stock.component';
 
 export type Periodo = 'SEMANA' | 'MES' | 'ANIO';
 export interface ModeloVendido { marca: string; modelo: string; cantidad: number; importe: number; }
@@ -40,7 +41,7 @@ export function topeEje(maximo: number): number {
 @Component({
   selector: 'app-reportes-page',
   imports: [LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucidePackage, LucideStore,
-    LucideTable2, LucideTrendingUp, LucideWarehouse],
+    LucideTable2, LucideTrendingUp, RotacionStockComponent],
   templateUrl: './reportes.page.html',
   styleUrl: './reportes.page.css'
 })

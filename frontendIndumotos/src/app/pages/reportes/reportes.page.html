@@ -3,7 +3,7 @@
     <div>
       <span class="im-eyebrow">Análisis</span>
       <h1>Reportes de ventas y stock</h1>
-      <p>Qué modelos se venden más y menos, cuánto vendió cada tienda y cuántas motos quedan por modelo. Se calcula con las ventas que registra Facturación.</p>
+      <p>Qué modelos se venden más y menos, cuánto vendió cada tienda, la rotación de cada modelo y cuántas motos faltan. Se calcula con las ventas que registra Facturación.</p>
     </div>
     <div class="im-page-actions">
       <div class="im-segmented periods" role="group" aria-label="Periodo del reporte">
@@ -126,27 +126,9 @@
         </section>
       </div>
 
-      <!-- ===== Stock ===== -->
-      <section class="im-panel">
-        <div class="im-panel-head">
-          <span class="im-panel-icon"><svg lucideWarehouse [size]="20"></svg></span>
-          <div><h2>Stock por modelo</h2><p>Motos sin vender, según su ubicación confirmada. No depende del periodo elegido.</p></div>
-        </div>
-        @if (r.stock.length) {
-          <div class="im-table-wrap">
-            <table class="im-table">
-              <thead><tr><th>Modelo</th><th class="num">En almacén</th><th class="num">En tienda</th><th class="num">En camino</th><th class="num">Total</th></tr></thead>
-              <tbody>
-                @for (s of r.stock; track s.marca + s.modelo) {
-                  <tr><td><strong>{{ s.marca }}</strong> {{ s.modelo }}</td><td class="num">{{ s.enAlmacen }}</td><td class="num">{{ s.enTienda }}</td><td class="num">{{ s.enCamino }}</td><td class="num"><strong>{{ s.total }}</strong></td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <div class="im-empty"><svg lucidePackage [size]="22"></svg><strong>No hay motos en stock</strong></div>
-        }
-      </section>
     </div>
   }
+
+  <!-- ===== Rotación y stock (tiene su propia ventana de días, no depende del periodo de arriba) ===== -->
+  <app-rotacion-stock />
 </div>

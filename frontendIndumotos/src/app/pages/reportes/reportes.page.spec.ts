@@ -37,6 +37,8 @@ describe('ReportesPage', () => {
     page.cambiar('ANIO');
     http.expectOne('/api/v1/reportes/ventas?periodo=ANIO').flush({ ...reporte, periodo: 'ANIO', serie: [{ fecha: '2026-11-01', cantidad: 4 }] });
     expect(page.etiquetaLarga('2026-11-01')).toBe('Nov 2026');
+    // La sección de rotación pide sus propios datos.
+    http.expectOne('/api/v1/reportes/rotacion?dias=90');
     http.verify();
   });
 
