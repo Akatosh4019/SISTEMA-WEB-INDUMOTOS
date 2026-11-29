@@ -76,6 +76,11 @@
 
     <main class="content" [class.content-llegadas]="isLlegadas()">
       @if (logoutError()) { <p class="shell-alert" role="alert">{{ logoutError() }}</p> }
+      @if (avisoSede(); as aviso) {
+        <div class="password-notice" role="status" [title]="aviso">
+          <span><strong>Tu sede necesita revisión.</strong> Pide a Administración que te asigne la sede donde trabajas; mientras tanto, las bandejas de tu equipo se verán vacías.</span>
+        </div>
+      }
       @if (!debeCambiarClave()) { <router-outlet /> }
     </main>
   </div>

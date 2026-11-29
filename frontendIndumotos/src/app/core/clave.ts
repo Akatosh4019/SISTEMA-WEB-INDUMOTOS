@@ -39,7 +39,7 @@ const MINUSCULAS = 'abcdefghijkmnpqrstuvwxyz';
 const NUMEROS = '23456789';
 const SIMBOLOS = '!#$%&*?@+=-';
 
-/** Genera una contraseña de 16 caracteres que cumple todas las reglas (sin caracteres confusos como 0/O o 1/l). */
+/** Generador único de contraseñas (inicial y temporal): 16 caracteres que cumplen todas las reglas, sin 0/O ni 1/l. */
 export function generarClaveTemporal(largo = 16): string {
   const azar = (limite: number) => {
     // Rechazo de valores sesgados para que cada carácter tenga la misma probabilidad.

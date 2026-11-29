@@ -9,8 +9,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./pages/estructura/shell.page').then(m => m.ShellPage),
     children: [
-      { path: 'buscar-motos', canActivate: [permissionGuard], data: { permission: 'COMERCIAL_BUSCAR' }, loadComponent: () => import('./pages/comercial-buscar.page').then(m => m.ComercialBuscarPage) },
-      { path: 'mis-solicitudes', canActivate: [permissionGuard], data: { permissions: ['VENTA_SOLICITAR','VENTA_ATENDER','PREPARACION_ACTUALIZAR'] }, loadComponent: () => import('./pages/comercial-solicitudes.page').then(m => m.ComercialSolicitudesPage) },
+      { path: 'ventas/buscar', canActivate: [permissionGuard], data: { permission: 'COMERCIAL_BUSCAR' }, loadComponent: () => import('./pages/ventas/buscar.page').then(m => m.BuscarMotosPage) },
+      { path: 'ventas/solicitudes', canActivate: [permissionGuard], data: { permissions: ['VENTA_SOLICITAR', 'VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] }, loadComponent: () => import('./pages/ventas/solicitudes.page').then(m => m.SolicitudesVentaPage) },
+      // Rutas anteriores de Ventas (enlaces guardados).
+      { path: 'buscar-motos', redirectTo: 'ventas/buscar', pathMatch: 'full' },
+      { path: 'mis-solicitudes', redirectTo: 'ventas/solicitudes', pathMatch: 'full' },
       { path: 'inventario/:id/historial', canActivate: [permissionGuard], data: { permission: 'INVENTARIO_CONSULTAR' }, loadComponent: () => import('./pages/historial-moto.page').then(m => m.HistorialMotoPage) },
       { path: '', loadComponent: () => import('./pages/inicio/home.page').then(m => m.HomePage) },
       { path: 'llegadas', canActivate: [permissionGuard], data: { permissions: ['LLEGADAS_REGISTRAR', 'INVENTARIO_CONSULTAR'] }, loadComponent: () => import('./pages/llegadas/llegadas.page').then(m => m.LlegadasPage) },

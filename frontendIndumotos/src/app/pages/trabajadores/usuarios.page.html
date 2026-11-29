@@ -3,7 +3,7 @@
     <div>
       <span class="im-eyebrow">Personal</span>
       <h1>Trabajadores</h1>
-      <p>Cada trabajador tiene su propia cuenta. Registra sus datos, su rol y las sedes donde trabaja; desactiva su acceso cuando deje la empresa sin perder su historial.</p>
+      <p>Cada trabajador tiene su propia cuenta. Registra sus datos, su rol y la sede donde trabaja; desactiva su acceso cuando deje la empresa sin perder su historial.</p>
     </div>
     @if (puedeCrear()) {
       <div class="im-page-actions"><button type="button" class="im-btn im-btn--primary" (click)="abrirNuevo()"><svg lucideUserPlus [size]="16"></svg> Nuevo trabajador</button></div>
@@ -66,8 +66,9 @@
                 <td data-label="Rol"><span class="im-badge im-badge--neutral">{{ nombreRol(cuenta.rolCodigo) }}</span></td>
                 <td data-label="Sede">
                   @if (cuenta.sedePrincipal || cuenta.tiendaNombre) { <span class="sede">{{ cuenta.sedePrincipal || cuenta.tiendaNombre }}@if ((cuenta.sedes ?? 0) > 1) { <small> +{{ (cuenta.sedes ?? 0) - 1 }}</small> }</span> }
-                  @else if (cuenta.rolCodigo === 'ADMIN') { <span class="im-muted">Todas las sedes</span> }
-                  @else { <span class="im-muted">Sin asignar</span> }</td>
+                  @else if (alcanceGlobal(cuenta.rolCodigo)) { <span class="im-muted">Todas las sedes</span> }
+                  @else { <span class="im-muted">Sin asignar</span> }
+                  @if (cuenta.revisarSedes) { <span class="im-badge im-badge--warning revisar" [title]="cuenta.revisarSedes">Revisar sede</span> }</td>
                 <td data-label="Estado"><span class="im-badge" [class.im-badge--success]="cuenta.estado === 'ACTIVO'" [class.im-badge--neutral]="cuenta.estado !== 'ACTIVO'">{{ cuenta.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</span></td>
                 @if (puedeConsultar()) {
                   <td class="action"><button type="button" class="im-btn im-btn--ghost im-btn--sm link-button" (click)="verDetalle(cuenta.id)" [attr.aria-label]="'Ver ficha de ' + cuenta.nombreCompleto">Ver ficha <svg lucideArrowRight [size]="15"></svg></button></td>
@@ -165,26 +166,25 @@
             </select>
             <small class="im-field-hint">Define qué puede hacer en el sistema.</small></label>
         </div>
-        @if (form.rolCodigo === 'ADMIN') {
-          <p class="im-field-hint sede-nota"><svg lucideStore [size]="14"></svg> Administración consulta todas las sedes; no necesita una asignada.</p>
-        } @else {
-          <div class="im-field" role="group" aria-labelledby="sedesTitulo">
-            <span id="sedesTitulo"><svg lucideStore [size]="14"></svg> {{ rolConTienda(form.rolCodigo) ? 'Tiendas donde trabaja' : 'Sedes donde trabaja' }} <span class="im-required" aria-hidden="true">*</span></span>
-            <div class="sede-options" id="sedesNuevo" [class.invalida]="!!err('sedes')">
-              @for (sede of sedesPara(form.rolCodigo); track sede.id) {
-                <label class="sede-option" [class.checked]="form.sedes.includes(sede.id)">
-                  <input type="checkbox" [checked]="form.sedes.includes(sede.id)" (change)="alternarSedeNueva(sede.id)" />
-                  <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
-                  @if (form.sedes.includes(sede.id)) {
-                    <button type="button" class="principal" [class.on]="form.sedePrincipalId === sede.id" (click)="$event.preventDefault(); form.sedePrincipalId = sede.id" [attr.aria-pressed]="form.sedePrincipalId === sede.id">{{ form.sedePrincipalId === sede.id ? 'Principal' : 'Hacer principal' }}</button>
-                  }
-                </label>
-              } @empty { <span class="im-muted">No hay sedes activas. Regístralas en Ubicaciones.</span> }
-            </div>
-            @if (err('sedes'); as e) { <small class="im-field-error">{{ e }}</small> }
-            <small class="im-field-hint">{{ rolConTienda(form.rolCodigo) ? 'Podrá consultar la información de cada tienda marcada; la principal se abre por defecto.' : 'Marca todas las sedes donde trabaja. La principal es donde suele estar.' }}</small>
+        <div class="im-field" role="radiogroup" aria-labelledby="sedesTitulo">
+          <span id="sedesTitulo"><svg lucideStore [size]="14"></svg> {{ rolConTienda(form.rolCodigo) ? 'Tienda donde trabaja' : 'Sede donde trabaja' }}@if (sedeObligatoria(form.rolCodigo)) { <span class="im-required" aria-hidden="true">*</span> }</span>
+          <div class="sede-options" id="sedesNuevo" [class.invalida]="!!err('sedes')">
+            @if (!sedeObligatoria(form.rolCodigo)) {
+              <label class="sede-option" [class.checked]="!form.sedes.length">
+                <input type="radio" name="sedeNueva" [checked]="!form.sedes.length" (change)="elegirSedeNueva(null)" />
+                <span class="sede-text"><strong>Todas las sedes</strong><small>Sin sede fija</small></span>
+              </label>
+            }
+            @for (sede of sedesPara(form.rolCodigo); track sede.id) {
+              <label class="sede-option" [class.checked]="form.sedes.includes(sede.id)">
+                <input type="radio" name="sedeNueva" [checked]="form.sedes.includes(sede.id)" (change)="elegirSedeNueva(sede.id)" />
+                <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
+              </label>
+            } @empty { <span class="im-muted">No hay sedes activas de este tipo. Regístralas en Ubicaciones.</span> }
           </div>
-        }
+          @if (err('sedes'); as e) { <small class="im-field-error">{{ e }}</small> }
+          <small class="im-field-hint">{{ alcanceGlobal(form.rolCodigo) ? 'Este rol consulta todas las sedes; la sede es opcional.' : 'Cada trabajador trabaja en una sola sede; verá la información de esa sede.' }}</small>
+        </div>
         <label class="im-field"><span><svg lucideKeyRound [size]="14"></svg> Contraseña inicial <span class="im-required" aria-hidden="true">*</span></span>
           <div class="password-row">
             <div class="password-field">
@@ -235,9 +235,10 @@
             <div><dt><svg lucideMail [size]="14"></svg> Correo</dt><dd>{{ datos()?.correo || 'Sin registrar' }}</dd></div>
             <div><dt><svg lucideUserRound [size]="14"></svg> Usuario</dt><dd>&#64;{{ cuenta.nombreUsuario }}</dd></div>
             <div><dt><svg lucideShieldCheck [size]="14"></svg> Rol</dt><dd>{{ cuenta.rolNombre || nombreRol(cuenta.rolCodigo) }}</dd></div>
-            <div><dt><svg lucideStore [size]="14"></svg> Sedes</dt><dd>
-              @for (sede of sedesTrabajador(); track sede.id) { <span class="sede-chip" [class.main]="sede.principal">{{ sede.nombre }}@if (sede.principal) { <small> · principal</small> }</span> }
-              @empty { {{ cuenta.rolCodigo === 'ADMIN' ? 'Todas las sedes' : 'Sin asignar' }} }</dd></div>
+            <div><dt><svg lucideStore [size]="14"></svg> Sede</dt><dd>
+              @for (sede of sedesTrabajador(); track sede.id) { <span class="sede-chip" [class.main]="sede.principal">{{ sede.nombre }}</span> }
+              @empty { {{ alcanceGlobal(cuenta.rolCodigo) ? 'Todas las sedes' : 'Sin asignar' }} }
+              @if (sedesTrabajador().length > 1) { <small class="im-field-error">Tiene varias sedes; deja solo una.</small> }</dd></div>
             <div class="wide"><dt><svg lucideHistory [size]="14"></svg> Registro</dt><dd>Creada el {{ cuenta.creadoEn | date:'dd/MM/yyyy HH:mm' }}{{ datos()?.creadoPor ? ' por @' + datos()!.creadoPor : '' }}</dd></div>
           </dl>
           @if (auth.can('USUARIOS_CREAR')) {
@@ -266,24 +267,27 @@
         }
         @if (auth.can('USUARIOS_CREAR') && cuenta.estado === 'ACTIVO' && !editandoDatos()) {
           @if (!editandoSedes()) {
-            <button type="button" class="im-btn im-btn--secondary edit-worker" (click)="abrirSedes()"><svg lucideStore [size]="15"></svg> Cambiar sedes</button>
+            <button type="button" class="im-btn im-btn--secondary edit-worker" (click)="abrirSedes()"><svg lucideStore [size]="15"></svg> Cambiar sede</button>
           } @else {
-            <div class="worker-edit">
-              <h3>Sedes donde trabaja</h3>
+            <div class="worker-edit" role="radiogroup" aria-label="Sede donde trabaja">
+              <h3>Sede donde trabaja</h3>
               <div class="sede-options">
+                @if (!sedeObligatoria(cuenta.rolCodigo)) {
+                  <label class="sede-option" [class.checked]="!sedesForm.sedes.length">
+                    <input type="radio" name="sedeFicha" [checked]="!sedesForm.sedes.length" (change)="elegirSedeFicha(null)" />
+                    <span class="sede-text"><strong>Todas las sedes</strong><small>Sin sede fija</small></span>
+                  </label>
+                }
                 @for (sede of sedesPara(cuenta.rolCodigo); track sede.id) {
                   <label class="sede-option" [class.checked]="sedesForm.sedes.includes(sede.id)">
-                    <input type="checkbox" [checked]="sedesForm.sedes.includes(sede.id)" (change)="alternarSedeFicha(sede.id)" />
+                    <input type="radio" name="sedeFicha" [checked]="sedesForm.sedes.includes(sede.id)" (change)="elegirSedeFicha(sede.id)" />
                     <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
-                    @if (sedesForm.sedes.includes(sede.id)) {
-                      <button type="button" class="principal" [class.on]="sedesForm.principalId === sede.id" (click)="$event.preventDefault(); sedesForm.principalId = sede.id">{{ sedesForm.principalId === sede.id ? 'Principal' : 'Hacer principal' }}</button>
-                    }
                   </label>
                 }
               </div>
               <div class="form-actions">
                 <button type="button" class="im-btn im-btn--secondary" (click)="editandoSedes.set(false)" [disabled]="guardandoSedes()">Cancelar</button>
-                <button type="button" class="im-btn im-btn--primary" (click)="guardarSedes(cuenta.id)" [disabled]="guardandoSedes() || (cuenta.rolCodigo !== 'ADMIN' && !sedesForm.sedes.length)">{{ guardandoSedes() ? 'Guardando…' : 'Guardar sedes' }}</button>
+                <button type="button" class="im-btn im-btn--primary" (click)="guardarSedes(cuenta.id)" [disabled]="guardandoSedes() || (sedeObligatoria(cuenta.rolCodigo) && !sedesForm.sedes.length)">{{ guardandoSedes() ? 'Guardando…' : 'Guardar sede' }}</button>
               </div>
             </div>
           }

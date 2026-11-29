@@ -61,7 +61,7 @@ describe('HU-16 y HU-17: cuentas', () => {
     expect(ficha).toContain('75711318');
     expect(ficha).toContain('miguel@indumotos.pe');
     expect(ficha).toContain('por @admin');
-    expect(ficha).toContain('Almacén Puruchuco · principal');
+    expect(ficha).toContain('Almacén Puruchuco');
     expect(ficha).toContain('Tienda Puruchuco');
     expect(ficha).not.toContain('Datos del trabajador');
     expect(ficha).not.toContain('Editar datos');

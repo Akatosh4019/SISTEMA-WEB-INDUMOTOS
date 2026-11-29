@@ -50,7 +50,7 @@ describe('UsuariosPage', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#sedesNuevo')).not.toBeNull();
     page.guardar();
-    expect(page.error()).toContain('sede');
+    expect(page.error()).toContain('tienda donde trabaja');
     page.form.tiendaId=4;
     page.guardar();
     const request=http.expectOne('/api/v1/usuarios');
