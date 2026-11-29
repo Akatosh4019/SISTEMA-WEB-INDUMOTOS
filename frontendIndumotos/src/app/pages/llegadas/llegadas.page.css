@@ -61,7 +61,7 @@ td.wrap { white-space: normal; max-width: 320px; }
 .arrival-form { display: grid; gap: var(--im-space-4); }
 .form-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: var(--im-space-4); }
 .step-head { display: contents; }
-.step-num { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--im-navy-700); color: var(--im-yellow-500); font-size: var(--im-text-sm); font-weight: 800; position: relative; }
+.step-num { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--im-fill-primary); color: var(--im-yellow-500); font-size: var(--im-text-sm); font-weight: 800; position: relative; }
 .form-step + .form-step { padding-top: var(--im-space-4); border-top: 1px dashed var(--im-border); }
 .step-head h3 { margin: 4px 0 2px; font-size: var(--im-text); font-weight: 800; color: var(--im-ink); }
 .step-head p { margin: 0 0 var(--im-space-3); font-size: var(--im-text-xs); color: var(--im-text-muted); line-height: 1.5; }

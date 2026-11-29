@@ -19,7 +19,7 @@ tbody tr:hover{background:var(--im-surface-soft)}
 .accounts-footer{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:17px;color:var(--im-text-muted);font-size:12px}
 .account-pages{display:flex;gap:6px;flex-wrap:wrap}
 .form-page .account-pages button{padding:8px 11px;background:var(--im-navy-50);color:var(--im-navy-700)}
-.form-page .account-pages button[aria-current=page]{background:var(--im-navy-700);color:white}
+.form-page .account-pages button[aria-current=page]{background:var(--im-fill-primary);color:var(--im-on-fill)}
 @media(max-width:680px){.accounts-head{align-items:stretch;flex-direction:column}.account-search{width:100%}th:nth-child(4),td:nth-child(4){display:none}}
 .row-action{text-align:right}
 .form-page .link-button{background:none;color:var(--im-navy-700);padding:4px 6px;font-weight:700;text-decoration:underline}
