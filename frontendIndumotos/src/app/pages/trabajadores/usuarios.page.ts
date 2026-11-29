@@ -1,22 +1,33 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Subject, catchError, debounceTime, switchMap, tap } from 'rxjs';
-import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import {
+  LucideArrowRight, LucideBadgeCheck, LucideCircleCheck, LucideCopy, LucideEye, LucideEyeOff, LucideHistory,
+  LucideIdCard, LucideKeyRound, LucideLockKeyhole, LucideMail, LucidePencil, LucidePhone, LucideSearch,
+  LucideShieldCheck, LucideStore, LucideTriangleAlert, LucideUserCheck, LucideUserPlus, LucideUserRound,
+  LucideUserX, LucideUsers, LucideWandSparkles, LucideX
+} from '@lucide/angular';
+import { EMPTY, Subject, catchError, debounceTime, switchMap, tap } from 'rxjs';
 import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
+import { nombrePermiso } from '../../core/permisos';
 import { ROLES_ASIGNABLES, roleName, rolConTienda } from '../../core/roles';
+import { ModalComponent } from '../../shared/modal/modal.component';
 
-import { LucideArrowRight, LucideUserRound, LucideX } from '@lucide/angular';
 interface UsuarioCreado { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; }
 interface Tienda { id: number; nombre: string; tipo: string; }
-/** Respuesta de /api/v1/consulta-dni: nombres de RENIEC y un usuario libre sugerido. */
-export interface PersonaDni { dni: string; nombres: string; apellidoPaterno: string; apellidoMaterno: string;
-  nombreCompleto: string; usuarioSugerido: string; yaRegistrado: boolean; }
-interface DatosTrabajador { nombreCompleto: string; nombreUsuario: string; documento: string | null; telefono: string | null; }
-interface Cuenta { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; estado: string; }
+/** Datos personales y de contacto del trabajador (GET/PUT /api/v1/usuarios/{id}/datos). */
+interface DatosTrabajador {
+  nombreCompleto: string; nombreUsuario: string; tipoDocumento: string | null; documento: string | null;
+  telefono: string | null; correo: string | null; creadoPor: string | null; debeCambiarClave: boolean;
+}
+interface Cuenta {
+  id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; estado: string;
+  tiendaNombre?: string | null; documento?: string | null;
+}
 interface PaginaCuentas { items: Cuenta[]; pagina: number; tamano: number; totalElementos: number; }
 export interface EventoEstado { estadoAnterior: string; estadoNuevo: string; motivo: string; actor: string; fecha: string; }
 interface Excepcion { codigo: string; porRol: boolean; excepcion: string; permitido: boolean; }
@@ -25,102 +36,42 @@ export interface DetalleCuenta {
   tiendaNombre: string | null; creadoEn: string; actualizadoEn: string; permisosEfectivos: string[];
   excepciones: Excepcion[]; ultimoCambioEstado: EventoEstado | null;
 }
+/** Respuesta de /api/v1/consulta-dni: nombres de RENIEC y un usuario libre sugerido. */
+export interface PersonaDni { dni: string; nombres: string; apellidoPaterno: string; apellidoMaterno: string;
+  nombreCompleto: string; usuarioSugerido: string; yaRegistrado: boolean; }
+
+export type TipoDocumento = 'DNI' | 'CE' | 'PASAPORTE' | 'OTRO';
+type Pestana = 'datos' | 'accesos' | 'seguridad';
+type FiltroEstado = '' | 'ACTIVO' | 'INACTIVO';
+
+export const TIPOS_DOCUMENTO: { valor: TipoDocumento; nombre: string }[] = [
+  { valor: 'DNI', nombre: 'DNI' }, { valor: 'CE', nombre: 'Carné de extranjería' },
+  { valor: 'PASAPORTE', nombre: 'Pasaporte' }, { valor: 'OTRO', nombre: 'Otro' }
+];
+
+function formularioVacio() {
+  return { tipoDocumento: 'DNI' as TipoDocumento, documento: '', nombreCompleto: '', nombreUsuario: '',
+    telefono: '', correo: '', rolCodigo: 'ALMACEN', tiendaId: null as number | null, clave: '' };
+}
+
+/** Contraseña aleatoria de 14 caracteres sin letras confusas (0/O, 1/l), con mayúscula, minúscula, número y símbolo. */
+export function generarClave(largo = 14): string {
+  const grupos = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '#$%&*+-=?@'];
+  const todos = grupos.join('');
+  const azar = (n: number) => { const v = new Uint32Array(1); crypto.getRandomValues(v); return v[0] % n; };
+  const letras = grupos.map(g => g[azar(g.length)]);
+  while (letras.length < largo) letras.push(todos[azar(todos.length)]);
+  for (let i = letras.length - 1; i > 0; i--) { const j = azar(i + 1); [letras[i], letras[j]] = [letras[j], letras[i]]; }
+  return letras.join('');
+}
 
 @Component({
   selector: 'app-usuarios-page',
-  imports: [FormsModule, DatePipe, LucideX, LucideUserRound, LucideArrowRight],
-  template: `<div class="form-page">
-    <div class="eyebrow">PERSONAL</div><h1>Trabajadores</h1>
-    <p class="lead">Consulta al personal y sus cuentas de acceso desde un solo lugar. Abre cada ficha para ver o editar sus datos.</p>
-    @if (puedeCrear()) { <button type="button" class="new-worker" (click)="abrirNuevo()">＋ Nuevo trabajador</button> }
-    @if (created(); as usuario) { <p class="message success" role="status">Trabajador {{usuario.nombreUsuario}} registrado.</p> }
-    @if (nuevoAbierto()) { <div class="account-overlay" (click)="cerrarNuevo()"><section class="panel account-detail" role="dialog" aria-modal="true" aria-labelledby="nuevoTitulo" (click)="$event.stopPropagation()"><div class="accounts-head"><div><span class="eyebrow">PERSONAL</span><h2 id="nuevoTitulo">Nuevo trabajador</h2><p class="hint">Registra sus datos laborales y su cuenta de acceso.</p></div><button type="button" class="clear-search" (click)="cerrarNuevo()" aria-label="Cerrar formulario"><svg lucideX [size]="18"></svg></button></div>
-      <form (ngSubmit)="guardar()" #f="ngForm">
-        <label for="documentoNuevo">DNI o documento de identidad</label>
-        <div class="dni-field"><input id="documentoNuevo" name="documento" [(ngModel)]="form.documento" (ngModelChange)="alEscribirDni($event)" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" placeholder="Escribe el DNI (8 dígitos) para llenar sus datos" autocomplete="off" />
-          <button type="button" class="secondary dni-buscar" (click)="buscarDni()" [disabled]="buscandoDni() || !esDni(form.documento)">{{buscandoDni() ? 'Buscando…' : 'Buscar en RENIEC'}}</button></div>
-        @if (buscandoDni()) { <p class="dni-estado" role="status">Consultando RENIEC…</p> }
-        @else if (dniEncontrado(); as p) { <p class="dni-estado ok" role="status">✓ Datos de RENIEC: <strong>{{p.nombreCompleto}}</strong>. Revisa y corrige si hace falta.</p>
-          @if (p.yaRegistrado) { <p class="dni-estado aviso" role="alert">Este DNI ya pertenece a un trabajador registrado.</p> } }
-        @else if (dniMensaje()) { <p class="dni-estado aviso" role="status">{{dniMensaje()}}</p> }
-        <label for="nombreCompleto">Nombre completo</label><input id="nombreCompleto" name="nombreCompleto" required maxlength="180" autocomplete="name" [(ngModel)]="form.nombreCompleto" />
-        <div class="row"><div><label for="nombreUsuario">Nombre de usuario</label><input id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" autocomplete="off" [(ngModel)]="form.nombreUsuario" /></div><div><label for="telefonoNuevo">Teléfono</label><input id="telefonoNuevo" name="telefono" [(ngModel)]="form.telefono" maxlength="30" pattern="[+0-9 -]{6,30}" inputmode="tel" placeholder="Número de contacto" /></div></div>
-        <div class="row"><div><label for="rol">Rol</label><select id="rol" name="rol" [(ngModel)]="form.rolCodigo">@for (rol of rolesAsignables; track rol) { <option [value]="rol">{{nombreRol(rol)}}</option> }</select></div>
-        <div><label for="clave">Contraseña inicial</label><div class="password-field"><input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" required minlength="12" maxlength="100" autocomplete="new-password" [(ngModel)]="form.clave" /><button type="button" class="password-toggle" (click)="verClave.set(!verClave())" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()" [title]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'">@if (verClave()) { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12.6 12.6 0 0 1-3.2 4.3M6.2 6.2A12.4 12.4 0 0 0 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 4.3-1"/></svg> } @else { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z"/><circle cx="12" cy="12" r="3"/></svg> }</button></div></div></div>
-        @if (rolConTienda(form.rolCodigo)) { <label for="tiendaNueva">{{form.rolCodigo === 'VITRINA' ? 'Tienda del mostrador' : 'Sede de trabajo'}}</label><select id="tiendaNueva" name="tiendaId" [(ngModel)]="form.tiendaId" required><option [ngValue]="null">Selecciona una tienda</option>@for (tienda of tiendas(); track tienda.id) { <option [ngValue]="tienda.id">{{tienda.nombre}}</option> }</select><p class="hint">{{form.rolCodigo === 'VITRINA' ? 'Cuenta para la pantalla del mostrador: solo podrá ver el catálogo y el stock de esta tienda.' : 'La cuenta quedará vinculada a esta tienda.'}}</p> }
-        @if (error()) { <p class="message error" role="alert">{{error()}}</p> }
-        <div class="state-actions"><button type="button" class="secondary" (click)="cerrarNuevo()" [disabled]="busy()">Cancelar</button><button type="submit" [disabled]="busy() || !f.valid">{{busy() ? 'Guardando…' : 'Guardar trabajador'}}</button></div>
-      </form>
-    </section></div> }
-    <section class="panel accounts-panel"><div class="accounts-head"><div><h2>Personal registrado</h2><p class="hint">Cada trabajador tiene una cuenta de acceso. Se muestran hasta 10 por página.</p></div>
-      <div class="account-search"><label for="buscarCuenta">Buscar trabajador</label><div class="search-controls"><input id="buscarCuenta" name="buscarCuenta" type="text" [(ngModel)]="busqueda" (ngModelChange)="buscar()" placeholder="Nombre o usuario" maxlength="180" /><button type="button" class="clear-search" (click)="limpiarBusqueda()" [disabled]="!busqueda" aria-label="Limpiar búsqueda" title="Limpiar búsqueda"><svg lucideX [size]="16"></svg></button></div></div></div>
-      @if (errorLista()) { <p class="message error" role="alert">{{errorLista()}}</p> }
-      @if (cuentas(); as resultado) {
-        <div class="table-wrap"><table><thead><tr><th>Trabajador</th><th>Usuario</th><th>Rol</th><th>Estado</th>@if (puedeConsultar()) { <th><span class="sr-only">Acciones</span></th> }</tr></thead><tbody>
-          @for (cuenta of resultado.items; track cuenta.id) { <tr><td data-label="Trabajador"><strong class="worker-name"><svg lucideUserRound [size]="16" class="i-lead"></svg>{{cuenta.nombreCompleto}}</strong></td><td data-label="Usuario">&#64;{{cuenta.nombreUsuario}}</td><td data-label="Rol">{{nombreRol(cuenta.rolCodigo)}}</td><td data-label="Estado"><span class="account-state" [class.inactive]="cuenta.estado !== 'ACTIVO'">{{cuenta.estado}}</span></td>@if (puedeConsultar()) { <td class="row-action"><button type="button" class="link-button" (click)="verDetalle(cuenta.id)" [attr.aria-label]="'Ver trabajador ' + cuenta.nombreUsuario">Ver ficha <svg lucideArrowRight [size]="16" class="i-trail"></svg></button></td> }</tr> }
-          @empty { <tr><td [attr.colspan]="puedeConsultar() ? 5 : 4" class="no-results">No se encontraron cuentas.</td></tr> }
-        </tbody></table></div>
-        <div class="accounts-footer"><span>{{resultado.totalElementos}} {{resultado.totalElementos === 1 ? 'trabajador' : 'trabajadores'}} · Página {{resultado.pagina + 1}} de {{totalPaginas(resultado) || 1}}</span>
-        @if (totalPaginas(resultado) > 1) { <nav class="account-pages" aria-label="Páginas de cuentas"><button type="button" (click)="irPagina(resultado.pagina - 1)" [disabled]="listando() || resultado.pagina === 0">Anterior</button>
-          @for (numero of paginasVisibles(totalPaginas(resultado), resultado.pagina); track numero) { <button type="button" [attr.aria-current]="numero === resultado.pagina ? 'page' : null" [attr.aria-label]="'Página ' + (numero + 1)" (click)="irPagina(numero)" [disabled]="listando()">{{numero + 1}}</button> }
-          <button type="button" (click)="irPagina(resultado.pagina + 1)" [disabled]="listando() || resultado.pagina + 1 >= totalPaginas(resultado)">Siguiente</button></nav> }</div>
-      }
-    </section>
-    @if (seleccionId() !== null) { <div class="account-overlay" (click)="cerrarDetalle()">
-      <section class="panel account-detail" role="dialog" aria-modal="true" aria-labelledby="detalleTitulo" (click)="$event.stopPropagation()">
-      @if (detalleCargando()) { <p role="status">Cargando detalle de la cuenta…</p> }
-      @if (errorDetalle()) { <p class="message error" role="alert">{{errorDetalle()}}</p><button type="button" class="secondary" (click)="cerrarDetalle()">Cerrar</button> }
-      @if (detalle(); as cuenta) {
-        <div class="accounts-head"><div><h2 id="detalleTitulo">{{cuenta.nombreCompleto}}</h2><p class="hint">Usuario {{cuenta.nombreUsuario}} · ID #{{cuenta.id}}</p></div>
-          <button type="button" class="clear-search" (click)="cerrarDetalle()" aria-label="Cerrar detalle" title="Cerrar detalle"><svg lucideX [size]="18"></svg></button></div>
-        <div class="detail">
-          <div class="detail-row"><span>Estado</span><strong><span class="account-state" [class.inactive]="cuenta.estado !== 'ACTIVO'">{{cuenta.estado}}</span></strong></div>
-          <div class="detail-row"><span>Rol</span><strong>{{cuenta.rolNombre || nombreRol(cuenta.rolCodigo)}}</strong></div>
-          <div class="detail-row"><span>Tienda</span><strong>{{cuenta.tiendaNombre || 'Sin tienda asignada'}}</strong></div>
-          @if (auth.can('USUARIOS_CREAR')) { <button type="button" class="secondary edit-worker" (click)="abrirEdicion(cuenta.id)" [disabled]="guardandoDatos()">Editar datos del trabajador</button> }
-          @if (editandoDatos()) { <form class="worker-edit" (ngSubmit)="guardarDatos(cuenta.id)" #editor="ngForm"><h3>Datos del trabajador y acceso</h3>
-            <label for="editarNombre">Nombre completo</label><input id="editarNombre" name="editarNombre" [(ngModel)]="datosForm.nombreCompleto" required maxlength="180" />
-            <label for="editarUsuario">Usuario</label><input id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" />
-            <div class="row"><div><label for="editarDocumento">Documento</label><input id="editarDocumento" name="editarDocumento" [(ngModel)]="datosForm.documento" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" /></div><div><label for="editarTelefono">Teléfono</label><input id="editarTelefono" name="editarTelefono" [(ngModel)]="datosForm.telefono" maxlength="30" pattern="[+0-9 -]{6,30}" inputmode="tel" /></div></div>
-            <p class="hint">Si cambias el usuario, sus sesiones abiertas se cerrarán.</p><div class="state-actions"><button type="button" class="secondary" (click)="editandoDatos.set(false)" [disabled]="guardandoDatos()">Cancelar</button><button type="submit" [disabled]="guardandoDatos() || !editor.valid">{{guardandoDatos() ? 'Guardando…' : 'Guardar cambios'}}</button></div>
-          </form> }
-          @if (auth.can('COMPANIA_CONSULTAR') && cuenta.estado === 'ACTIVO' && rolConTienda(cuenta.rolCodigo)) { <div class="store-assignment"><label for="tiendaCuenta">Cambiar sede de trabajo</label><select id="tiendaCuenta" [(ngModel)]="tiendaDetalle"><option [ngValue]="0">Seleccionar tienda</option>@for (tienda of tiendas(); track tienda.id) { <option [ngValue]="tienda.id">{{tienda.nombre}}</option> }</select><button type="button" class="secondary" (click)="asignarTienda(cuenta.id)" [disabled]="!tiendaDetalle || asignandoTienda()">{{asignandoTienda() ? 'Guardando…' : 'Guardar sede'}}</button></div> }
-          <div class="detail-row"><span>Creada</span><strong>{{cuenta.creadoEn | date:'dd/MM/yyyy HH:mm'}}</strong></div>
-          @if (cuenta.ultimoCambioEstado; as ultimo) {
-            <div class="detail-row"><span>Último cambio</span><strong>{{ultimo.estadoNuevo === 'ACTIVO' ? 'Reactivada' : 'Desactivada'}} por {{ultimo.actor}} el {{ultimo.fecha | date:'dd/MM/yyyy HH:mm'}}: {{ultimo.motivo}}</strong></div>
-          }
-        </div>
-        <h3>Permisos vigentes</h3>
-        @if (cuenta.estado !== 'ACTIVO') { <p class="hint">La cuenta está inactiva: no puede ingresar ni usar estos permisos hasta que se reactive.</p> }
-        <ul class="permission-list">@for (permiso of cuenta.permisosEfectivos; track permiso) { <li>{{permiso}}</li> } @empty { <li class="muted">Sin permisos vigentes</li> }</ul>
-        @if (cuenta.excepciones.length) {
-          <h3>Excepciones de la cuenta</h3>
-          <ul class="permission-list">@for (ex of cuenta.excepciones; track ex.codigo) { <li [class.denied]="ex.excepcion === 'DENEGAR'">{{ex.excepcion === 'DENEGAR' ? 'Denegado' : 'Permitido'}}: {{ex.codigo}}</li> }</ul>
-        }
-        @if (puedeCambiarEstado()) {
-          <form class="state-form" (ngSubmit)="confirmando() ? cambiarEstado() : pedirConfirmacion()">
-            <h3>{{cuenta.estado === 'ACTIVO' ? 'Desactivar cuenta' : 'Reactivar cuenta'}}</h3>
-            <p class="hint">{{cuenta.estado === 'ACTIVO' ? 'La persona no podrá ingresar y sus sesiones abiertas se cerrarán. Sus registros y su historial se conservan.' : 'La persona podrá ingresar de nuevo con su rol y permisos vigentes.'}}</p>
-            <label for="motivoEstado">Motivo</label>
-            <textarea id="motivoEstado" name="motivoEstado" required maxlength="500" rows="2" [(ngModel)]="motivo" (ngModelChange)="confirmando.set(false)"></textarea>
-            @if (errorEstado()) { <p class="message error" role="alert">{{errorEstado()}}</p> }
-            @if (confirmando()) { <p class="message warning" role="status">¿Confirmas {{cuenta.estado === 'ACTIVO' ? 'desactivar' : 'reactivar'}} la cuenta {{cuenta.nombreUsuario}}?</p> }
-            <div class="state-actions">
-              @if (confirmando()) { <button type="button" class="secondary" (click)="confirmando.set(false)" [disabled]="cambiando()">Cancelar</button> }
-              <button type="submit" [class.danger]="cuenta.estado === 'ACTIVO'" [disabled]="cambiando() || !motivo.trim()">{{cambiando() ? 'Guardando…' : confirmando() ? 'Sí, confirmar' : (cuenta.estado === 'ACTIVO' ? 'Desactivar' : 'Reactivar')}}</button>
-            </div>
-          </form>
-        }
-        @if (mensajeEstado()) { <p class="message success" role="status">{{mensajeEstado()}}</p> }
-        <h3>Historial de estado</h3>
-        <ol class="state-history">
-          @for (evento of historial(); track $index) { <li><strong>{{evento.estadoAnterior}} <svg lucideArrowRight [size]="14" class="i-inline"></svg> {{evento.estadoNuevo}}</strong><span>{{evento.fecha | date:'dd/MM/yyyy HH:mm'}} · {{evento.actor}}</span><p>{{evento.motivo}}</p></li> }
-          @empty { <li class="muted">Sin cambios de estado registrados.</li> }
-        </ol>
-      }
-      </section>
-    </div> }
-    </div>`,
+  imports: [FormsModule, DatePipe, RouterLink, ModalComponent, LucideX, LucideUserRound, LucideArrowRight, LucideUserPlus,
+    LucideSearch, LucideIdCard, LucideMail, LucidePhone, LucideShieldCheck, LucideKeyRound, LucideStore, LucideHistory,
+    LucideEye, LucideEyeOff, LucideCopy, LucideCircleCheck, LucideTriangleAlert, LucidePencil, LucideWandSparkles,
+    LucideUserCheck, LucideUserX, LucideUsers, LucideLockKeyhole, LucideBadgeCheck],
+  templateUrl: './usuarios.page.html',
   styleUrl: './usuarios.page.css'
 })
 export class UsuariosPage implements OnInit {
@@ -129,49 +80,73 @@ export class UsuariosPage implements OnInit {
   readonly auth = inject(AuthService);
   readonly rolesAsignables = ROLES_ASIGNABLES;
   readonly rolConTienda = rolConTienda;
-  private readonly busquedas = new Subject<{pagina:number; buscar:string}>();
+  readonly tiposDocumento = TIPOS_DOCUMENTO;
+  readonly iconoNuevo = LucideUserPlus;
+  readonly iconoFicha = LucideIdCard;
+  private readonly busquedas = new Subject<{ pagina: number; buscar: string }>();
+
+  // Lista
+  readonly cuentas = signal<PaginaCuentas | null>(null);
+  readonly listando = signal(false);
+  readonly errorLista = signal('');
+  busqueda = '';
+  filtroRol = '';
+  readonly filtroEstado = signal<FiltroEstado>('');
+
+  // Nuevo trabajador
+  readonly nuevoAbierto = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly created = signal<UsuarioCreado | null>(null);
+  readonly verClave = signal(false);
+  readonly claveCopiada = signal(false);
+  form = formularioVacio();
   readonly buscandoDni = signal(false);
   readonly dniEncontrado = signal<PersonaDni | null>(null);
   readonly dniMensaje = signal('');
   /** Últimos valores puestos automáticamente: solo se reemplazan si la persona no los cambió a mano. */
   private autollenado = { nombreCompleto: '', nombreUsuario: '' };
   private readonly consultasDni = new Subject<string>();
-  readonly created = signal<UsuarioCreado | null>(null);
-  readonly cuentas = signal<PaginaCuentas | null>(null);
-  readonly listando = signal(false);
-  readonly errorLista = signal('');
-  readonly detalle = signal<DetalleCuenta | null>(null);
+
+  // Ficha
   readonly seleccionId = signal<number | null>(null);
+  readonly detalle = signal<DetalleCuenta | null>(null);
+  readonly datos = signal<DatosTrabajador | null>(null);
   readonly detalleCargando = signal(false);
-  readonly historial = signal<EventoEstado[]>([]);
   readonly errorDetalle = signal('');
+  readonly historial = signal<EventoEstado[]>([]);
+  readonly pestana = signal<Pestana>('datos');
+  readonly editandoDatos = signal(false);
+  readonly guardandoDatos = signal(false);
+  datosForm = { nombreCompleto: '', nombreUsuario: '', tipoDocumento: 'DNI' as TipoDocumento, documento: '', telefono: '', correo: '' };
+  readonly tiendas = signal<Tienda[]>([]);
+  readonly asignandoTienda = signal(false);
+  tiendaDetalle = 0;
+  // Estado
   readonly errorEstado = signal('');
   readonly mensajeEstado = signal('');
   readonly confirmando = signal(false);
   readonly cambiando = signal(false);
-  readonly verClave = signal(false);
-  readonly nuevoAbierto = signal(false);
-  readonly editandoDatos = signal(false);
-  readonly guardandoDatos = signal(false);
-  datosForm = {nombreCompleto:'', nombreUsuario:'', documento:'', telefono:''};
-  readonly tiendas = signal<Tienda[]>([]);
-  readonly asignandoTienda = signal(false);
-  tiendaDetalle = 0;
-  busqueda = '';
   motivo = '';
-  form = { nombreCompleto: '', nombreUsuario: '', rolCodigo: 'ALMACEN', clave: '', tiendaId: null as number | null, documento:'', telefono:'' };
+  // Restablecer contraseña
+  readonly restableciendo = signal(false);
+  readonly mensajeClave = signal('');
+  readonly errorClave = signal('');
+  claveTemporal = '';
+
+  readonly esPropia = computed(() => this.detalle()?.nombreUsuario?.toLowerCase() === this.auth.username().toLowerCase());
 
   ngOnInit(): void {
     this.iniciarConsultaDni();
     if (this.auth.can('USUARIOS_CREAR') || this.auth.can('COMPANIA_CONSULTAR'))
-      this.http.get<Tienda[]>('/api/v1/ubicaciones').subscribe({next: v => this.tiendas.set(v.filter(t => t.tipo === 'TIENDA'))});
+      this.http.get<Tienda[]>('/api/v1/ubicaciones').subscribe({ next: v => this.tiendas.set(v.filter(t => t.tipo === 'TIENDA')) });
     this.busquedas.pipe(
       debounceTime(250),
       tap(() => { this.listando.set(true); this.errorLista.set(''); }),
-      switchMap(({pagina,buscar}) => {
-        const params = new HttpParams().set('pagina', pagina).set('tamano', 10).set('buscar', buscar);
+      switchMap(({ pagina, buscar }) => {
+        let params = new HttpParams().set('pagina', pagina).set('tamano', 10).set('buscar', buscar);
+        if (this.filtroRol) params = params.set('rol', this.filtroRol);
+        if (this.filtroEstado()) params = params.set('estado', this.filtroEstado());
         return this.http.get<PaginaCuentas>('/api/v1/usuarios', { params }).pipe(catchError(err => {
           this.errorLista.set(apiError(err)); this.listando.set(false); return EMPTY;
         }));
@@ -180,20 +155,51 @@ export class UsuariosPage implements OnInit {
     ).subscribe(resultado => { this.cuentas.set(resultado); this.listando.set(false); });
     this.irPagina(0);
   }
+
   puedeCrear(): boolean { return this.auth.can('USUARIOS_CREAR'); }
   puedeConsultar(): boolean { return this.auth.can('USUARIOS_CONSULTAR'); }
   puedeCambiarEstado(): boolean { return this.auth.can('USUARIOS_DESACTIVAR'); }
+
+  // ---------- Lista ----------
   buscar(): void { this.irPagina(0); }
-  abrirNuevo(): void { this.error.set(''); this.created.set(null); this.limpiarDni(); this.nuevoAbierto.set(true); }
+  limpiarBusqueda(): void { this.busqueda = ''; this.buscar(); }
+  elegirEstado(estado: FiltroEstado): void { this.filtroEstado.set(estado); this.buscar(); }
+  hayFiltros(): boolean { return !!(this.busqueda.trim() || this.filtroRol || this.filtroEstado()); }
+  limpiarFiltros(): void { this.busqueda = ''; this.filtroRol = ''; this.filtroEstado.set(''); this.buscar(); }
+  totalPaginas(resultado: PaginaCuentas): number { return Math.ceil(resultado.totalElementos / 10); }
+  paginasVisibles(total: number, actual: number): number[] {
+    const inicio = Math.max(0, Math.min(actual - 2, total - 5));
+    return Array.from({ length: Math.min(5, total - inicio) }, (_, indice) => inicio + indice);
+  }
+  irPagina(pagina: number): void {
+    if (pagina < 0 || (pagina > 0 && this.cuentas() && pagina >= this.totalPaginas(this.cuentas()!))) return;
+    this.busquedas.next({ pagina, buscar: this.busqueda.trim() });
+  }
+
+  // ---------- Presentación ----------
+  nombreRol(codigo: string): string { return codigo === 'ADMIN' ? 'Administración' : roleName(codigo, codigo); }
+  nombrePermiso(codigo: string): string { return nombrePermiso(codigo); }
+  nombreTipo(tipo: string | null | undefined): string { return TIPOS_DOCUMENTO.find(t => t.valor === tipo)?.nombre ?? 'Documento'; }
+  iniciales(nombre: string): string {
+    const partes = (nombre ?? '').trim().split(/\s+/).filter(Boolean);
+    return ((partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase() || '?';
+  }
+
+  // ---------- Nuevo trabajador ----------
+  abrirNuevo(): void {
+    this.error.set(''); this.created.set(null); this.form = formularioVacio(); this.limpiarDni();
+    this.verClave.set(false); this.claveCopiada.set(false); this.nuevoAbierto.set(true);
+  }
+  cerrarNuevo(): void { if (!this.busy()) { this.nuevoAbierto.set(false); this.error.set(''); this.form.clave = ''; } }
 
   esDni(valor: string | null | undefined): boolean { return /^[0-9]{8}$/.test((valor ?? '').trim()); }
-
-  /** Al completar 8 dígitos se consulta RENIEC; otros documentos (carné de extranjería) se llenan a mano. */
+  /** Al completar 8 dígitos de un DNI se consulta RENIEC; otros documentos se llenan a mano. */
   alEscribirDni(valor: string): void {
     this.dniEncontrado.set(null); this.dniMensaje.set('');
-    if (this.esDni(valor)) this.consultasDni.next(valor.trim());
+    if (this.form.tipoDocumento === 'DNI' && this.esDni(valor)) this.consultasDni.next(valor.trim());
   }
-  buscarDni(): void { if (this.esDni(this.form.documento)) this.consultasDni.next(this.form.documento.trim()); }
+  alCambiarTipo(): void { this.dniEncontrado.set(null); this.dniMensaje.set(''); this.alEscribirDni(this.form.documento); }
+  buscarDni(): void { if (this.form.tipoDocumento === 'DNI' && this.esDni(this.form.documento)) this.consultasDni.next(this.form.documento.trim()); }
 
   private iniciarConsultaDni(): void {
     this.consultasDni.pipe(
@@ -212,45 +218,112 @@ export class UsuariosPage implements OnInit {
         this.form.nombreUsuario = this.autollenado.nombreUsuario = persona.usuarioSugerido;
     });
   }
-
   private mensajeDni(err: unknown): string {
     const body = (err as { error?: { error?: string } })?.error;
     if (typeof body?.error === 'string' && body.error.trim()) return body.error;
     return apiError(err);
   }
-
   private limpiarDni(): void {
     this.buscandoDni.set(false); this.dniEncontrado.set(null); this.dniMensaje.set('');
     this.autollenado = { nombreCompleto: '', nombreUsuario: '' };
   }
-  cerrarNuevo(): void { if (!this.busy()) { this.nuevoAbierto.set(false); this.error.set(''); this.form.clave = ''; } }
 
+  generarClaveNueva(): void { this.form.clave = generarClave(); this.verClave.set(true); this.claveCopiada.set(false); }
+  copiarClave(clave: string): void {
+    navigator.clipboard?.writeText(clave).then(() => this.claveCopiada.set(true), () => this.claveCopiada.set(false));
+  }
+
+  guardar(): void {
+    this.created.set(null); this.error.set('');
+    if (!this.form.nombreCompleto.trim() || !this.form.nombreUsuario.trim() || this.form.clave.length < 12) {
+      this.error.set('Completa los datos y usa una contraseña de al menos 12 caracteres.'); return;
+    }
+    if (this.form.tipoDocumento === 'DNI' && this.form.documento.trim() && !this.esDni(this.form.documento)) {
+      this.error.set('El DNI debe tener 8 dígitos.'); return;
+    }
+    if (rolConTienda(this.form.rolCodigo) && !this.form.tiendaId) { this.error.set('Selecciona la sede de trabajo.'); return; }
+    this.busy.set(true);
+    const tiendaId = rolConTienda(this.form.rolCodigo) ? this.form.tiendaId : null;
+    const tipoDocumento = this.form.documento.trim() ? this.form.tipoDocumento : null;
+    this.http.post<UsuarioCreado>('/api/v1/usuarios', { ...this.form, tiendaId, tipoDocumento }).subscribe({
+      next: value => {
+        this.created.set(value); this.form.clave = ''; this.busy.set(false); this.nuevoAbierto.set(false);
+        this.busqueda = ''; this.irPagina(0);
+      },
+      error: err => { this.error.set(apiError(err)); this.busy.set(false); }
+    });
+  }
+
+  // ---------- Ficha ----------
   verDetalle(id: number): void {
-    this.editandoDatos.set(false);
-    this.seleccionId.set(id); this.detalle.set(null); this.historial.set([]); this.detalleCargando.set(true);
+    this.editandoDatos.set(false); this.pestana.set('datos');
+    this.seleccionId.set(id); this.detalle.set(null); this.datos.set(null); this.historial.set([]); this.detalleCargando.set(true);
     this.errorDetalle.set(''); this.errorEstado.set(''); this.mensajeEstado.set('');
+    this.mensajeClave.set(''); this.errorClave.set(''); this.claveTemporal = '';
     this.motivo = ''; this.confirmando.set(false);
     this.http.get<DetalleCuenta>(`/api/v1/usuarios/${id}`).subscribe({
-      next: cuenta => { if (this.seleccionId() !== id) return; this.detalleCargando.set(false); this.detalle.set(cuenta); this.tiendaDetalle = 0; this.cargarHistorial(id); },
+      next: cuenta => {
+        if (this.seleccionId() !== id) return;
+        this.detalleCargando.set(false); this.detalle.set(cuenta); this.tiendaDetalle = 0;
+        this.cargarHistorial(id); this.cargarDatos(id);
+      },
       error: err => { if (this.seleccionId() !== id) return; this.detalleCargando.set(false); this.errorDetalle.set(apiError(err)); }
     });
   }
+  private cargarDatos(id: number): void {
+    this.http.get<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`).subscribe({
+      next: datos => { if (this.seleccionId() === id) this.datos.set(datos); },
+      error: () => { /* Los datos de contacto son complementarios: la ficha sigue disponible. */ }
+    });
+  }
+  private cargarHistorial(id: number): void {
+    this.http.get<EventoEstado[]>(`/api/v1/usuarios/${id}/estado/historial`).subscribe({
+      next: eventos => this.historial.set(eventos),
+      error: err => this.errorDetalle.set(apiError(err))
+    });
+  }
+  @HostListener('document:keydown.escape') cerrarDetalle(): void {
+    this.cerrarNuevo(); this.seleccionId.set(null); this.detalle.set(null); this.datos.set(null);
+    this.historial.set([]); this.confirmando.set(false);
+  }
+
   abrirEdicion(id: number): void {
+    const d = this.datos();
+    const llenar = (x: DatosTrabajador) => {
+      this.datosForm = { nombreCompleto: x.nombreCompleto, nombreUsuario: x.nombreUsuario,
+        tipoDocumento: (x.tipoDocumento as TipoDocumento) ?? 'DNI', documento: x.documento ?? '',
+        telefono: x.telefono ?? '', correo: x.correo ?? '' };
+      this.editandoDatos.set(true);
+    };
+    if (d) { llenar(d); return; }
     this.errorDetalle.set('');
     this.http.get<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`).subscribe({
-      next: datos => { if (this.seleccionId() !== id) return; this.datosForm={nombreCompleto:datos.nombreCompleto,nombreUsuario:datos.nombreUsuario,documento:datos.documento ?? '',telefono:datos.telefono ?? ''}; this.editandoDatos.set(true); },
+      next: x => { if (this.seleccionId() === id) { this.datos.set(x); llenar(x); } },
       error: err => this.errorDetalle.set(apiError(err))
     });
   }
   guardarDatos(id: number): void {
     if (this.guardandoDatos()) return;
+    if (this.datosForm.tipoDocumento === 'DNI' && this.datosForm.documento.trim() && !this.esDni(this.datosForm.documento)) {
+      this.errorDetalle.set('El DNI debe tener 8 dígitos.'); return;
+    }
     this.guardandoDatos.set(true); this.errorDetalle.set('');
-    this.http.put(`/api/v1/usuarios/${id}/datos`,this.datosForm).subscribe({
+    const tipoDocumento = this.datosForm.documento.trim() ? this.datosForm.tipoDocumento : null;
+    this.http.put(`/api/v1/usuarios/${id}/datos`, { ...this.datosForm, tipoDocumento }).subscribe({
       next: () => { this.guardandoDatos.set(false); this.editandoDatos.set(false); this.verDetalle(id); this.irPagina(this.cuentas()?.pagina ?? 0); },
       error: err => { this.guardandoDatos.set(false); this.errorDetalle.set(apiError(err)); }
     });
   }
-  @HostListener('document:keydown.escape') cerrarDetalle(): void { this.cerrarNuevo(); this.seleccionId.set(null); this.detalle.set(null); this.historial.set([]); this.confirmando.set(false); }
+  asignarTienda(id: number): void {
+    if (!this.tiendaDetalle || this.asignandoTienda()) return;
+    this.asignandoTienda.set(true); this.errorDetalle.set('');
+    this.http.put(`/api/v1/usuarios/${id}/tienda`, { tiendaId: this.tiendaDetalle }).subscribe({
+      next: () => { this.asignandoTienda.set(false); this.verDetalle(id); this.irPagina(this.cuentas()?.pagina ?? 0); },
+      error: err => { this.asignandoTienda.set(false); this.errorDetalle.set(apiError(err)); }
+    });
+  }
+
+  // ---------- Estado ----------
   pedirConfirmacion(): void {
     this.errorEstado.set('');
     if (!this.motivo.trim()) { this.errorEstado.set('Escribe el motivo del cambio.'); return; }
@@ -271,47 +344,21 @@ export class UsuariosPage implements OnInit {
       error: err => { this.errorEstado.set(apiError(err)); this.cambiando.set(false); this.confirmando.set(false); }
     });
   }
-  private cargarHistorial(id: number): void {
-    this.http.get<EventoEstado[]>(`/api/v1/usuarios/${id}/estado/historial`).subscribe({
-      next: eventos => this.historial.set(eventos),
-      error: err => this.errorDetalle.set(apiError(err))
-    });
-  }
-  asignarTienda(id: number): void {
-    if (!this.tiendaDetalle || this.asignandoTienda()) return;
-    this.asignandoTienda.set(true); this.errorDetalle.set('');
-    this.http.put(`/api/v1/usuarios/${id}/tienda`, {tiendaId: this.tiendaDetalle}).subscribe({
-      next: () => { this.asignandoTienda.set(false); this.verDetalle(id); this.irPagina(this.cuentas()?.pagina ?? 0); },
-      error: err => { this.asignandoTienda.set(false); this.errorDetalle.set(apiError(err)); }
-    });
-  }
-  limpiarBusqueda(): void { this.busqueda = ''; this.buscar(); }
-  nombreRol(codigo: string): string {
-    return codigo === 'ADMIN' ? 'Administración' : roleName(codigo, codigo);
-  }
-  totalPaginas(resultado: PaginaCuentas): number { return Math.ceil(resultado.totalElementos / 10); }
-  paginasVisibles(total: number, actual: number): number[] {
-    const inicio = Math.max(0, Math.min(actual - 2, total - 5));
-    return Array.from({ length: Math.min(5, total - inicio) }, (_, indice) => inicio + indice);
-  }
-  irPagina(pagina: number): void {
-    if (pagina < 0 || (pagina > 0 && this.cuentas() && pagina >= this.totalPaginas(this.cuentas()!))) return;
-    this.busquedas.next({pagina, buscar:this.busqueda.trim()});
-  }
 
-  guardar(): void {
-    this.created.set(null); this.error.set('');
-    if (!this.form.nombreCompleto.trim() || !this.form.nombreUsuario.trim() || this.form.clave.length < 12) {
-      this.error.set('Completa los datos y usa una contraseña de al menos 12 caracteres.'); return;
-    }
-    if (rolConTienda(this.form.rolCodigo) && !this.form.tiendaId) {
-      this.error.set('Selecciona la sede de trabajo.'); return;
-    }
-    this.busy.set(true);
-    const tiendaId = rolConTienda(this.form.rolCodigo) ? this.form.tiendaId : null;
-    this.http.post<UsuarioCreado>('/api/v1/usuarios', {...this.form, tiendaId}).subscribe({
-      next: value => { this.created.set(value); this.form.clave = ''; this.busy.set(false); this.nuevoAbierto.set(false); this.busqueda = ''; this.irPagina(0); },
-      error: err => { this.error.set(apiError(err)); this.busy.set(false); }
+  // ---------- Restablecer contraseña ----------
+  generarClaveTemporal(): void { this.claveTemporal = generarClave(); this.claveCopiada.set(false); this.errorClave.set(''); }
+  restablecerClave(): void {
+    const cuenta = this.detalle();
+    if (!cuenta || this.restableciendo()) return;
+    if (this.claveTemporal.length < 12) { this.errorClave.set('Usa una contraseña de al menos 12 caracteres.'); return; }
+    this.restableciendo.set(true); this.errorClave.set(''); this.mensajeClave.set('');
+    this.http.put(`/api/v1/usuarios/${cuenta.id}/clave`, { clave: this.claveTemporal }).subscribe({
+      next: () => {
+        this.restableciendo.set(false);
+        this.mensajeClave.set(`Contraseña temporal asignada. Entrégasela a ${cuenta.nombreCompleto}: al ingresar deberá cambiarla.`);
+        this.cargarDatos(cuenta.id);
+      },
+      error: err => { this.restableciendo.set(false); this.errorClave.set(apiError(err)); }
     });
   }
 }

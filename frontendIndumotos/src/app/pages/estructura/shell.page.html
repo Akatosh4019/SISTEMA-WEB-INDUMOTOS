@@ -65,9 +65,15 @@
 
     <main class="content" [class.content-llegadas]="isLlegadas()">
       @if (logoutError()) { <p class="shell-alert" role="alert">{{ logoutError() }}</p> }
+      @if (debeCambiarClave()) {
+        <div class="password-notice" role="alert">
+          <span><strong>Cambia tu contraseña.</strong> Estás usando la que te entregó Administración; por seguridad, crea una propia.</span>
+          <button type="button" (click)="cambiarClaveAhora()">Cambiar ahora</button>
+        </div>
+      }
       <router-outlet />
     </main>
   </div>
 
-  @if (profileOpen()) { <app-perfil-modal (cerrar)="profileOpen.set(false)" /> }
+  @if (profileOpen()) { <app-perfil-modal [iniciarCambioClave]="cambioClaveAlAbrir()" (cerrar)="cerrarPerfil()" /> }
 </div>

@@ -11,6 +11,8 @@ const detalle = (estado: string): DetalleCuenta => ({
   permisosEfectivos: ['FICHAS_REGISTRAR'], excepciones: [{ codigo: 'FICHAS_EDITAR', porRol: true, excepcion: 'DENEGAR', permitido: false }],
   ultimoCambioEstado: null
 });
+const datos = { nombreCompleto: 'Miguel Rojas', nombreUsuario: 'miguel', tipoDocumento: 'DNI', documento: '75711318',
+  telefono: '987654321', correo: 'miguel@indumotos.pe', creadoPor: 'admin', debeCambiarClave: false };
 
 describe('HU-16 y HU-17: cuentas', () => {
   function crear(permisos: string[]) {
@@ -35,6 +37,7 @@ describe('HU-16 y HU-17: cuentas', () => {
     expect(dialog.textContent).toContain('Cargando detalle');
     http.expectOne('/api/v1/usuarios/2').flush(detalle('ACTIVO'));
     http.expectOne('/api/v1/usuarios/2/estado/historial').flush([]);
+    http.expectOne('/api/v1/usuarios/2/datos').flush(datos);
     fixture.detectChanges();
     expect(dialog.textContent).toContain('Miguel Rojas');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -48,11 +51,21 @@ describe('HU-16 y HU-17: cuentas', () => {
     page.verDetalle(2);
     http.expectOne('/api/v1/usuarios/2').flush(detalle('ACTIVO'));
     http.expectOne('/api/v1/usuarios/2/estado/historial').flush([]);
+    http.expectOne('/api/v1/usuarios/2/datos').flush(datos);
     fixture.detectChanges();
-    const texto = fixture.nativeElement.textContent as string;
-    expect(texto).toContain('FICHAS_REGISTRAR');
-    expect(texto).toContain('Denegado: FICHAS_EDITAR');
-    expect(texto).not.toContain('Datos del trabajador');
+    const ficha = fixture.nativeElement.textContent as string;
+    expect(ficha).toContain('75711318');
+    expect(ficha).toContain('miguel@indumotos.pe');
+    expect(ficha).toContain('por @admin');
+    expect(ficha).not.toContain('Datos del trabajador');
+    expect(ficha).not.toContain('Editar datos');
+
+    page.pestana.set('accesos');
+    fixture.detectChanges();
+    const accesos = fixture.nativeElement.textContent as string;
+    expect(accesos).toContain('Registrar fichas');
+    expect(accesos).toContain('FICHAS_REGISTRAR');
+    expect(accesos).toContain('Denegado: FICHAS_EDITAR');
 
     page.pedirConfirmacion();
     expect(page.errorEstado()).toBe('Escribe el motivo del cambio.');

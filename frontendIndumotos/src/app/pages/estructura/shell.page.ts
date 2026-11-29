@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -94,9 +95,21 @@ export class ShellPage {
     return items.find(i => i.route !== '/app' && path.startsWith(i.route))?.label ?? 'Inicio';
   });
 
+  /** La cuenta usa una contraseña entregada por Administración y debe cambiarla. */
+  readonly debeCambiarClave = signal(false);
+  readonly cambioClaveAlAbrir = signal(false);
+  private readonly http = inject(HttpClient);
+
   constructor() {
     this.auth.loadAccess().subscribe({ error: () => { /* El interceptor gestiona 401. */ } });
+    this.http.get<{ debeCambiarClave?: boolean }>('/api/v1/auth/perfil').subscribe({
+      next: perfil => this.debeCambiarClave.set(!!perfil.debeCambiarClave),
+      error: () => { /* Aviso opcional: no bloquea el uso del sistema. */ }
+    });
   }
+
+  cambiarClaveAhora(): void { this.cambioClaveAlAbrir.set(true); this.abrirPerfil(); }
+  cerrarPerfil(): void { this.profileOpen.set(false); this.cambioClaveAlAbrir.set(false); }
 
   private visible(item: NavItem): boolean {
     return item.permissions.length === 0 || item.permissions.some(p => this.auth.can(p));
