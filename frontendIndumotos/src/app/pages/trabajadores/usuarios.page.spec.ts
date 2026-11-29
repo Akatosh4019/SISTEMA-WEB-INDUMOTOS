@@ -46,11 +46,11 @@ describe('UsuariosPage', () => {
     const opciones=[...fixture.nativeElement.querySelectorAll('#rol option')].map((o: HTMLOptionElement)=>o.textContent!.trim());
     expect(opciones).toEqual(['Almacén','Comercial','Supervisor de tienda']);
     await fixture.whenStable();
-    page.form={tipoDocumento:'DNI',documento:'27427864',nombreCompleto:'Ana Lima',nombreUsuario:'ana',telefono:'',correo:'',rolCodigo:'COMERCIAL',tiendaId:null,clave:'ClaveTemporal123',sedes:[],sedePrincipalId:null};
+    page.form={tipoDocumento:'DNI',documento:'27427864',nombreCompleto:'Ana Lima',nombreUsuario:'ana',telefono:'',correo:'',rolCodigo:'COMERCIAL',tiendaId:null,clave:'Clave-Temporal123',sedes:[],sedePrincipalId:null};
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#sedesNuevo')).not.toBeNull();
     page.guardar();
-    expect(page.error()).toContain('sede');
+    expect(page.error()).toContain('tienda donde trabaja');
     page.form.tiendaId=4;
     page.guardar();
     const request=http.expectOne('/api/v1/usuarios');
@@ -60,5 +60,32 @@ describe('UsuariosPage', () => {
     http.expectOne(req=>req.url==='/api/v1/usuarios').flush({items:[],pagina:0,tamano:10,totalElementos:0});
     http.expectOne('/api/v1/solicitudes-acceso').flush([]);
     http.verify();
+  });
+
+  it('restablece la contraseña solo si cumple la política y tras confirmar', () => {
+    TestBed.configureTestingModule({imports:[UsuariosPage],providers:[provideHttpClient(),provideHttpClientTesting()]});
+    TestBed.inject(AuthService).access.set({usuarioId:1,nombreUsuario:'admin',rolCodigo:'ADMIN',permisos:[{codigo:'USUARIOS_CREAR',permitido:true}]});
+    const page=TestBed.createComponent(UsuariosPage).componentInstance;
+    const http=TestBed.inject(HttpTestingController);
+    page.detalle.set({id:7,nombreCompleto:'Jorge Flores',nombreUsuario:'jflores',rolCodigo:'ENSAMBLAJE',rolNombre:'Ensamblaje',estado:'ACTIVO',
+      tiendaNombre:null,creadoEn:'',actualizadoEn:'',permisosEfectivos:[],excepciones:[],ultimoCambioEstado:null});
+    page.claveTemporal='Indumotos2026'; page.alEscribirTemporal();
+    page.restablecerClave();
+    expect(page.errorClave()).toContain('no cumple');
+    expect(page.reglasDe(page.claveTemporal).find(r=>r.clave==='simbolo')?.ok).toBe(false);
+    page.generarClaveTemporal();
+    expect(page.reglasCumplidas()).toBe(page.reglasTemporal().length); // cumple todas, incluida la de datos personales
+    expect(page.verTemporal()).toBe(true);
+    page.restablecerClave();
+    expect(page.confirmandoClave()).toBe(true); // primer clic: pide confirmar
+    http.expectNone('/api/v1/usuarios/7/clave');
+    const temporal=page.claveTemporal;
+    page.restablecerClave();
+    const req=http.expectOne('/api/v1/usuarios/7/clave');
+    expect(req.request.body).toEqual({clave:temporal});
+    req.flush(null,{status:204,statusText:'No Content'});
+    expect(page.mensajeClave()).toContain('deberá cambiarla');
+    expect(page.claveTemporal).toBe('');
+    expect(page.esCompartida('VITRINA')).toBe(true);
   });
 });

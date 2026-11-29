@@ -38,10 +38,10 @@ const NAV: NavSection[] = [
     ]
   },
   {
-    title: 'Comercial',
+    title: 'Ventas',
     items: [
-      { label: 'Buscar motos', route: '/app/buscar-motos', icon: LucideBike, permissions: ['COMERCIAL_BUSCAR'] },
-      { label: 'Solicitudes de venta', route: '/app/mis-solicitudes', icon: LucideClipboardList,
+      { label: 'Buscar motos', route: '/app/ventas/buscar', icon: LucideBike, permissions: ['COMERCIAL_BUSCAR'] },
+      { label: 'Solicitudes de venta', route: '/app/ventas/solicitudes', icon: LucideClipboardList,
         permissions: ['VENTA_SOLICITAR', 'VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] }
     ]
   },
@@ -79,7 +79,7 @@ const NAV: NavSection[] = [
   styleUrl: './shell.page.css'
 })
 export class ShellPage {
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   readonly menuOpen = signal(false);
@@ -119,7 +119,11 @@ export class ShellPage {
 
   /** La cuenta usa una contraseña entregada por Administración y debe cambiarla. */
   readonly debeCambiarClave = signal(false);
-  readonly cambioClaveAlAbrir = signal(false);
+  /** La sede de la cuenta no cumple la regla de su rol (PoliticaSedes); Vitrina no muestra avisos. */
+  readonly avisoSede = computed(() => {
+    const acceso = this.auth.access();
+    return acceso && acceso.modo !== 'PANTALLA' ? acceso.avisoSede ?? null : null;
+  });
   private readonly http = inject(HttpClient);
 
   constructor() {
@@ -138,8 +142,7 @@ export class ShellPage {
     });
   }
 
-  cambiarClaveAhora(): void { this.cambioClaveAlAbrir.set(true); this.abrirPerfil(); }
-  cerrarPerfil(): void { this.profileOpen.set(false); this.cambioClaveAlAbrir.set(false); }
+  cerrarPerfil(): void { this.profileOpen.set(false); }
 
   private visible(item: NavItem): boolean {
     return item.permissions.length === 0 || item.permissions.some(p => this.auth.can(p));

@@ -1,0 +1,30 @@
+import { documentoEnmascarado, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
+
+describe('perfil-rol', () => {
+  it('toma las iniciales del nombre, no del usuario', () => {
+    expect(iniciales('Administrador inicial', 'admin')).toBe('AI');
+    expect(iniciales('María Ramos Quispe')).toBe('MR');
+    expect(iniciales('', 'admin')).toBe('AD');
+  });
+
+  it('enmascara el documento dejando los últimos 4 caracteres', () => {
+    expect(documentoEnmascarado('45871236')).toBe('••••1236');
+    expect(documentoEnmascarado(null)).toBeNull();
+  });
+
+  it('normaliza celulares peruanos igual que la API', () => {
+    for (const ok of ['987654321', '987 654 321', '+51 987 654 321', '51987654321']) expect(normalizarCelular(ok)).toBe('987 654 321');
+    for (const malo of ['98765', '887654321', '9876543210', '01 4567890', '']) expect(normalizarCelular(malo)).toBeNull();
+  });
+
+  it('solo Administración edita todos sus datos y cada rol muestra dónde trabaja', () => {
+    expect(perfilDeRol('ADMIN', null)).toEqual({ compartida: false, editaTodo: true, alcance: { etiqueta: 'Alcance', valor: 'Todas las sedes' } });
+    for (const rol of ['ALMACEN', 'INVENTARIOS', 'COMERCIAL', 'FACTURACION', 'ENSAMBLAJE', 'VITRINA'])
+      expect(perfilDeRol(rol, 'Tienda Puruchuco').editaTodo).toBe(false);
+    expect(perfilDeRol('COMERCIAL', 'Tienda Puruchuco').alcance).toEqual({ etiqueta: 'Tienda', valor: 'Tienda Puruchuco' });
+    expect(perfilDeRol('FACTURACION', null).alcance?.aviso).toBeTruthy();
+    // En los roles de área el área es el mismo rol: no se repite.
+    for (const rol of ['ALMACEN', 'INVENTARIOS', 'ENSAMBLAJE', 'SUPERVISOR']) expect(perfilDeRol(rol, null).alcance).toBeNull();
+    expect(perfilDeRol('VITRINA', 'Tienda Puruchuco').compartida).toBe(true);
+  });
+});

@@ -9,6 +9,8 @@ export interface AccessProfile {
   permisos: { codigo: string; permitido: boolean }[];
   /** Lo decide el backend: PANTALLA (Vitrina, sin aviso de inactividad) o TRABAJADOR. */
   modo?: 'PANTALLA' | 'TRABAJADOR';
+  /** Motivo por el que la sede de la cuenta no cumple la regla de su rol (null si la cumple). */
+  avisoSede?: string | null;
 }
 
 interface LoginResponse {

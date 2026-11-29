@@ -49,6 +49,7 @@
 
 /* ---------- Formulario ---------- */
 .form-panel { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: var(--im-space-10) var(--im-space-8); }
+.login-theme { position: absolute; top: var(--im-space-5); right: var(--im-space-5); }
 .form-wrap { width: min(100%, 420px); }
 .mobile-brand { display: none; color: var(--im-ink); margin-bottom: var(--im-space-10); }
 

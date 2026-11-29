@@ -76,13 +76,12 @@
 
     <main class="content" [class.content-llegadas]="isLlegadas()">
       @if (logoutError()) { <p class="shell-alert" role="alert">{{ logoutError() }}</p> }
-      @if (debeCambiarClave()) {
-        <div class="password-notice" role="alert">
-          <span><strong>Cambia tu contraseña.</strong> Estás usando la que te entregó Administración; por seguridad, crea una propia.</span>
-          <button type="button" (click)="cambiarClaveAhora()">Cambiar ahora</button>
+      @if (avisoSede(); as aviso) {
+        <div class="password-notice" role="status" [title]="aviso">
+          <span><strong>Tu sede necesita revisión.</strong> Pide a Administración que te asigne la sede donde trabajas; mientras tanto, las bandejas de tu equipo se verán vacías.</span>
         </div>
       }
-      <router-outlet />
+      @if (!debeCambiarClave()) { <router-outlet /> }
     </main>
   </div>
 
@@ -96,5 +95,7 @@
       </div>
     </app-modal>
   }
-  @if (profileOpen()) { <app-perfil-modal [iniciarCambioClave]="cambioClaveAlAbrir()" (cerrar)="cerrarPerfil()" /> }
+  <!-- Contraseña inicial o temporal: la ventana "Crea tu contraseña" es obligatoria y no se puede cerrar. -->
+  @if (debeCambiarClave()) { <app-perfil-modal [obligatorio]="true" /> }
+  @else if (profileOpen()) { <app-perfil-modal (cerrar)="cerrarPerfil()" /> }
 </div>
