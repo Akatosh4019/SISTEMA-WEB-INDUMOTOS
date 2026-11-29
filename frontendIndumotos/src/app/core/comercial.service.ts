@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-export interface MotoComercial { id:number; marca:string; modelo:string; color:string; chasis:string; numeroMotor:string; dua:string; itemDua:string; ubicacion:string|null; preparacion:string; disponibilidad:string; motivo:string; puedeSolicitar:boolean; actualizadoEn:string|null; }
+export interface MotoComercial { id:number; marca:string; modelo:string; color:string; chasis:string; numeroMotor:string; dua:string; itemDua:string; ubicacion:string|null; preparacion:string; disponibilidad:string; motivo:string; puedeSolicitar:boolean; solicitudPropiaActiva:boolean; actualizadoEn:string|null; }
 export interface PaginaComercial<T> {items:T[];pagina:number;totalElementos:number;}
 export interface SolicitudVenta {id:number;motocicletaId:number;solicitante:string;responsable:string|null;estado:string;requiereArmado:boolean;observacion:string;creadaEn:string;actualizadaEn:string;moto:MotoComercial;}
 export interface EventoVenta {estado:string;motivo:string;actor:string;fecha:string;}

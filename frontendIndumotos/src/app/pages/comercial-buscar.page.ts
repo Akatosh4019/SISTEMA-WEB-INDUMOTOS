@@ -29,6 +29,6 @@ export class ComercialBuscarPage {
  abrir(m:MotoComercial,solicitar=false){this.seleccion.set(m);this.solicitando.set(solicitar);this.errorDetalle.set('');this.requiereArmado=false;this.observacion='';}
  @HostListener('document:keydown.escape') cerrar(){if(!this.enviando())this.seleccion.set(null);}
  async copiar(m:MotoComercial){try{await navigator.clipboard.writeText(datosMoto(m));this.aviso.set('Datos de la motocicleta copiados.');}catch{this.errorDetalle.set('No se pudo copiar. Puedes seleccionar los datos del detalle.');}}
- enviar(){const m=this.seleccion();if(!m||!m.puedeSolicitar||this.enviando())return;this.enviando.set(true);this.errorDetalle.set('');
+ enviar(){const m=this.seleccion();if(!m||!m.puedeSolicitar||m.solicitudPropiaActiva||this.enviando())return;this.enviando.set(true);this.errorDetalle.set('');
  this.api.crear(m.id,this.requiereArmado,this.observacion.trim()).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:s=>{this.enviando.set(false);this.seleccion.set(null);this.aviso.set(`Solicitud #${s.id} enviada. Puedes seguirla en Mis solicitudes.`);this.buscar(this.resultado()?.pagina??0);},error:e=>{this.enviando.set(false);this.errorDetalle.set(apiError(e));this.buscar(this.resultado()?.pagina??0);}});}
 }

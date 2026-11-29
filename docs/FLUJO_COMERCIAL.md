@@ -1,23 +1,29 @@
-# Búsqueda y solicitudes de venta
+# Solicitudes de venta y disponibilidad
 
-Comercial consulta el inventario real mediante Buscar motocicletas. Puede combinar marca, modelo y color o buscar por chasis completo o sus cuatro últimos caracteres. La búsqueda no reserva unidades.
+La migración V36 incorpora solicitudes de venta vinculadas a motocicletas existentes, historial y eventos de preparación. No duplica fichas ni modifica migraciones oficiales anteriores.
 
-Cada resultado separa ubicación, preparación y disponibilidad. Sin confirmar indica que no existe un registro de preparación; no se supone que una moto está armada solo porque está en tienda. Vendida tampoco confirma una entrega al cliente.
+## Acceso
 
-Ver detalle muestra motor, DUA e ítem y permite copiar los datos ordenados. Solicitar para venta vuelve a validar la unidad en el servidor y crea un compromiso exclusivo. La solicitud no es un pago, una venta ni una separación con adelanto.
+COMERCIAL_BUSCAR permite opciones y búsqueda. VENTA_SOLICITAR permite crear y consultar o cancelar solicitudes propias. VENTA_ATENDER corresponde inicialmente a Administración y Facturación. PREPARACION_ACTUALIZAR corresponde inicialmente a Administración, Almacén, Ensamblaje e Inventarios. Los permisos efectivos se siguen verificando en el servidor y admiten las reglas existentes de excepciones.
 
-Mis solicitudes permite consultar solo los pedidos propios y su historial. Una pendiente se cancela con motivo y confirmación. En atención se solicita cancelación; el compromiso se mantiene hasta que el responsable acepta o decide continuar con motivo. La bandeja del equipo está reservada a quienes atienden ventas o registran preparación.
+La bandeja del equipo requiere atención o preparación. Conocer un identificador de otra solicitud no concede acceso al vendedor. La preparación puede ser registrada por el equipo autorizado, sin asumir que un nombre de usuario corresponde a un cargo fijo.
 
-Atención de ventas permite iniciar atención, rechazar y responder cancelaciones. El personal autorizado registra preparación por unidad: en caja, en espera, en ensamblaje o armada. Cada cambio conserva actor, motivo y fecha. Registrar venta realizada exige los permisos de ventas y tienda y las referencias de pago, comprobante e importe. Se reutilizan las validaciones existentes del backend. El sistema no cobra ni emite comprobantes.
+## Reglas
 
-Reposición de tienda y Seguimiento de reposición conservan el recorrido anterior por modelos y cantidades. Son diferentes de una solicitud de venta sobre una unidad concreta.
+Buscar consulta marca, modelo y color de las motos registradas. Chasis admite coincidencia completa o los últimos cuatro caracteres. Se exige al menos un filtro y se pagina en grupos de diez.
 
-## Comprobación
+Crear solicita una moto concreta sin reservarla ni cambiar su disponibilidad, preparación, ubicación o stock. Se comprueba su disponibilidad al enviar. Un índice único por moto y solicitante evita solicitudes activas duplicadas del mismo vendedor. Otro vendedor puede solicitar la misma moto. Después de cancelar, el solicitante puede enviar una nueva solicitud.
 
-La búsqueda no carga todo el inventario al abrirse. Las listas tienen páginas de diez resultados. Las solicitudes se actualizan cada quince segundos mientras no haya un detalle abierto. El detalle se vuelve a consultar al abrirlo para mostrar el estado vigente. Los errores se muestran sin perder lo escrito. Los modales admiten Escape, control de foco y regreso al botón de origen. Se reutilizan el logo y las variables de tema claro y oscuro.
+PENDIENTE puede pasar a EN_ATENCION, CANCELADA o RECHAZADA. El solicitante puede cancelar una pendiente con motivo. En atención solo puede pedir CANCELACION_SOLICITADA; el equipo acepta y cancela o continúa con motivo. No se borra el historial ni se altera una venta por cancelar un pedido.
 
-Pruebas automatizadas: búsqueda solamente por chasis; bloqueo de unidades vendidas en la interfaz; creación y actualización de resultados; conflicto de disponibilidad; cancelación con motivo y consulta propia. Las pruebas del servidor verifican los permisos y la exclusividad real de la unidad en PostgreSQL.
+La preparación se registra por unidad y conserva responsable, motivo y fecha. No se deduce a partir de una ubicación. Los registros antiguos sin evento se devuelven como SIN_CONFIRMAR.
 
-## Alcance pendiente de acuerdo
+La venta reutiliza VentasService: tienda autorizada, referencias de pago y comprobante, importe positivo, moto físicamente en esa tienda, sin tránsito, bloqueo, diferencia pendiente ni venta anterior. Registrar la venta marca VENDIDA únicamente la solicitud atendida y rechaza las otras solicitudes activas de esa unidad con un motivo explícito, dentro de la misma transacción. Se vuelve a validar y bloquear la moto para evitar una venta doble. El pago y la emisión del comprobante son externos.
 
-El compromiso no tiene vencimiento automático. Su cancelación o rechazo lo libera; no define una separación comercial con adelanto. No se registran clientes, cobros, trámites de SUNAT, entrega final o un historial general de mantenimientos. Los nombres de trabajadores no determinan los permisos. La asignación de funciones reales se revisa con el equipo y la empresa.
+No se reserva una moto por enviar, atender o cancelar una solicitud. Solo los responsables autorizados registran la preparación o venta. La entrega final al cliente no forma parte de este cambio. Una moto vendida puede permanecer físicamente en tienda y no se afirma que haya sido entregada.
+
+## Pruebas
+
+ComercialPostgresTest crea un esquema temporal independiente, ejecuta todas las migraciones y comprueba filtros, duplicados, inventario sin alteraciones, privacidad, cancelaciones, preparación y venta. Las operaciones de cada caso se revierten y el esquema temporal se elimina al finalizar. Usa COMERCIAL_TEST_DB_URL, COMERCIAL_TEST_DB_USER y COMERCIAL_TEST_DB_PASSWORD de un PostgreSQL local de pruebas; no contiene credenciales.
+
+También se comprobó el recorrido HTTP con una unidad ficticia de la demo: envío y cancelación. No se registró una venta sobre datos reales durante esa comprobación.
