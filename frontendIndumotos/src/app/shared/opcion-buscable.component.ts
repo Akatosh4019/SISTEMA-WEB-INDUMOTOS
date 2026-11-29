@@ -8,13 +8,14 @@ let siguienteId = 0;
   template: `
     <label [for]="id">{{label}}</label>
     <div class="campo">
-      <input #entrada [id]="id" role="combobox" autocomplete="off" [disabled]="disabled"
+      <input #entrada [id]="id" role="combobox" autocomplete="off" maxlength="120" [attr.aria-invalid]="error ? true : null" [attr.aria-describedby]="error ? id+'-error' : null" [disabled]="disabled"
         [value]="texto" [placeholder]="placeholder" [attr.aria-expanded]="abierto()"
         [attr.aria-controls]="id+'-lista'" [attr.aria-activedescendant]="abierto()&&indice>=0?id+'-'+indice:null"
         aria-autocomplete="list" (focus)="abrir()" (input)="escribir($event)" (keydown)="tecla($event)" (blur)="salir()" />
       <button type="button" tabindex="-1" [disabled]="disabled" [attr.aria-label]="'Mostrar opciones de '+label"
         (mousedown)="$event.preventDefault()" (click)="alternar()">⌄</button>
     </div>
+    @if(error){<small class="error" [id]="id+'-error'">{{error}}</small>}
     @if(abierto()){
       <div class="opciones" role="listbox" [id]="id+'-lista'" [attr.aria-label]="label">
         @for(opcion of filtradas(); track opcion; let i=$index){
@@ -24,10 +25,11 @@ let siguienteId = 0;
       </div>
     }
   `,
-  styles: [`:host{display:block;position:relative;min-width:0}label{display:block;margin-bottom:7px;color:var(--im-text-secondary);font-size:13px;font-weight:700}.campo{position:relative}input{width:100%;box-sizing:border-box;height:46px;border:1px solid var(--im-border);border-radius:9px;background:var(--im-card);color:var(--im-ink);font:inherit;font-size:14px;padding:10px 40px 10px 12px}input:focus{outline:2px solid var(--im-navy-700);outline-offset:1px}button{position:absolute;right:4px;top:4px;width:36px;height:38px;border:0;background:transparent;color:var(--im-navy-700);font-size:22px;cursor:pointer}.opciones{position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--im-card);border:1px solid var(--im-border);border-radius:9px;box-shadow:0 10px 28px #0003;max-height:230px;overflow:auto;margin-top:4px;padding:5px}.opciones [role=option]{padding:10px;border-radius:6px;font-size:14px;cursor:pointer;overflow-wrap:anywhere}.opciones [role=option]:hover,.opciones .activa{background:var(--im-navy-50);color:var(--im-navy-700)}.opciones p{font-size:12px;padding:8px;color:var(--im-muted)}input:disabled{opacity:.6}`]
+  styles: [`:host{display:block;position:relative;min-width:0}label{display:block;margin-bottom:7px;color:var(--im-text-secondary);font-size:13px;font-weight:700}.campo{position:relative}input{width:100%;box-sizing:border-box;height:46px;border:1px solid var(--im-border);border-radius:9px;background:var(--im-card);color:var(--im-ink);font:inherit;font-size:14px;padding:10px 40px 10px 12px}input:focus{outline:2px solid var(--im-navy-700);outline-offset:1px}button{position:absolute;right:4px;top:4px;width:36px;height:38px;border:0;background:transparent;color:var(--im-navy-700);font-size:22px;cursor:pointer}.opciones{position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--im-card);border:1px solid var(--im-border);border-radius:9px;box-shadow:0 10px 28px #0003;max-height:230px;overflow:auto;margin-top:4px;padding:5px}.opciones [role=option]{padding:10px;border-radius:6px;font-size:14px;cursor:pointer;overflow-wrap:anywhere}.opciones [role=option]:hover,.opciones .activa{background:var(--im-navy-50);color:var(--im-navy-700)}.opciones p{font-size:12px;padding:8px;color:var(--im-muted)}input:disabled{opacity:.6}.error{display:block;margin-top:6px;color:var(--im-danger);font-size:12px}input[aria-invalid=true]{border-color:var(--im-danger)}`]
 })
 export class OpcionBuscableComponent implements ControlValueAccessor {
   @Input() label = '';
+  @Input() error = '';
   @Input() placeholder = 'Escribe o elige una opción';
   @Input() options: string[] = [];
   @Input() allowCustom = true;

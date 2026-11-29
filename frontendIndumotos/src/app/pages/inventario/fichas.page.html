@@ -147,18 +147,10 @@
               </div>
               <form (ngSubmit)="guardarBloque(indice)">
                 <div class="moto-fields">
-                  <label class="im-field"><span>Marca</span>
-                    <select class="im-input" [name]="'marca' + indice" [(ngModel)]="bloque.marca" (ngModelChange)="bloque.modelo=''; bloque.color=''; bloque.guardada=false" required [attr.aria-invalid]="bloque.fieldErrors['marca'] ? true : null">
-                      <option value="">Selecciona marca</option>@for (marca of marcas(); track marca) { <option [value]="marca">{{ marca }}</option> }
-                    </select></label>
-                  <label class="im-field"><span>Modelo</span>
-                    <select class="im-input" [name]="'modelo' + indice" [(ngModel)]="bloque.modelo" (ngModelChange)="bloque.color=''; bloque.guardada=false" [disabled]="!bloque.marca" required [attr.aria-invalid]="bloque.fieldErrors['modelo'] ? true : null">
-                      <option value="">Selecciona modelo</option>@for (modelo of modelos(bloque.marca); track modelo) { <option [value]="modelo">{{ modelo }}</option> }
-                    </select></label>
-                  <label class="im-field"><span>Color</span>
-                    <select class="im-input" [name]="'color' + indice" [(ngModel)]="bloque.color" (ngModelChange)="bloque.guardada=false" [disabled]="!bloque.modelo" required [attr.aria-invalid]="bloque.fieldErrors['color'] ? true : null">
-                      <option value="">Selecciona color</option>@for (color of colores(bloque.marca, bloque.modelo); track color) { <option [value]="color">{{ color }}</option> }
-                    </select></label>
+                  <app-opcion-buscable label="Marca *" [error]="bloque.fieldErrors['marca'] || ''" [name]="'marca'+indice" [(ngModel)]="bloque.marca" [options]="referencias().marcas" (ngModelChange)="bloque.guardada=false" required />
+                  <app-opcion-buscable label="Modelo *" [error]="bloque.fieldErrors['modelo'] || ''" [name]="'modelo'+indice" [(ngModel)]="bloque.modelo" [options]="referencias().modelos" (ngModelChange)="bloque.guardada=false" required />
+                  <app-opcion-buscable label="Color *" [error]="bloque.fieldErrors['color'] || ''" [name]="'color'+indice" [(ngModel)]="bloque.color" [options]="referencias().colores" (ngModelChange)="bloque.guardada=false" required />
+                  <p class="im-field-hint wide">Escribe para filtrar o elige una opción. Los modelos pertenecen a distintas marcas: confirma la combinación con la guía. Si no aparece, puedes escribir el dato real. Guardar borrador confirma esa combinación.</p>
                   <label class="im-field wide"><span>Chasis completo</span><input class="im-input im-mono" [name]="'chasis' + indice" [(ngModel)]="bloque.chasisCompleto" (ngModelChange)="bloque.guardada=false" maxlength="120" required [attr.aria-invalid]="bloque.fieldErrors['chasisCompleto'] ? true : null" /></label>
                   <label class="im-field"><span>Número de motor</span><input class="im-input im-mono" [name]="'motor' + indice" [(ngModel)]="bloque.numeroMotor" (ngModelChange)="bloque.guardada=false" maxlength="120" required [attr.aria-invalid]="bloque.fieldErrors['numeroMotor'] ? true : null" /></label>
                   <label class="im-field"><span>DUA</span><input class="im-input im-mono" [name]="'dua' + indice" [(ngModel)]="bloque.dua" (ngModelChange)="bloque.guardada=false" maxlength="120" required [attr.aria-invalid]="bloque.fieldErrors['dua'] ? true : null" /></label>

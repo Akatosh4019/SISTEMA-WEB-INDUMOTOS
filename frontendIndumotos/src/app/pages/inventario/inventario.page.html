@@ -45,24 +45,9 @@
         [chips]="chips()" (chipRemoved)="quitarFiltro($event)" (cleared)="limpiar()"
         [advancedCount]="filtrosAvanzados()" [resultLabel]="page() ? resumen(page()!) : ''">
         <div filterPanel class="filter-grid">
-          @if (marcas().length) {
-            <label class="im-field"><span>Marca</span>
-              <select class="im-input" [(ngModel)]="filtros.marca" (ngModelChange)="filtros.modelo=''; filtros.color=''; buscar()">
-                <option value="">Todas</option>@for (m of marcas(); track m) { <option [value]="m">{{ m }}</option> }
-              </select></label>
-            <label class="im-field"><span>Modelo</span>
-              <select class="im-input" [(ngModel)]="filtros.modelo" (ngModelChange)="filtros.color=''; buscar()" [disabled]="!filtros.marca">
-                <option value="">Todos</option>@for (m of modelos(); track m) { <option [value]="m">{{ m }}</option> }
-              </select></label>
-            <label class="im-field"><span>Color</span>
-              <select class="im-input" [(ngModel)]="filtros.color" (ngModelChange)="buscar()" [disabled]="!filtros.modelo">
-                <option value="">Todos</option>@for (c of colores(); track c) { <option [value]="c">{{ c }}</option> }
-              </select></label>
-          } @else {
-            <label class="im-field"><span>Marca</span><input class="im-input" [(ngModel)]="filtros.marca" (ngModelChange)="alCambiarFiltro()" maxlength="120" placeholder="Ej. RONCO" /></label>
-            <label class="im-field"><span>Modelo</span><input class="im-input" [(ngModel)]="filtros.modelo" (ngModelChange)="alCambiarFiltro()" maxlength="120" placeholder="Ej. RZ 250" /></label>
-            <label class="im-field"><span>Color</span><input class="im-input" [(ngModel)]="filtros.color" (ngModelChange)="alCambiarFiltro()" maxlength="120" placeholder="Ej. ROJO" /></label>
-          }
+          <app-opcion-buscable label="Marca" placeholder="Todas las marcas" [(ngModel)]="filtros.marca" [options]="referencias().marcas" (ngModelChange)="alCambiarFiltro()" />
+          <app-opcion-buscable label="Modelo" placeholder="Todos los modelos" [(ngModel)]="filtros.modelo" [options]="referencias().modelos" (ngModelChange)="alCambiarFiltro()" />
+          <app-opcion-buscable label="Color" placeholder="Todos los colores" [(ngModel)]="filtros.color" [options]="referencias().colores" (ngModelChange)="alCambiarFiltro()" />
           @if (sedes().length) {
             <label class="im-field"><span>Ubicación</span>
               <div class="im-input-wrap"><svg lucideMapPin [size]="16"></svg>

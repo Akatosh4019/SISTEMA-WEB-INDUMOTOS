@@ -54,6 +54,8 @@
 .im-filterbar-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease, opacity .18s; opacity: 0; }
 .is-open .im-filterbar-panel { grid-template-rows: 1fr; opacity: 1; }
 .panel-inner { min-height: 0; overflow: hidden; }
+.is-open .panel-inner { overflow: visible; }
+.is-open { position: relative; z-index: 2; }
 .panel-box {
   padding: var(--im-space-4); border: 1px solid var(--im-border); border-radius: var(--im-radius-md);
   background: var(--im-surface-soft);

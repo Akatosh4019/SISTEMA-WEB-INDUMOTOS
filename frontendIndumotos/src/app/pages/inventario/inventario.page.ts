@@ -1,3 +1,5 @@
+import { OpcionBuscableComponent } from '../../shared/opcion-buscable.component';
+import { ReferenciasMotocicletas, referenciasVacias } from '../../core/referencias-motocicletas';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -36,7 +38,7 @@ const TAMANO = 10;
 
 @Component({
   selector: 'app-inventario-page',
-  imports: [FormsModule, RouterLink, FilterBarComponent, FichaDialogComponent, FichasPage, DiferenciasPanel,
+  imports: [OpcionBuscableComponent, FormsModule, RouterLink, FilterBarComponent, FichaDialogComponent, FichasPage, DiferenciasPanel,
     LucideBike, LucideChevronLeft, LucideChevronRight, LucideClipboardList, LucideEye, LucideFileText, LucideFlag,
     LucideMapPin, LucidePackage, LucideScanSearch],
   templateUrl: './inventario.page.html',
@@ -57,6 +59,7 @@ export class InventarioPage implements OnInit, OnDestroy {
   readonly fichaAbierta = signal<number | null>(null);
   readonly guiaFiltro = signal<{ id: number; numeroGuia: string } | null>(null);
   readonly sedes = signal<Sede[]>([]);
+  readonly referencias = signal(referenciasVacias());
   readonly catalogo = signal<Opcion[]>([]);
   readonly guiasPendientes = signal<number | null>(null);
   readonly casosPendientes = signal<number | null>(null);
@@ -76,6 +79,7 @@ export class InventarioPage implements OnInit, OnDestroy {
   private inicializado = false;
 
   ngOnInit(): void {
+    this.http.get<ReferenciasMotocicletas>('/api/v1/referencias-motocicletas').subscribe({next:r=>this.referencias.set(r),error:()=>{}});
     if (this.auth.can('UBICACIONES_CONSULTAR')) this.http.get<Sede[]>('/api/v1/ubicaciones').subscribe({
       next: sedes => this.sedes.set(sedes), error: () => this.sedes.set([])
     });

@@ -1,3 +1,6 @@
+import { HttpClient } from '@angular/common/http';
+import { OpcionBuscableComponent } from '../shared/opcion-buscable.component';
+import { ReferenciasMotocicletas, referenciasVacias } from '../core/referencias-motocicletas';
 import { FocusDialogDirective } from '../core/focus-dialog.directive';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
@@ -7,16 +10,17 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../core/auth.service';
 import { apiError } from '../core/api-error';
 import { ComercialService, MotoComercial, OpcionComercial, PaginaComercial, datosMoto, nombreEstado } from '../core/comercial.service';
-@Component({selector:'app-comercial-buscar',imports:[FormsModule,RouterLink,DatePipe,FocusDialogDirective],templateUrl:'./comercial-buscar.page.html',styleUrl:'./comercial.page.css'})
+@Component({selector:'app-comercial-buscar',imports:[OpcionBuscableComponent,FormsModule,RouterLink,DatePipe,FocusDialogDirective],templateUrl:'./comercial-buscar.page.html',styleUrl:'./comercial.page.css'})
 export class ComercialBuscarPage {
  readonly api=inject(ComercialService);readonly auth=inject(AuthService);private readonly destroy=inject(DestroyRef);
+ readonly referencias=signal(referenciasVacias());
  readonly opciones=signal<OpcionComercial[]>([]);readonly resultado=signal<PaginaComercial<MotoComercial>|null>(null);
  readonly seleccion=signal<MotoComercial|null>(null);readonly solicitando=signal(false);readonly busy=signal(false);readonly enviando=signal(false);
  readonly error=signal('');readonly errorDetalle=signal('');readonly aviso=signal('');readonly actualizado=signal<Date|null>(null);
  readonly nombre=nombreEstado;readonly texto=datosMoto;
  private version=0;private readonly route=inject(ActivatedRoute);solicitudOrigen:number|null=null;
  filtros={marca:'',modelo:'',color:'',chasis:''};requiereArmado=false;observacion='';
- constructor(){this.api.opciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.opciones.set(v),error:e=>this.error.set(apiError(e))});
+ constructor(){inject(HttpClient).get<ReferenciasMotocicletas>('/api/v1/referencias-motocicletas').pipe(takeUntilDestroyed(this.destroy)).subscribe({next:r=>this.referencias.set(r),error:e=>this.error.set(apiError(e))});this.api.opciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.opciones.set(v),error:e=>this.error.set(apiError(e))});
  this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(q=>{if(!q.get('chasis'))return;this.filtros={marca:q.get('marca')||'',modelo:q.get('modelo')||'',color:q.get('color')||'',chasis:q.get('chasis')||''};const id=Number(q.get('solicitud'));this.solicitudOrigen=Number.isSafeInteger(id)&&id>0?id:null;this.buscar();});}
 
  marcas(){return [...new Set(this.opciones().map(o=>o.marca))];}

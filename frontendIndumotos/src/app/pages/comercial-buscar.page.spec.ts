@@ -7,8 +7,16 @@ import { AuthService } from '../core/auth.service';
 const moto={id:1,marca:'RONCO',modelo:'CITY',color:'GRIS',chasis:'PRUEBA1234',numeroMotor:'MOTOR',dua:'DUA',itemDua:'1',ubicacion:'Almacén',preparacion:'EN_CAJA',disponibilidad:'DISPONIBLE',motivo:'Sin bloqueo',puedeSolicitar:true,solicitudPropiaActiva:false,actualizadoEn:null};
 function preparar(){TestBed.configureTestingModule({imports:[ComercialBuscarPage],providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([])]});
  TestBed.inject(AuthService).access.set({usuarioId:1,nombreUsuario:'sixto',rolCodigo:'COMERCIAL',permisos:[{codigo:'VENTA_SOLICITAR',permitido:true}]});
- const f=TestBed.createComponent(ComercialBuscarPage);const http=TestBed.inject(HttpTestingController);f.detectChanges();http.expectOne('/api/v1/comercial/opciones').flush([{marca:'RONCO',modelo:'CITY',color:'GRIS'}]);return {f,http,p:f.componentInstance};}
+ const f=TestBed.createComponent(ComercialBuscarPage);const http=TestBed.inject(HttpTestingController);f.detectChanges();http.expectOne('/api/v1/referencias-motocicletas').flush({marcas:['RONCO','WANXIN'],modelos:['CITY','PARKOUR 200'],colores:['GRIS','ROJO']});http.expectOne('/api/v1/comercial/opciones').flush([{marca:'RONCO',modelo:'CITY',color:'GRIS'}]);return {f,http,p:f.componentInstance};}
 describe('Buscador comercial',()=>{
+ it('filtra los modelos al escribir y consulta solamente al pulsar Buscar',async()=>{const {f,http,p}=preparar();await f.whenStable();
+ const campo=f.nativeElement.querySelectorAll('app-opcion-buscable')[1];const input:HTMLInputElement=campo.querySelector('input');
+ input.dispatchEvent(new FocusEvent('focus'));f.detectChanges();expect(campo.querySelectorAll('[role=option]')).toHaveLength(2);
+ input.value='park';input.dispatchEvent(new Event('input'));f.detectChanges();expect(campo.querySelectorAll('[role=option]')).toHaveLength(1);
+ input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));f.detectChanges();await f.whenStable();
+ expect(p.filtros.modelo).toBe('PARKOUR 200');http.expectNone(r=>r.url.endsWith('/motos'));
+ p.buscar();http.expectOne(r=>r.url==='/api/v1/comercial/motos'&&r.params.get('modelo')==='PARKOUR 200').flush({items:[],pagina:0,totalElementos:0});
+ f.detectChanges();expect(f.nativeElement.textContent).toContain('No hay coincidencias');http.verify();});
  it('consulta por chasis sin exigir marca, modelo ni color',()=>{const {f,http,p}=preparar();p.buscar();http.expectNone(r=>r.url.endsWith('/motos'));p.filtros.chasis='1234';p.buscar();
  http.expectOne(r=>r.url==='/api/v1/comercial/motos'&&r.params.get('chasis')==='1234'&&r.params.get('marca')==='').flush({items:[moto,{...moto,id:2,chasis:'OTRO1234',puedeSolicitar:false,disponibilidad:'VENDIDA'}],pagina:0,totalElementos:2});f.detectChanges();
  expect(f.nativeElement.textContent).toContain('En caja');expect(f.nativeElement.textContent).toContain('Vendida');expect([...f.nativeElement.querySelectorAll('button')].filter((e:any)=>e.textContent.includes('Solicitar para venta'))).toHaveLength(1);http.verify();});
