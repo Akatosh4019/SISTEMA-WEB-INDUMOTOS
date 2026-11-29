@@ -111,11 +111,8 @@ label { margin: 0 0 var(--im-space-2); font-size: var(--im-text-sm); font-weight
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.help-text { display: flex; align-items: flex-start; gap: var(--im-space-3); margin: var(--im-space-8) 0 0; padding: var(--im-space-4);
-  border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-surface-soft, transparent); }
-.help-text svg { flex: none; margin-top: 2px; color: var(--acento-login); }
-.help-text p { margin: 0; color: var(--im-text-muted); font-size: var(--im-text-sm); line-height: 1.55; }
-.help-text strong { display: block; color: var(--im-ink); font-weight: 700; }
+.help-text { margin: var(--im-space-8) 0 0; padding-top: var(--im-space-5); border-top: 1px solid var(--im-border); text-align: center;
+  color: var(--im-text-muted); font-size: var(--im-text-sm); line-height: 1.55; text-wrap: balance; }
 .form-footer { width: min(100%, 420px); margin-top: var(--im-space-8); text-align: center; color: var(--im-text-subtle); font-size: var(--im-text-xs); }
 
 @media (max-width: 860px) {
