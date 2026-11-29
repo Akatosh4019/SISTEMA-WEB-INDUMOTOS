@@ -54,7 +54,6 @@
               @if (reglas().alcance; as a) {
                 <div class="pf-fila"><dt>{{ a.etiqueta }}</dt><dd [class.pf-vacio]="!!a.aviso">{{ a.valor }}</dd></div>
               }
-              <div class="pf-fila"><dt>Cuenta creada</dt><dd>{{ p.creadoEn | date: 'd MMM y' }}</dd></div>
             </dl>
             @if (reglas().alcance?.aviso; as aviso) {
               <p class="pf-alerta"><svg lucideTriangleAlert [size]="16"></svg>{{ aviso }}</p>

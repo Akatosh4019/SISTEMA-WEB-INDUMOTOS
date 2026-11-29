@@ -49,6 +49,7 @@ describe('PerfilModalComponent', () => {
     expect(texto()).toContain('Tienda Puruchuco');
     expect(texto()).not.toContain('permiso');
     expect(texto()).not.toContain('Apariencia');
+    expect(texto()).not.toContain('Cuenta creada');
     expect(botones()).toEqual(['Cerrar', 'Cambiar contraseña', 'Editar datos']);
   });
 

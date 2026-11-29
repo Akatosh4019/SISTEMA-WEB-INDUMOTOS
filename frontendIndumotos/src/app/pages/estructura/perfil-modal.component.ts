@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -36,7 +35,7 @@ type Campo = 'nombreCompleto' | 'documento' | 'telefono' | 'nombreUsuario';
  */
 @Component({
   selector: 'app-perfil-modal',
-  imports: [FormsModule, DatePipe, LucideArrowLeft, LucideCheck, LucideCircle, LucideCircleAlert, LucideCircleCheck,
+  imports: [FormsModule, LucideArrowLeft, LucideCheck, LucideCircle, LucideCircleAlert, LucideCircleCheck,
     LucideEye, LucideEyeOff, LucideInfo, LucideKeyRound, LucideLock, LucidePencil, LucideShieldCheck, LucideTriangleAlert, LucideX],
   templateUrl: './perfil-modal.component.html',
   styleUrl: './perfil-modal.component.css'
