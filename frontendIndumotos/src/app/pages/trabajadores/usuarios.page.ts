@@ -115,6 +115,8 @@ export class UsuariosPage implements OnInit {
   readonly created = signal<UsuarioCreado | null>(null);
   readonly verClave = signal(false);
   readonly claveCopiada = signal(false);
+  /** Se activa al intentar guardar: desde ahí se marcan en rojo los campos que faltan o están mal. */
+  readonly intentado = signal(false);
   form = formularioVacio();
   readonly buscandoDni = signal(false);
   readonly dniEncontrado = signal<PersonaDni | null>(null);
@@ -240,7 +242,7 @@ export class UsuariosPage implements OnInit {
   // ---------- Nuevo trabajador ----------
   abrirNuevo(): void {
     this.error.set(''); this.created.set(null); this.form = formularioVacio(); this.limpiarDni();
-    this.verClave.set(false); this.claveCopiada.set(false); this.nuevoAbierto.set(true);
+    this.verClave.set(false); this.claveCopiada.set(false); this.intentado.set(false); this.nuevoAbierto.set(true);
   }
   cerrarNuevo(): void { if (!this.busy()) { this.nuevoAbierto.set(false); this.error.set(''); this.form.clave = ''; } }
 
@@ -280,18 +282,37 @@ export class UsuariosPage implements OnInit {
     this.autollenado = { nombreCompleto: '', nombreUsuario: '' };
   }
 
+  /** Errores del formulario de alta, campo por campo (en el orden en que aparecen). */
+  erroresNuevo(): Record<string, string> {
+    const f = this.form, e: Record<string, string> = {};
+    const doc = f.documento.trim();
+    if (!doc) e['documento'] = 'Escribe el número de documento.';
+    else if (f.tipoDocumento === 'DNI' && !this.esDni(doc)) e['documento'] = 'El DNI debe tener 8 dígitos.';
+    else if (!/^[A-Za-z0-9-]{5,20}$/.test(doc)) e['documento'] = 'Usa entre 5 y 20 letras, números o guiones.';
+    if (!f.nombreCompleto.trim()) e['nombreCompleto'] = 'Escribe el nombre completo.';
+    if (f.telefono.trim() && !/^[+0-9 -]{6,30}$/.test(f.telefono.trim())) e['telefono'] = 'Usa solo números, espacios, + o guiones (mínimo 6).';
+    if (f.correo.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.correo.trim())) e['correo'] = 'Escribe un correo válido, por ejemplo nombre@correo.com.';
+    const usuario = f.nombreUsuario.trim();
+    if (!usuario) e['nombreUsuario'] = 'Escribe el nombre de usuario.';
+    else if (!/^[A-Za-z0-9._-]{3,80}$/.test(usuario)) e['nombreUsuario'] = 'Mínimo 3 caracteres: letras, números, punto, guion o guion bajo.';
+    if (f.rolCodigo !== 'ADMIN' && !f.sedes.length && !f.tiendaId)
+      e['sedes'] = rolConTienda(f.rolCodigo) ? 'Selecciona la sede de trabajo (al menos una tienda).' : 'Selecciona al menos una sede donde trabaja.';
+    if (f.clave.length < 12) e['clave'] = f.clave ? 'La contraseña debe tener al menos 12 caracteres.' : 'Escribe o genera la contraseña inicial.';
+    return e;
+  }
+  /** Error de un campo, solo después de intentar guardar. */
+  err(campo: string): string { return this.intentado() ? (this.erroresNuevo()[campo] ?? '') : ''; }
+
   generarClaveNueva(): void { this.form.clave = generarClave(); this.verClave.set(true); this.claveCopiada.set(false); }
   copiarClave(clave: string): void {
     navigator.clipboard?.writeText(clave).then(() => this.claveCopiada.set(true), () => this.claveCopiada.set(false));
   }
 
   guardar(): void {
-    this.created.set(null); this.error.set('');
-    if (!this.form.nombreCompleto.trim() || !this.form.nombreUsuario.trim() || this.form.clave.length < 12) {
-      this.error.set('Completa los datos y usa una contraseña de al menos 12 caracteres.'); return;
-    }
-    if (this.form.tipoDocumento === 'DNI' && this.form.documento.trim() && !this.esDni(this.form.documento)) {
-      this.error.set('El DNI debe tener 8 dígitos.'); return;
+    this.created.set(null); this.error.set(''); this.intentado.set(true);
+    const errores = Object.values(this.erroresNuevo());
+    if (errores.length) {
+      this.error.set(errores.length === 1 ? errores[0] : `${errores[0]} Revisa también los demás campos marcados.`); return;
     }
     // Compatibilidad: quien llene solo "tiendaId" sigue funcionando.
     if (!this.form.sedes.length && this.form.tiendaId) { this.form.sedes = [this.form.tiendaId]; this.form.sedePrincipalId = this.form.tiendaId; }

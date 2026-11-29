@@ -91,7 +91,8 @@
   <app-modal size="lg" [icon]="iconoNuevo" eyebrow="Personal" title="Nuevo trabajador" headingId="nuevoTitulo"
              subtitle="Escribe el DNI y se completan su nombre y un usuario sugerido. Revisa todo antes de guardar."
              closeLabel="Cerrar formulario" [closeDisabled]="busy()" (closed)="cerrarNuevo()">
-    <form id="form-trabajador" class="worker-form" (ngSubmit)="guardar()" #f="ngForm">
+    <form id="form-trabajador" class="worker-form" (ngSubmit)="guardar()" novalidate>
+      <p class="im-field-hint obligatorios">Los campos con <span class="im-required">*</span> son obligatorios.</p>
       <fieldset class="form-section">
         <legend><span class="step">1</span> Identidad</legend>
         <div class="grid doc-grid">
@@ -99,13 +100,13 @@
             <select class="im-input" name="tipoDocumento" [(ngModel)]="form.tipoDocumento" (ngModelChange)="alCambiarTipo()">
               @for (t of tiposDocumento; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
             </select></label>
-          <label class="im-field"><span>Número de documento</span>
+          <label class="im-field"><span>Número de documento <span class="im-required" aria-hidden="true">*</span></span>
             <div class="dni-input" [class.ok]="!!dniEncontrado() && !dniEncontrado()!.yaRegistrado"
                  [class.alerta]="!!dniMensaje() || !!dniEncontrado()?.yaRegistrado" [class.con-lupa]="form.tipoDocumento === 'DNI'">
               <input class="im-input" id="documentoNuevo" name="documento" [(ngModel)]="form.documento" (ngModelChange)="alEscribirDni($event)"
                      [attr.maxlength]="form.tipoDocumento === 'DNI' ? 8 : 20" [attr.inputmode]="form.tipoDocumento === 'DNI' ? 'numeric' : null"
                      [placeholder]="form.tipoDocumento === 'DNI' ? '8 dígitos' : 'Número del documento'" autocomplete="off"
-                     aria-describedby="dniAyuda" [attr.aria-busy]="buscandoDni()" />
+                     aria-describedby="dniAyuda" [attr.aria-busy]="buscandoDni()" [attr.aria-invalid]="!!err('documento')" required />
               <span class="dni-status" aria-hidden="true">
                 @if (buscandoDni()) { <svg lucideLoaderCircle [size]="18" class="girando"></svg> }
                 @else if (dniMensaje() || dniEncontrado()?.yaRegistrado) { <svg lucideTriangleAlert [size]="18"></svg> }
@@ -115,7 +116,8 @@
                 <button type="button" class="dni-lupa" (click)="buscarDni()" [disabled]="buscandoDni() || !esDni(form.documento)"
                         aria-label="Buscar en RENIEC" title="Volver a buscar en RENIEC"><svg lucideSearch [size]="16"></svg></button>
               }
-            </div></label>
+            </div>
+            @if (err('documento'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
         </div>
         <small id="dniAyuda" class="im-field-hint dni-ayuda" [class.ok]="!!dniEncontrado()" role="status">
           @if (form.tipoDocumento !== 'DNI') { Este documento se registra a mano: RENIEC solo consulta DNI. }
@@ -125,17 +127,20 @@
         </small>
         @if (dniEncontrado()?.yaRegistrado) { <p class="dni-estado aviso" role="alert"><svg lucideTriangleAlert [size]="16"></svg> Este DNI ya pertenece a un trabajador registrado.</p> }
         @if (dniMensaje()) { <p class="dni-estado aviso" role="alert"><svg lucideTriangleAlert [size]="16"></svg> {{ dniMensaje() }}</p> }
-        <label class="im-field"><span>Nombre completo</span>
-          <input class="im-input" id="nombreCompleto" name="nombreCompleto" required maxlength="180" autocomplete="name" [(ngModel)]="form.nombreCompleto" placeholder="Nombres y apellidos" /></label>
+        <label class="im-field"><span>Nombre completo <span class="im-required" aria-hidden="true">*</span></span>
+          <input class="im-input" id="nombreCompleto" name="nombreCompleto" required maxlength="180" autocomplete="name" [(ngModel)]="form.nombreCompleto" placeholder="Nombres y apellidos" [attr.aria-invalid]="!!err('nombreCompleto')" />
+          @if (err('nombreCompleto'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
       </fieldset>
 
       <fieldset class="form-section">
         <legend><span class="step">2</span> Contacto</legend>
         <div class="grid">
           <label class="im-field"><span><svg lucidePhone [size]="14"></svg> Teléfono</span>
-            <input class="im-input" id="telefonoNuevo" name="telefono" [(ngModel)]="form.telefono" maxlength="30" pattern="[+0-9 -]{6,30}" inputmode="tel" placeholder="987 654 321" /></label>
+            <input class="im-input" id="telefonoNuevo" name="telefono" [(ngModel)]="form.telefono" maxlength="30" inputmode="tel" placeholder="987 654 321" [attr.aria-invalid]="!!err('telefono')" />
+            @if (err('telefono'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
           <label class="im-field"><span><svg lucideMail [size]="14"></svg> Correo electrónico</span>
-            <input class="im-input" id="correoNuevo" name="correo" type="email" [(ngModel)]="form.correo" maxlength="160" email placeholder="nombre@correo.com" autocomplete="off" /></label>
+            <input class="im-input" id="correoNuevo" name="correo" type="email" [(ngModel)]="form.correo" maxlength="160" placeholder="nombre@correo.com" autocomplete="off" [attr.aria-invalid]="!!err('correo')" />
+            @if (err('correo'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
         </div>
         <small class="im-field-hint">Opcionales. Sirven para coordinar con el trabajador; no se usan para nada más.</small>
       </fieldset>
@@ -143,20 +148,22 @@
       <fieldset class="form-section">
         <legend><span class="step">3</span> Acceso al sistema</legend>
         <div class="grid">
-          <label class="im-field"><span>Nombre de usuario</span>
-            <input class="im-input" id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" autocomplete="off" [(ngModel)]="form.nombreUsuario" placeholder="Ej. jperez" />
-            <small class="im-field-hint">Se sugiere con el DNI; puedes cambiarlo. Solo letras, números, punto, guion o guion bajo.</small></label>
-          <label class="im-field"><span>Rol</span>
+          <label class="im-field"><span>Nombre de usuario <span class="im-required" aria-hidden="true">*</span></span>
+            <input class="im-input" id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" autocomplete="off" [(ngModel)]="form.nombreUsuario" placeholder="Ej. jperez" [attr.aria-invalid]="!!err('nombreUsuario')" />
+            @if (err('nombreUsuario'); as e) { <small class="im-field-error">{{ e }}</small> }
+            @else { <small class="im-field-hint">Se sugiere con el DNI; puedes cambiarlo.</small> }</label>
+          <label class="im-field"><span>Rol <span class="im-required" aria-hidden="true">*</span></span>
             <select class="im-input" id="rol" name="rol" [(ngModel)]="form.rolCodigo" (ngModelChange)="alCambiarRol()">
               @for (rol of rolesAsignables; track rol) { <option [value]="rol">{{ nombreRol(rol) }}</option> }
-            </select></label>
+            </select>
+            <small class="im-field-hint">Define qué puede hacer en el sistema.</small></label>
         </div>
         @if (form.rolCodigo === 'ADMIN') {
           <p class="im-field-hint sede-nota"><svg lucideStore [size]="14"></svg> Administración consulta todas las sedes; no necesita una asignada.</p>
         } @else {
           <div class="im-field" role="group" aria-labelledby="sedesTitulo">
-            <span id="sedesTitulo"><svg lucideStore [size]="14"></svg> {{ rolConTienda(form.rolCodigo) ? 'Tiendas donde trabaja' : 'Sedes donde trabaja' }}</span>
-            <div class="sede-options" id="sedesNuevo">
+            <span id="sedesTitulo"><svg lucideStore [size]="14"></svg> {{ rolConTienda(form.rolCodigo) ? 'Tiendas donde trabaja' : 'Sedes donde trabaja' }} <span class="im-required" aria-hidden="true">*</span></span>
+            <div class="sede-options" id="sedesNuevo" [class.invalida]="!!err('sedes')">
               @for (sede of sedesPara(form.rolCodigo); track sede.id) {
                 <label class="sede-option" [class.checked]="form.sedes.includes(sede.id)">
                   <input type="checkbox" [checked]="form.sedes.includes(sede.id)" (change)="alternarSedeNueva(sede.id)" />
@@ -167,26 +174,28 @@
                 </label>
               } @empty { <span class="im-muted">No hay sedes activas. Regístralas en Ubicaciones.</span> }
             </div>
+            @if (err('sedes'); as e) { <small class="im-field-error">{{ e }}</small> }
             <small class="im-field-hint">{{ rolConTienda(form.rolCodigo) ? 'Podrá consultar la información de cada tienda marcada; la principal se abre por defecto.' : 'Marca todas las sedes donde trabaja. La principal es donde suele estar.' }}</small>
           </div>
         }
-        <label class="im-field"><span><svg lucideKeyRound [size]="14"></svg> Contraseña inicial</span>
+        <label class="im-field"><span><svg lucideKeyRound [size]="14"></svg> Contraseña inicial <span class="im-required" aria-hidden="true">*</span></span>
           <div class="password-row">
             <div class="password-field">
-              <input class="im-input" id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" required minlength="12" maxlength="100" autocomplete="new-password" [(ngModel)]="form.clave" />
+              <input class="im-input" id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" required minlength="12" maxlength="100" autocomplete="new-password" [(ngModel)]="form.clave" [attr.aria-invalid]="!!err('clave')" />
               <button type="button" class="password-toggle" (click)="verClave.set(!verClave())" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
                 @if (verClave()) { <svg lucideEyeOff [size]="18"></svg> } @else { <svg lucideEye [size]="18"></svg> }</button>
             </div>
             <button type="button" class="im-btn im-btn--secondary" (click)="generarClaveNueva()"><svg lucideWandSparkles [size]="15"></svg> Generar</button>
             @if (form.clave) { <button type="button" class="im-btn im-btn--ghost" (click)="copiarClave(form.clave)" [attr.aria-label]="'Copiar contraseña'"><svg lucideCopy [size]="15"></svg> {{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button> }
           </div>
+          @if (err('clave'); as e) { <small class="im-field-error">{{ e }}</small> }
           <small class="im-field-hint">Mínimo 12 caracteres. Entrégasela al trabajador: el sistema le pedirá cambiarla al ingresar.</small></label>
       </fieldset>
       @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
     </form>
     <div modalFooter class="footer">
       <button type="button" class="im-btn im-btn--secondary" (click)="cerrarNuevo()" [disabled]="busy()">Cancelar</button>
-      <button type="submit" form="form-trabajador" class="im-btn im-btn--primary" [disabled]="busy() || !f.valid"><svg lucideUserPlus [size]="16"></svg> {{ busy() ? 'Guardando…' : 'Guardar trabajador' }}</button>
+      <button type="submit" form="form-trabajador" class="im-btn im-btn--primary" [disabled]="busy()"><svg lucideUserPlus [size]="16"></svg> {{ busy() ? 'Guardando…' : 'Guardar trabajador' }}</button>
     </div>
   </app-modal>
 }

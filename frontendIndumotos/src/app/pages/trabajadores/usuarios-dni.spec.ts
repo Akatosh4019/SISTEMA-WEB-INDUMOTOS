@@ -115,9 +115,11 @@ describe('Sedes del trabajador', () => {
     const { page } = crear();
     page.sedesEmpresa.set([{ id: 1, nombre: 'Almacén Puruchuco', tipo: 'ALMACEN' }, { id: 2, nombre: 'Tienda Puruchuco', tipo: 'TIENDA' },
       { id: 3, nombre: 'Tienda Norte', tipo: 'TIENDA' }]);
-    page.form = { ...page.form, nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'ClaveSegura12345', rolCodigo: 'ALMACEN' };
+    page.form = { ...page.form, documento: '27427864', nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'ClaveSegura12345', rolCodigo: 'ALMACEN' };
     page.guardar();
     expect(page.error()).toContain('al menos una sede');
+    expect(page.err('sedes')).toContain('al menos una sede');
+    expect(page.err('nombreCompleto')).toBe('');
     page.alternarSedeNueva(2); page.alternarSedeNueva(1);
     expect(page.form.sedePrincipalId).toBe(2);
     page.alternarSedeNueva(2);
@@ -168,5 +170,29 @@ describe('Campo DNI: indicador dentro del campo', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.dni-lupa')).toBeNull();
     expect(el.querySelector('#dniAyuda')?.textContent).toContain('se registra a mano');
+  });
+});
+
+describe('Formulario: obligatorios y errores por campo', () => {
+  it('no marca errores hasta intentar guardar; luego los muestra bajo cada campo', () => {
+    const { fixture, page, http } = crear();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.im-field-error').length).toBe(0);
+    expect(el.querySelectorAll('#form-trabajador .im-required').length).toBeGreaterThanOrEqual(6);
+    const guardar = el.querySelector('button[form="form-trabajador"]') as HTMLButtonElement;
+    expect(guardar.disabled).toBe(false);
+    page.form.telefono = 'abc'; page.form.correo = 'malo@';
+    page.guardar();
+    fixture.detectChanges();
+    expect(page.err('documento')).toContain('número de documento');
+    expect(page.err('telefono')).toContain('solo números');
+    expect(page.err('correo')).toContain('correo válido');
+    expect(page.err('clave')).toContain('contraseña inicial');
+    expect(el.querySelectorAll('.im-field-error').length).toBeGreaterThanOrEqual(5);
+    expect(el.querySelector('#documentoNuevo')?.getAttribute('aria-invalid')).toBe('true');
+    http.expectNone('/api/v1/usuarios');
+    page.form.documento = '27427864';
+    expect(page.err('documento')).toBe('');
   });
 });
