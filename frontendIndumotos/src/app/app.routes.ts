@@ -9,6 +9,8 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./pages/shell.page').then(m => m.ShellPage),
     children: [
+      { path: 'buscar-motos', canActivate: [permissionGuard], data: { permission: 'COMERCIAL_BUSCAR' }, loadComponent: () => import('./pages/comercial-buscar.page').then(m => m.ComercialBuscarPage) },
+      { path: 'mis-solicitudes', canActivate: [permissionGuard], data: { permissions: ['VENTA_SOLICITAR','VENTA_ATENDER','PREPARACION_ACTUALIZAR'] }, loadComponent: () => import('./pages/comercial-solicitudes.page').then(m => m.ComercialSolicitudesPage) },
       { path: 'inventario/:id/historial', canActivate: [permissionGuard], data: { permission: 'INVENTARIO_CONSULTAR' }, loadComponent: () => import('./pages/historial-moto.page').then(m => m.HistorialMotoPage) },
       { path: '', loadComponent: () => import('./pages/home.page').then(m => m.HomePage) },
       { path: 'llegadas', canActivate: [permissionGuard], data: { permissions: ['LLEGADAS_REGISTRAR', 'INVENTARIO_CONSULTAR'] }, loadComponent: () => import('./pages/llegadas.page').then(m => m.LlegadasPage) },
