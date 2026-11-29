@@ -1,0 +1,61 @@
+<main class="login-layout">
+  <section class="brand-panel" aria-label="Indumotos">
+    <div class="brand-lockup"><span class="brand-mark">IM</span><span>INDUMOTOS</span></div>
+
+    <div class="brand-story">
+      <span class="eyebrow">Operación de inventario</span>
+      <h1>El control empieza<br>con <span class="hl">cada unidad.</span></h1>
+      <p>Registra y consulta la información de motocicletas desde un solo espacio de trabajo.</p>
+
+      <ul class="features">
+        <li><span><svg lucideTruck [size]="18"></svg></span> Llegadas y guías de remisión</li>
+        <li><span><svg lucidePackageCheck [size]="18"></svg></span> Fichas e inventario por chasis</li>
+        <li><span><svg lucideShieldCheck [size]="18"></svg></span> Acceso por roles y permisos</li>
+      </ul>
+    </div>
+
+    <div class="brand-footer">Gestión interna · Acceso para personal autorizado</div>
+  </section>
+
+  <section class="form-panel">
+    <div class="form-wrap">
+      <div class="mobile-brand"><span class="brand-mark">IM</span> INDUMOTOS</div>
+      <span class="step-label"><span class="step-dot"></span> Acceso al sistema</span>
+      <h2>Bienvenido de nuevo</h2>
+      <p class="intro">Ingresa tus credenciales para continuar con tu jornada.</p>
+
+      <form (ngSubmit)="entrar()" #loginForm="ngForm" novalidate>
+        <label for="nombreUsuario">Usuario</label>
+        <div class="field">
+          <svg lucideUserRound [size]="18" class="field-icon"></svg>
+          <input id="nombreUsuario" name="nombreUsuario" type="text" autocomplete="username"
+                 [(ngModel)]="nombreUsuario" required placeholder="Tu nombre de usuario" />
+        </div>
+
+        <label for="clave">Contraseña</label>
+        <div class="field">
+          <svg lucideKeyRound [size]="18" class="field-icon"></svg>
+          <input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" autocomplete="current-password"
+                 [(ngModel)]="clave" required placeholder="Ingresa tu contraseña" />
+          <button type="button" class="password-toggle" (click)="verClave.set(!verClave())"
+                  [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  [attr.aria-pressed]="verClave()" [title]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+            @if (verClave()) { <svg lucideEyeOff [size]="18"></svg> } @else { <svg lucideEye [size]="18"></svg> }
+          </button>
+        </div>
+
+        @if (sessionNotice()) { <p class="form-error" role="alert">{{ sessionNotice() }}</p> }
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+
+        <button class="primary-button" type="submit" [disabled]="busy() || !loginForm.valid">
+          <span>{{ busy() ? 'Ingresando…' : 'Ingresar al sistema' }}</span>
+          @if (busy()) { <svg lucideLoaderCircle [size]="20" class="spin"></svg> }
+          @else { <svg lucideArrowRight [size]="20"></svg> }
+        </button>
+      </form>
+
+      <p class="help-text">¿No tienes acceso? Comunícate con el administrador de Indumotos.</p>
+    </div>
+    <div class="form-footer">© {{ anio }} Indumotos · Sistema de gestión</div>
+  </section>
+</main>

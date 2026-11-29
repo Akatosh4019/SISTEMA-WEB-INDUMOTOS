@@ -1,0 +1,31 @@
+<div class="im-modal-overlay" [class]="'im-modal-overlay ' + overlayClass()" (click)="cerrar()">
+  <section #panel [class]="panelClasses()" [attr.role]="role()" aria-modal="true"
+           [attr.aria-labelledby]="titleId()" tabindex="-1" (click)="$event.stopPropagation()">
+    <header class="im-modal-header">
+      @if (icon(); as ico) {
+        <span class="im-modal-icon" aria-hidden="true"><svg [lucideIcon]="ico" [size]="22" [strokeWidth]="1.9"></svg></span>
+      }
+      <div class="im-modal-heading">
+        @if (eyebrow()) { <span class="im-modal-eyebrow">{{ eyebrow() }}</span> }
+        <div class="im-modal-title-row">
+          <h2 [id]="titleId()">{{ title() }}</h2>
+          <ng-content select="[modalBadge]" />
+        </div>
+        @if (subtitle()) { <p class="im-modal-subtitle">{{ subtitle() }}</p> }
+      </div>
+      <button type="button" class="im-modal-close im-dialog-close" [attr.aria-label]="closeLabel()"
+              [disabled]="closeDisabled()" (click)="cerrar()">
+        <svg lucideX [size]="20"></svg>
+      </button>
+    </header>
+
+    <div class="im-modal-body">
+      <ng-content />
+    </div>
+
+    <footer class="im-modal-footer">
+      <div class="im-modal-footer-start"><ng-content select="[modalFooterStart]" /></div>
+      <div class="im-modal-footer-end"><ng-content select="[modalFooter]" /></div>
+    </footer>
+  </section>
+</div>

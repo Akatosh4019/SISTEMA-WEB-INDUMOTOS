@@ -1,0 +1,7 @@
+:host { display: block; }
+.obs { max-width: 320px; }
+.obs .im-mono { display: block; color: var(--im-ink); font-weight: 600; }
+.obs small { display: block; margin-top: 2px; font-size: var(--im-text-xs); color: var(--im-text-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.case-body { display: grid; gap: var(--im-space-4); }
+.resolve { display: grid; gap: var(--im-space-3); padding: var(--im-space-4); border: 1px solid var(--im-navy-100); border-radius: var(--im-radius-lg); background: var(--im-navy-50); }
+.footer-end { display: flex; gap: var(--im-space-2); }

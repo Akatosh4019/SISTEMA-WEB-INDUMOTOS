@@ -1,0 +1,94 @@
+/* ==========================================================================
+   INDUMOTOS · Design tokens
+   Paleta fija compartida con la app móvil. Usa SIEMPRE estas variables;
+   no escribas colores hex sueltos en los componentes.
+   ========================================================================== */
+:root {
+  /* Marca · Azul Indumotos */
+  --im-navy-950: #0d2136;
+  --im-navy-900: #123350;
+  --im-navy-700: #193d61;   /* primario */
+  --im-navy-500: #3a6a96;
+  --im-navy-300: #9bb4cc;
+  --im-navy-100: #e6edf4;
+  --im-navy-50:  #f1f5f9;
+
+  /* Marca · Amarillo Indumotos (acento, úsalo con moderación) */
+  --im-yellow-600: #c3c71f;
+  --im-yellow-500: #dce039;
+  --im-yellow-100: #f5f6d0;
+
+  /* Neutros */
+  --im-ink: #1a2433;
+  --im-text-secondary: #3d4b5e;
+  --im-text-muted: #5f6d7f;
+  --im-text-subtle: #8a96a5;
+  --im-border: #e2e7ed;
+  --im-border-strong: #cdd7e1;
+  --im-surface: #f4f6f9;
+  --im-surface-soft: #f8fafc;
+  --im-card: #ffffff;
+
+  /* Estados */
+  --im-success: #1f7a4d;  --im-success-bg: #e6f5ec;
+  --im-danger:  #b4382a;  --im-danger-bg:  #fdeeea;
+  --im-warning: #8a5a12;  --im-warning-bg: #fff4df;
+  --im-info:    #1f5f99;  --im-info-bg:    #e7f1fb;
+
+  /* Tipografía · escala cerrada */
+  --im-font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --im-text-xs: 12px;
+  --im-text-sm: 14px;
+  --im-text: 16px;
+  --im-text-lg: 20px;
+  --im-text-xl: 24px;
+  --im-text-title: 32px;
+  --im-text-display: 44px;
+
+  /* Espaciado · múltiplos de 4 */
+  --im-space-1: 4px;  --im-space-2: 8px;  --im-space-3: 12px; --im-space-4: 16px;
+  --im-space-5: 20px; --im-space-6: 24px; --im-space-8: 32px; --im-space-10: 40px;
+
+  /* Radios · solo estos */
+  --im-radius-sm: 8px;
+  --im-radius-md: 12px;
+  --im-radius-lg: 16px;
+  --im-radius-pill: 999px;
+
+  /* Sombras */
+  --im-shadow-sm: 0 1px 2px rgba(13, 33, 54, .05), 0 1px 3px rgba(13, 33, 54, .04);
+  --im-shadow-md: 0 6px 20px rgba(13, 33, 54, .07);
+  --im-shadow-lg: 0 24px 64px rgba(13, 33, 54, .22);
+  --im-ring: 0 0 0 3px rgba(25, 61, 97, .16);
+
+  /* Botones (compatibilidad con lo existente) */
+  --im-button-height: 42px;
+  --im-button-padding: 10px 16px;
+  --im-button-font-size: 14px;
+  --im-button-radius: var(--im-radius-sm);
+  --im-button-small-height: 36px;
+  --im-button-small-padding: 7px 12px;
+
+  /* Alias heredados */
+  --im-navy: var(--im-navy-700);
+  --im-navy-dark: var(--im-navy-900);
+  --im-yellow: var(--im-yellow-500);
+
+  /* Layout */
+  --im-sidebar-width: 272px;
+  --im-topbar-height: 68px;
+}
+
+/* ==========================================================================
+   Escalado para pantallas grandes
+   Todo el sistema (menú, tablas, modales, textos) crece en proporción, así
+   ninguna pantalla se ve "pequeña" ni vacía en monitores 2K / 4K.
+   Las alturas basadas en el viewport usan calc(… / var(--im-zoom)) para
+   compensar el zoom y no desbordar la pantalla.
+   ========================================================================== */
+:root { --im-zoom: 1; }
+@media (min-width: 1760px) { :root { --im-zoom: 1.1; } }
+@media (min-width: 2200px) { :root { --im-zoom: 1.25; } }
+@media (min-width: 2800px) { :root { --im-zoom: 1.5; } }
+@media (min-width: 3400px) { :root { --im-zoom: 1.75; } }
+html { zoom: var(--im-zoom); }

@@ -1,0 +1,34 @@
+<section class="hero">
+  <div class="hero-text">
+    <span class="eyebrow">Panel principal · <span class="date">{{ hoy }}</span></span>
+    <h1>{{ saludo }}, <span class="accent">{{ roleName() }}</span></h1>
+    <p class="lead">{{ orientacion() }}</p>
+  </div>
+  <div class="hero-badge" aria-hidden="true">
+    <span class="hero-badge-mark">IM</span>
+    <span class="hero-badge-stripe"></span>
+  </div>
+</section>
+
+<div class="section-head">
+  <h2>Accesos rápidos</h2>
+  <span class="count">{{ actions().length }} disponibles</span>
+</div>
+
+@if (actions().length) {
+  <div class="grid" aria-label="Accesos a módulos">
+    @for (action of actions(); track action.title) {
+      <a class="action-card" [routerLink]="action.route" [queryParams]="action.queryParams">
+        <span class="card-icon"><svg [lucideIcon]="action.icon" [size]="22" [strokeWidth]="1.9"></svg></span>
+        <span class="card-body">
+          <span class="card-kicker">{{ action.kicker }}</span>
+          <strong>{{ action.title }}</strong>
+          <span class="card-copy">{{ action.copy }}</span>
+        </span>
+        <span class="card-arrow"><svg lucideArrowUpRight [size]="18"></svg></span>
+      </a>
+    }
+  </div>
+} @else {
+  <div class="empty">Tu cuenta aún no tiene módulos asignados. Comunícate con el administrador.</div>
+}
