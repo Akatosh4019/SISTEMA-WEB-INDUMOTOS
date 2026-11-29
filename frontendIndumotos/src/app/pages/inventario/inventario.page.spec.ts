@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -93,5 +94,76 @@ describe('InventarioPage', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-diferencias-panel')).not.toBeNull();
     http.expectOne(req => req.url === '/api/v1/diferencias').flush({ items: [], pagina: 0, totalElementos: 0 });
+  });
+
+  describe('consultas pendientes', () => {
+    const vacia = { items: [], pagina: 0, tamano: 10, totalElementos: 0, totalPaginas: 0 };
+    afterEach(() => vi.useRealTimers());
+
+    it('el envío manual reemplaza la búsqueda automática sin duplicarla', () => {
+      vi.useFakeTimers();
+      page.buscarChasis('0042');
+      vi.advanceTimersByTime(299);
+      http.expectNone(req => req.url === '/api/v1/motocicletas');
+      page.filtros.chasis = '0001';
+      page.buscar();
+      http.expectOne(req => req.params.get('chasis') === '0001').flush(vacia);
+      vi.advanceTimersByTime(500);
+      http.expectNone(req => req.url === '/api/v1/motocicletas');
+    });
+
+    it('un chasis incompleto cancela la consulta anterior y no deja la carga activa', () => {
+      vi.useFakeTimers();
+      page.filtros.chasis = '0042';
+      page.buscar();
+      const anterior = http.expectOne(req => req.params.get('chasis') === '0042');
+      page.buscarChasis('004');
+      vi.advanceTimersByTime(300);
+      expect(anterior.cancelled).toBe(true);
+      expect(page.page()).toBeNull();
+      expect(page.loading()).toBe(false);
+      expect(page.aviso()).toContain('cuatro dígitos');
+      http.expectNone(req => req.url === '/api/v1/motocicletas');
+    });
+
+    it('limpiar cancela la búsqueda pendiente y la consulta en curso y consulta una sola vez', () => {
+      vi.useFakeTimers();
+      page.filtros.chasis = '0042';
+      page.buscar();
+      const anterior = http.expectOne(req => req.params.get('chasis') === '0042');
+      page.filtros.marca = 'RONCO';
+      page.alCambiarFiltro();
+      page.limpiar();
+      expect(anterior.cancelled).toBe(true);
+      http.expectOne('/api/v1/motocicletas?pagina=0&tamano=10').flush({ ...vacia, totalElementos: 22, totalPaginas: 3 });
+      vi.advanceTimersByTime(500);
+      http.expectNone(req => req.url === '/api/v1/motocicletas');
+      expect(page.filtros).toEqual({ chasis: '', marca: '', modelo: '', color: '' });
+      expect(page.page()?.totalElementos).toBe(22);
+    });
+
+    it('cambiar de página descarta la búsqueda automática pendiente', () => {
+      page.buscar();
+      http.expectOne(req => req.url === '/api/v1/motocicletas').flush({ ...vacia, totalElementos: 15, totalPaginas: 2 });
+      vi.useFakeTimers();
+      page.buscarChasis('0042');
+      page.irPagina(1);
+      http.expectOne(req => req.params.get('pagina') === '1').flush({ ...vacia, pagina: 1, totalElementos: 15, totalPaginas: 2 });
+      vi.advanceTimersByTime(500);
+      http.expectNone(req => req.url === '/api/v1/motocicletas');
+      expect(page.page()?.pagina).toBe(1);
+    });
+
+    it('cancela la consulta y el temporizador al salir del componente', () => {
+      vi.useFakeTimers();
+      page.filtros.chasis = '0042';
+      page.buscar();
+      const enCurso = http.expectOne(req => req.params.get('chasis') === '0042');
+      page.buscarChasis('0043');
+      fixture.destroy();
+      expect(enCurso.cancelled).toBe(true);
+      vi.advanceTimersByTime(500);
+      http.expectNone(req => req.url === '/api/v1/motocicletas');
+    });
   });
 });

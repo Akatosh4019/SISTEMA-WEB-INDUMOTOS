@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import {
   LucideBike, LucideChevronLeft, LucideChevronRight, LucideClipboardList, LucideEye, LucideFileText,
   LucideFlag, LucideMapPin, LucidePackage, LucideScanSearch
@@ -70,6 +71,8 @@ export class InventarioPage implements OnInit, OnDestroy {
   private aplicados: Filtros & { ubicacionId: number } = { ...this.filtros, ubicacionId: 0 };
   private temporizador?: ReturnType<typeof setTimeout>;
   private consulta = 0;
+  /** Consulta en curso del listado; se cancela al reemplazarla, limpiar o salir. */
+  private consultaEnCurso?: Subscription;
   private inicializado = false;
 
   ngOnInit(): void {
@@ -105,7 +108,16 @@ export class InventarioPage implements OnInit, OnDestroy {
     });
   }
 
-  ngOnDestroy(): void { clearTimeout(this.temporizador); }
+  ngOnDestroy(): void { this.cancelarConsulta(); }
+
+  /** Descarta la búsqueda automática pendiente y la consulta en curso, e ignora sus respuestas. */
+  private cancelarConsulta(): void {
+    clearTimeout(this.temporizador);
+    this.consultaEnCurso?.unsubscribe();
+    this.consultaEnCurso = undefined;
+    ++this.consulta;
+    this.loading.set(false);
+  }
 
   private cargarContadores(): void {
     if (this.auth.can('FICHAS_REGISTRAR') && this.auth.can('INVENTARIO_CONSULTAR'))
@@ -135,6 +147,9 @@ export class InventarioPage implements OnInit, OnDestroy {
     const mensaje = this.validarChasis(chasis);
     this.aviso.set('');
     if (mensaje) {
+      // Un chasis incompleto invalida la consulta anterior: sus resultados ya no corresponden.
+      this.cancelarConsulta();
+      this.page.set(null);
       if (silencioso) this.aviso.set(mensaje); else this.error.set(mensaje);
       return;
     }
@@ -180,6 +195,7 @@ export class InventarioPage implements OnInit, OnDestroy {
   }
 
   limpiar(): void {
+    this.cancelarConsulta();
     this.filtros = { chasis: '', marca: '', modelo: '', color: '' };
     this.ubicacionId = 0; this.aviso.set('');
     this.aplicados = { ...this.filtros, ubicacionId: 0 };
@@ -222,7 +238,8 @@ export class InventarioPage implements OnInit, OnDestroy {
   }
 
   private cargar(pagina: number): void {
-    const consulta = ++this.consulta;
+    this.cancelarConsulta();
+    const consulta = this.consulta;
     this.error.set(''); this.loading.set(true);
     let params = new HttpParams().set('pagina', pagina).set('tamano', TAMANO);
     for (const [campo, valor] of Object.entries(this.aplicados)) {
@@ -230,7 +247,7 @@ export class InventarioPage implements OnInit, OnDestroy {
     }
     if (this.aplicados.ubicacionId) params = params.set('ubicacionId', this.aplicados.ubicacionId);
     if (this.guiaFiltro()) params = params.set('llegadaId', this.guiaFiltro()!.id);
-    this.http.get<PaginaApi>('/api/v1/motocicletas', { params }).subscribe({
+    this.consultaEnCurso = this.http.get<PaginaApi>('/api/v1/motocicletas', { params }).subscribe({
       next: r => {
         if (consulta !== this.consulta) return;
         this.page.set({ ...r, items: r.items.map(i => ({ id: i.id, marca: i.marca, modelo: i.modelo, color: i.color,
@@ -244,10 +261,11 @@ export class InventarioPage implements OnInit, OnDestroy {
 
   private buscarDisponibilidad(pagina: number): void {
     const chasis = this.filtros.chasis.trim();
+    this.cancelarConsulta();
     if (chasis.length < 4) { this.page.set(null); return; }
-    const consulta = ++this.consulta;
+    const consulta = this.consulta;
     this.error.set(''); this.loading.set(true);
-    this.http.get<{ items: UnidadApi[]; pagina: number; totalElementos: number }>('/api/v1/disponibilidad',
+    this.consultaEnCurso = this.http.get<{ items: UnidadApi[]; pagina: number; totalElementos: number }>('/api/v1/disponibilidad',
       { params: { chasis, pagina } }).subscribe({
       next: r => {
         if (consulta !== this.consulta) return;
