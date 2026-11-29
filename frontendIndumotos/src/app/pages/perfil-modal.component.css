@@ -11,3 +11,21 @@
 @media(max-width:520px){.perfil-campos{grid-template-columns:1fr;gap:0}.perfil-pie button{width:100%}}
 .perfil-avatar{border-radius:50%;background:var(--im-yellow);color:#142e49}.perfil-edicion{border-top:0;padding-top:0}.perfil-pie{position:sticky;bottom:-25px;margin:0 -25px -25px;padding:16px 25px 24px;background:var(--im-panel);border-top:1px solid var(--im-border)}.perfil-tabla{margin-bottom:14px}.perfil-ayuda{margin-bottom:14px}
 @media(max-width:520px){.perfil-pie{bottom:-18px;margin:0 -18px -18px;padding:14px 18px}}
+.perfil-fondo{overflow-y:auto;overscroll-behavior:contain}
+.perfil-encabezado>div,.perfil-identidad>div,.perfil-tabla td{min-width:0;overflow-wrap:anywhere}
+.perfil-editar,.perfil-opciones button,.perfil-acciones button{min-height:44px}
+@media(max-width:600px){
+  .perfil-fondo{align-items:end;padding:0}
+  .perfil-modal{width:100%;max-height:100dvh;border-radius:18px 18px 0 0;padding:22px max(18px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+  .perfil-identidad{margin:18px 0 12px}
+  .perfil-tabla,.perfil-tabla tbody,.perfil-tabla tr,.perfil-tabla th,.perfil-tabla td{display:block;width:100%;box-sizing:border-box}
+  .perfil-tabla tr{padding:10px 0}
+  .perfil-tabla th,.perfil-tabla td{padding:0;text-align:left}
+  .perfil-tabla th{margin-bottom:4px;font-size:11px}
+  .perfil-tabla td{font-size:14px}
+  .perfil-opciones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .perfil-opciones button{white-space:normal}
+  .perfil-edicion input{font-size:16px}
+  .perfil-acciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:350px){.perfil-acciones,.perfil-opciones{grid-template-columns:1fr}.perfil-pie{gap:5px}}
