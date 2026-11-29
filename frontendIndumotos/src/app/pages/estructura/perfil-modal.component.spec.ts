@@ -178,7 +178,9 @@ describe('PerfilModalComponent', () => {
     expect(texto()).not.toContain('Datos personales');
     expect(texto()).not.toContain('Teléfono');
     expect(texto()).toContain('cuenta compartida');
-    expect(botones()).toEqual(['Cerrar', 'Cambiar contraseña']);
+    expect(botones()).toEqual(['Cerrar']); // la contraseña de la cuenta compartida la gestiona Administración
+    expect(texto()).not.toContain('Cerrar otras sesiones');
+    expect(texto()).toContain('su contraseña desde Trabajadores');
     c.editarDatos();
     expect(c.modo()).toBe('ver');
   });
@@ -190,6 +192,10 @@ describe('PerfilModalComponent', () => {
     c.cambiarClave();
     c.claveActual = 'ClaveActual-123'; c.claveNueva = 'corta'; c.confirmarClave = 'corta'; c.tocarClave();
     c.guardarClave();
+    http.expectNone('/api/v1/auth/perfil/clave');
+    c.claveNueva = 'NuevaClave2026'; c.confirmarClave = 'NuevaClave2026'; c.tocarClave();
+    c.guardarClave();
+    expect(c.error()).toContain('símbolo'); // misma política que la API
     http.expectNone('/api/v1/auth/perfil/clave');
     c.claveNueva = 'NuevaClave-2026'; c.confirmarClave = 'NuevaClave-2025'; c.tocarClave();
     c.guardarClave();
@@ -235,6 +241,19 @@ describe('PerfilModalComponent', () => {
     c.salir();
     http.expectOne('/api/v1/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
     expect(navegar).toHaveBeenCalledWith('/login');
+  });
+
+  it('cierra la sesión en los demás dispositivos tras confirmar', () => {
+    const { c, http, fixture, texto } = abrir(PERFILES['almacen']);
+    expect(texto()).toContain('Cerrar otras sesiones');
+    c.confirmandoSesiones.set(true); fixture.detectChanges();
+    expect(texto()).toContain('Sí, cerrarlas');
+    c.cerrarOtrasSesiones();
+    const req = http.expectOne('/api/v1/auth/perfil/cerrar-otras-sesiones');
+    expect(req.request.method).toBe('POST');
+    req.flush({ cerradas: 2 });
+    expect(c.aviso()).toBe('Se cerraron 2 sesiones en otros dispositivos');
+    expect(c.confirmandoSesiones()).toBe(false);
   });
 
   it('muestra el error de carga y permite reintentar', () => {

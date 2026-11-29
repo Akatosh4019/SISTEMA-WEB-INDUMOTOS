@@ -60,10 +60,27 @@
             @if (reglas().alcance?.aviso; as aviso) {
               <p class="pf-alerta"><svg lucideTriangleAlert [size]="16"></svg>{{ aviso }}</p>
             }
+            @if (!reglas().compartida) {
+              <h3 class="pf-seccion">Sesiones</h3>
+              <div class="pf-sesiones">
+                <div>
+                  <strong>¿Dejaste tu cuenta abierta en otro equipo?</strong>
+                  <span>Cierra tu sesión en los demás dispositivos. Esta sesión seguirá abierta.</span>
+                </div>
+                @if (confirmandoSesiones()) {
+                  <div class="pf-sesiones-acciones">
+                    <button type="button" class="pf-btn" [disabled]="cerrandoSesiones()" (click)="confirmandoSesiones.set(false)">Cancelar</button>
+                    <button type="button" class="pf-btn pf-btn--peligro" [disabled]="cerrandoSesiones()" (click)="cerrarOtrasSesiones()">{{ cerrandoSesiones() ? 'Cerrando…' : 'Sí, cerrarlas' }}</button>
+                  </div>
+                } @else {
+                  <button type="button" class="pf-btn" (click)="confirmandoSesiones.set(true)"><svg lucideLogOut [size]="15"></svg>Cerrar otras sesiones</button>
+                }
+              </div>
+            }
             @if (reglas().compartida) {
-              <p class="pf-nota"><svg lucideInfo [size]="15"></svg>Es una cuenta compartida de la tienda: no guarda datos personales. Administración gestiona su usuario y tienda.</p>
+              <p class="pf-nota"><svg lucideInfo [size]="15"></svg>Es una cuenta compartida de la tienda: no guarda datos personales. Administración gestiona su usuario, su tienda y su contraseña desde Trabajadores.</p>
             } @else if (!reglas().editaTodo) {
-              <p class="pf-nota"><svg lucideLock [size]="15"></svg>Puedes actualizar tu teléfono y tu contraseña. Para corregir tu nombre, documento, usuario, rol o tienda, solicítalo a Administración.</p>
+              <p class="pf-nota"><svg lucideLock [size]="15"></svg>Puedes actualizar tu teléfono y tu contraseña. Tu nombre, documento, correo, usuario, rol y tienda los corrige Administración: solicítalo si algo no es correcto. El correo sirve para recuperar tu acceso.</p>
             }
           }
 
@@ -194,19 +211,18 @@
 
                 <div class="pf-reglas-grupos" id="pf-reglas-clave">
                   <div>
-                    <span class="pf-reglas-titulo">Obligatorio</span>
-                    <ul class="pf-reglas">
-                      <li [class.ok]="reglasClave().largo">@if (reglasClave().largo) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }De 12 a 100 caracteres</li>
-                      <li [class.ok]="reglasClave().distinta">@if (reglasClave().distinta) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }{{ obligatorio() ? 'Distinta de la temporal' : 'Distinta de la actual' }}</li>
-                      <li [class.ok]="reglasClave().coincide">@if (reglasClave().coincide) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }Ambas contraseñas coinciden</li>
-                    </ul>
-                  </div>
-                  <div>
-                    <span class="pf-reglas-titulo">Recomendado</span>
+                    <span class="pf-reglas-titulo">Tu contraseña debe tener</span>
                     <ul class="pf-reglas">
                       @for (regla of composicion(); track regla.clave) {
                         <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }{{ regla.texto }}</li>
                       }
+                    </ul>
+                  </div>
+                  <div>
+                    <span class="pf-reglas-titulo">Además</span>
+                    <ul class="pf-reglas">
+                      <li [class.ok]="reglasClave().distinta">@if (reglasClave().distinta) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }{{ obligatorio() ? 'Distinta de la temporal' : 'Distinta de la actual' }}</li>
+                      <li [class.ok]="reglasClave().coincide">@if (reglasClave().coincide) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }Ambas contraseñas coinciden</li>
                     </ul>
                   </div>
                 </div>
@@ -223,7 +239,7 @@
       <footer class="pf-pie">
         @if (modo() === 'ver') {
           <button type="button" class="pf-btn pf-btn--fantasma" (click)="cerrarVentana()">Cerrar</button>
-          <button type="button" class="pf-btn" (click)="cambiarClave()"><svg lucideKeyRound [size]="15"></svg>Cambiar contraseña</button>
+          @if (!reglas().compartida) { <button type="button" class="pf-btn" (click)="cambiarClave()"><svg lucideKeyRound [size]="15"></svg>Cambiar contraseña</button> }
           @if (!reglas().compartida) {
             <button type="button" class="pf-btn pf-btn--primario" (click)="editarDatos()"><svg lucidePencil [size]="15"></svg>Editar datos</button>
           }

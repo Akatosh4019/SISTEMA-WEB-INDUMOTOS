@@ -115,7 +115,7 @@ describe('Sedes del trabajador', () => {
     const { page } = crear();
     page.sedesEmpresa.set([{ id: 1, nombre: 'Almacén Puruchuco', tipo: 'ALMACEN' }, { id: 2, nombre: 'Tienda Puruchuco', tipo: 'TIENDA' },
       { id: 3, nombre: 'Tienda Norte', tipo: 'TIENDA' }]);
-    page.form = { ...page.form, documento: '27427864', nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'ClaveSegura12345', rolCodigo: 'ALMACEN' };
+    page.form = { ...page.form, documento: '27427864', nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'Clave-Segura12345', rolCodigo: 'ALMACEN' };
     page.guardar();
     expect(page.error()).toContain('al menos una sede');
     expect(page.err('sedes')).toContain('al menos una sede');
@@ -186,7 +186,7 @@ describe('Formulario: obligatorios y errores por campo', () => {
     page.guardar();
     fixture.detectChanges();
     expect(page.err('documento')).toContain('número de documento');
-    expect(page.err('telefono')).toContain('solo números');
+    expect(page.err('telefono')).toContain('celular de 9 dígitos'); // misma regla que Mi perfil y la API
     expect(page.err('correo')).toContain('correo válido');
     expect(page.err('clave')).toContain('contraseña inicial');
     expect(el.querySelectorAll('.im-field-error').length).toBeGreaterThanOrEqual(5);

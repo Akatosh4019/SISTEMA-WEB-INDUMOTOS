@@ -155,3 +155,11 @@
 .pf-campo select { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; padding: 0 10px;
   font: inherit; font-size: var(--im-text-sm); color: var(--im-ink); cursor: pointer; }
 @media (max-width: 600px) { .pf-doble { grid-template-columns: 1fr; } }
+
+/* Sesiones: cerrar la cuenta en otros dispositivos */
+.pf-sesiones { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 var(--im-space-3); padding: 12px 14px; border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-surface-soft); }
+.pf-sesiones > div:first-child { display: grid; gap: 2px; min-width: 0; flex: 1 1 240px; }
+.pf-sesiones strong { font-size: 13.5px; color: var(--im-ink); }
+.pf-sesiones span { font-size: 12.5px; line-height: 1.45; color: var(--im-text-muted); }
+.pf-sesiones-acciones { display: flex; gap: 8px; }

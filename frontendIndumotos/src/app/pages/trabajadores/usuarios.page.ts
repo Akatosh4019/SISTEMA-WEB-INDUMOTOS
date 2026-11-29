@@ -13,6 +13,7 @@ import {
 import { EMPTY, Subject, catchError, debounceTime, switchMap, tap } from 'rxjs';
 import { apiError } from '../../core/api-error';
 import { ReglaClave, cumpleComposicion, reglasDeComposicion } from '../../core/clave';
+import { normalizarCelular } from '../estructura/perfil-rol';
 import { AuthService } from '../../core/auth.service';
 import { nombrePermiso } from '../../core/permisos';
 import { ROLES_ASIGNABLES, roleName, rolConTienda as rolConTiendaBase } from '../../core/roles';
@@ -168,6 +169,7 @@ export class UsuariosPage implements OnInit {
   readonly mensajeClave = signal('');
   readonly errorClave = signal('');
   readonly confirmandoClave = signal(false);
+  readonly verTemporal = signal(false);
   claveTemporal = '';
 
   // Solicitudes de recuperación de acceso
@@ -337,14 +339,15 @@ export class UsuariosPage implements OnInit {
     else if (f.tipoDocumento === 'DNI' && !this.esDni(doc)) e['documento'] = 'El DNI debe tener 8 dígitos.';
     else if (!/^[A-Za-z0-9-]{5,20}$/.test(doc)) e['documento'] = 'Usa entre 5 y 20 letras, números o guiones.';
     if (!f.nombreCompleto.trim()) e['nombreCompleto'] = 'Escribe el nombre completo.';
-    if (f.telefono.trim() && !/^[+0-9 -]{6,30}$/.test(f.telefono.trim())) e['telefono'] = 'Usa solo números, espacios, + o guiones (mínimo 6).';
+    if (f.telefono.trim() && !normalizarCelular(f.telefono)) e['telefono'] = 'Escribe un celular de 9 dígitos que empiece con 9.';
     if (f.correo.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.correo.trim())) e['correo'] = 'Escribe un correo válido, por ejemplo nombre@correo.com.';
     const usuario = f.nombreUsuario.trim();
     if (!usuario) e['nombreUsuario'] = 'Escribe el nombre de usuario.';
     else if (!/^[A-Za-z0-9._-]{3,80}$/.test(usuario)) e['nombreUsuario'] = 'Mínimo 3 caracteres: letras, números, punto, guion o guion bajo.';
     if (f.rolCodigo !== 'ADMIN' && !f.sedes.length && !f.tiendaId)
       e['sedes'] = this.rolConTienda(f.rolCodigo) ? 'Selecciona la sede de trabajo (al menos una tienda).' : 'Selecciona al menos una sede donde trabaja.';
-    if (f.clave.length < 12) e['clave'] = f.clave ? 'La contraseña debe tener al menos 12 caracteres.' : 'Escribe o genera la contraseña inicial.';
+    if (!f.clave) e['clave'] = 'Escribe o genera la contraseña inicial.';
+    else if (!cumpleComposicion(f.clave)) e['clave'] = 'Debe tener de 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios.';
     return e;
   }
   /** Error de un campo, solo después de intentar guardar. */
@@ -384,7 +387,7 @@ export class UsuariosPage implements OnInit {
     this.editandoDatos.set(false); this.editandoSedes.set(false); this.sedesTrabajador.set([]); this.pestana.set('datos');
     this.seleccionId.set(id); this.detalle.set(null); this.datos.set(null); this.historial.set([]); this.detalleCargando.set(true);
     this.errorDetalle.set(''); this.errorEstado.set(''); this.mensajeEstado.set('');
-    this.mensajeClave.set(''); this.errorClave.set(''); this.claveTemporal = ''; this.confirmandoClave.set(false);
+    this.mensajeClave.set(''); this.errorClave.set(''); this.claveTemporal = ''; this.confirmandoClave.set(false); this.verTemporal.set(false);
     this.motivo = ''; this.confirmando.set(false);
     this.http.get<DetalleCuenta>(`/api/v1/usuarios/${id}`).subscribe({
       next: cuenta => {
@@ -453,6 +456,9 @@ export class UsuariosPage implements OnInit {
     if (this.guardandoDatos()) return;
     if (this.datosForm.tipoDocumento === 'DNI' && this.datosForm.documento.trim() && !this.esDni(this.datosForm.documento)) {
       this.errorDetalle.set('El DNI debe tener 8 dígitos.'); return;
+    }
+    if (this.datosForm.telefono.trim() && !normalizarCelular(this.datosForm.telefono)) {
+      this.errorDetalle.set('El teléfono debe ser un celular de 9 dígitos que empiece con 9.'); return;
     }
     this.guardandoDatos.set(true); this.errorDetalle.set('');
     const tipoDocumento = this.datosForm.documento.trim() ? this.datosForm.tipoDocumento : null;
@@ -526,8 +532,13 @@ export class UsuariosPage implements OnInit {
   // ---------- Restablecer contraseña ----------
   /** Reglas que exige la API para la temporal: largo, mayúscula, minúscula, número, símbolo y sin espacios. */
   reglasTemporal(): ReglaClave[] { return reglasDeComposicion(this.claveTemporal); }
+  /** Reglas de la política única de contraseñas para cualquier valor (contraseña inicial o temporal). */
+  reglasDe(valor: string): ReglaClave[] { return reglasDeComposicion(valor); }
+  reglasCumplidas(): number { return this.reglasTemporal().filter(regla => regla.ok).length; }
+  /** Vitrina es una cuenta compartida de pantalla: no se le obliga a cambiar la contraseña. */
+  esCompartida(rolCodigo: string): boolean { return rolCodigo === 'VITRINA'; }
   alEscribirTemporal(): void { this.confirmandoClave.set(false); this.claveCopiada.set(false); this.errorClave.set(''); this.mensajeClave.set(''); }
-  generarClaveTemporal(): void { this.claveTemporal = generarClave(); this.alEscribirTemporal(); }
+  generarClaveTemporal(): void { this.claveTemporal = generarClave(); this.verTemporal.set(true); this.alEscribirTemporal(); }
   restablecerClave(): void {
     const cuenta = this.detalle();
     if (!cuenta || this.restableciendo()) return;
@@ -542,7 +553,10 @@ export class UsuariosPage implements OnInit {
     this.http.put(`/api/v1/usuarios/${cuenta.id}/clave`, { clave: this.claveTemporal }).subscribe({
       next: () => {
         this.restableciendo.set(false); this.confirmandoClave.set(false);
-        this.mensajeClave.set(`Contraseña temporal asignada. Entrégasela a ${cuenta.nombreCompleto}: al ingresar deberá cambiarla.`);
+        this.mensajeClave.set(this.esCompartida(cuenta.rolCodigo)
+          ? `Contraseña asignada a la cuenta compartida ${cuenta.nombreUsuario}. Ingrésala en el equipo de la tienda.`
+          : `Contraseña temporal asignada. Entrégasela a ${cuenta.nombreCompleto}: al ingresar deberá cambiarla.`);
+        this.claveTemporal = ''; this.verTemporal.set(false);
         this.cargarDatos(cuenta.id);
       },
       error: err => { this.restableciendo.set(false); this.confirmandoClave.set(false); this.errorClave.set(apiError(err)); }

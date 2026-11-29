@@ -196,7 +196,10 @@
             @if (form.clave) { <button type="button" class="im-btn im-btn--ghost" (click)="copiarClave(form.clave)" [attr.aria-label]="'Copiar contraseña'"><svg lucideCopy [size]="15"></svg> {{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button> }
           </div>
           @if (err('clave'); as e) { <small class="im-field-error">{{ e }}</small> }
-          <small class="im-field-hint">Mínimo 12 caracteres. Entrégasela al trabajador: el sistema le pedirá cambiarla al ingresar.</small></label>
+          @if (form.clave) {
+            <ul class="reglas-temporal" aria-label="Reglas de la contraseña">@for (regla of reglasDe(form.clave); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCircleCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{ regla.texto }}</li> }</ul>
+          }
+          <small class="im-field-hint">{{ form.rolCodigo === 'VITRINA' ? 'Cuenta compartida de la tienda: la contraseña queda vigente hasta que Administración la cambie.' : 'Entrégasela al trabajador: el sistema le pedirá crear una propia al ingresar.' }}</small></label>
       </fieldset>
       @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
     </form>
@@ -250,7 +253,7 @@
                   @for (t of tiposDocumento; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
                 </select></label>
               <label class="im-field"><span>Número de documento</span><input class="im-input" id="editarDocumento" name="editarDocumento" [(ngModel)]="datosForm.documento" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" /></label>
-              <label class="im-field"><span>Teléfono</span><input class="im-input" id="editarTelefono" name="editarTelefono" [(ngModel)]="datosForm.telefono" maxlength="30" pattern="[+0-9 -]{6,30}" inputmode="tel" /></label>
+              <label class="im-field"><span>Teléfono</span><input class="im-input" id="editarTelefono" name="editarTelefono" [(ngModel)]="datosForm.telefono" maxlength="16" inputmode="tel" placeholder="987 654 321" /></label>
               <label class="im-field"><span>Correo electrónico</span><input class="im-input" id="editarCorreo" name="editarCorreo" type="email" email [(ngModel)]="datosForm.correo" maxlength="160" /></label>
             </div>
             <label class="im-field"><span>Usuario</span><input class="im-input" id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" />
@@ -309,21 +312,43 @@
           <p class="last-change">Último cambio: {{ ultimo.estadoNuevo === 'ACTIVO' ? 'reactivada' : 'desactivada' }} por {{ ultimo.actor }} el {{ ultimo.fecha | date:'dd/MM/yyyy HH:mm' }}: {{ ultimo.motivo }}</p>
         }
         @if (auth.can('USUARIOS_CREAR') && !esPropia() && cuenta.estado === 'ACTIVO') {
-          <section class="action-box">
-            <h3><svg lucideKeyRound [size]="17"></svg> Restablecer contraseña</h3>
-            <p class="im-field-hint">Si olvidó su contraseña, asígnale una temporal. Se cerrarán sus sesiones y deberá cambiarla al ingresar.</p>
-            <div class="password-row">
-              <input class="im-input mono" name="claveTemporal" [(ngModel)]="claveTemporal" (ngModelChange)="alEscribirTemporal()" minlength="12" maxlength="100" placeholder="Contraseña temporal" autocomplete="off" spellcheck="false" aria-label="Contraseña temporal" aria-describedby="reglasTemporal" />
-              <button type="button" class="im-btn im-btn--secondary" (click)="generarClaveTemporal()"><svg lucideWandSparkles [size]="15"></svg> Generar</button>
-              @if (claveTemporal) { <button type="button" class="im-btn im-btn--ghost" (click)="copiarClave(claveTemporal)"><svg lucideCopy [size]="15"></svg> {{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button> }
-              <button type="button" class="im-btn" [class.im-btn--primary]="!confirmandoClave()" [class.im-btn--danger]="confirmandoClave()" (click)="restablecerClave()" [disabled]="restableciendo() || !claveTemporal">{{ restableciendo() ? 'Guardando…' : confirmandoClave() ? 'Sí, asignar' : 'Asignar' }}</button>
+          <section class="reset-card" aria-labelledby="resetTitulo">
+            <header class="reset-head">
+              <span class="reset-badge" aria-hidden="true"><svg lucideKeyRound [size]="18"></svg></span>
+              <div>
+                <h3 id="resetTitulo">Restablecer contraseña</h3>
+                <p>Asigna una contraseña temporal a <strong>{{ cuenta.nombreCompleto }}</strong> (&#64;{{ cuenta.nombreUsuario }}).</p>
+              </div>
+            </header>
+            <ol class="reset-steps">
+              <li><span>1</span>Sus sesiones abiertas se cerrarán y la contraseña actual dejará de funcionar.</li>
+              <li><span>2</span>{{ esCompartida(cuenta.rolCodigo) ? 'Ingresa la nueva contraseña en el equipo de la tienda o entrégala a su encargado.' : 'Entrégale la contraseña en persona o por un medio privado.' }}</li>
+              <li><span>3</span>{{ esCompartida(cuenta.rolCodigo) ? 'Es una cuenta compartida: la contraseña queda vigente hasta que Administración la cambie.' : 'Al ingresar, el sistema le pedirá crear una contraseña propia.' }}</li>
+            </ol>
+            <div class="reset-label">
+              <label for="claveTemporal">Contraseña temporal</label>
+              <button type="button" class="reset-link" (click)="generarClaveTemporal()" [disabled]="restableciendo()"><svg lucideWandSparkles [size]="15"></svg> Generar segura</button>
             </div>
-            <ul class="reglas-temporal" id="reglasTemporal" aria-label="Reglas de la contraseña temporal">
+            <div class="reset-field" [class.reset-field--error]="!!errorClave()">
+              <input id="claveTemporal" name="claveTemporal" [type]="verTemporal() ? 'text' : 'password'" maxlength="100" autocomplete="new-password" spellcheck="false" autocapitalize="off"
+                     aria-describedby="reglasTemporal" [(ngModel)]="claveTemporal" (ngModelChange)="alEscribirTemporal()" />
+              <button type="button" class="reset-icon" (click)="verTemporal.set(!verTemporal())" [attr.aria-label]="verTemporal() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verTemporal()" [title]="verTemporal() ? 'Ocultar' : 'Mostrar'">
+                @if (verTemporal()) { <svg lucideEyeOff [size]="18"></svg> } @else { <svg lucideEye [size]="18"></svg> }</button>
+              <button type="button" class="reset-icon" (click)="copiarClave(claveTemporal)" [disabled]="!claveTemporal" [attr.aria-label]="claveCopiada() ? 'Contraseña copiada' : 'Copiar contraseña'" [title]="claveCopiada() ? 'Copiada' : 'Copiar'">
+                @if (claveCopiada()) { <svg lucideCircleCheck [size]="18"></svg> } @else { <svg lucideCopy [size]="18"></svg> }</button>
+            </div>
+            <div class="reset-meter" aria-hidden="true">@for (paso of [1, 2, 3, 4, 5, 6]; track paso) { <i [class.on]="reglasCumplidas() >= paso"></i> }</div>
+            <ul class="reglas-temporal" id="reglasTemporal" aria-label="Reglas de la contraseña">
               @for (regla of reglasTemporal(); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCircleCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{ regla.texto }}</li> }
             </ul>
-            @if (confirmandoClave()) { <p class="im-callout im-callout--danger" role="status"><svg lucideTriangleAlert [size]="16"></svg> ¿Asignar esta contraseña temporal a &#64;{{ cuenta.nombreUsuario }}? Su contraseña actual dejará de funcionar y se cerrarán sus sesiones.</p> }
-            @if (errorClave()) { <p class="im-message im-message--error" role="alert">{{ errorClave() }}</p> }
+            @if (confirmandoClave()) { <p class="reset-alert" role="status"><svg lucideTriangleAlert [size]="16"></svg><span>¿Confirmas restablecer la contraseña de <strong>&#64;{{ cuenta.nombreUsuario }}</strong>? Su contraseña actual dejará de funcionar de inmediato.</span></p> }
+            @if (errorClave()) { <p class="reset-alert reset-alert--error" role="alert"><svg lucideTriangleAlert [size]="16"></svg><span>{{ errorClave() }}</span></p> }
             @if (mensajeClave()) { <p class="im-message im-message--success" role="status">{{ mensajeClave() }}</p> }
+            <footer class="reset-actions">
+              @if (confirmandoClave()) { <button type="button" class="im-btn im-btn--secondary" (click)="confirmandoClave.set(false)" [disabled]="restableciendo()">Cancelar</button> }
+              <button type="button" class="im-btn" [class.im-btn--primary]="!confirmandoClave()" [class.im-btn--danger]="confirmandoClave()" (click)="restablecerClave()" [disabled]="restableciendo() || !claveTemporal">
+                {{ restableciendo() ? 'Guardando…' : confirmandoClave() ? 'Sí, restablecer' : 'Restablecer contraseña' }}</button>
+            </footer>
           </section>
         }
         @if (puedeCambiarEstado()) {

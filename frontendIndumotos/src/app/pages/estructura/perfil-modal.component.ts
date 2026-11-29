@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   LucideArrowLeft, LucideCheck, LucideCircle, LucideCircleAlert, LucideCircleCheck, LucideEye, LucideEyeOff,
-  LucideInfo, LucideKeyRound, LucideLock, LucidePencil, LucideShieldCheck, LucideTriangleAlert, LucideX
+  LucideInfo, LucideKeyRound, LucideLock, LucideLogOut, LucidePencil, LucideShieldCheck, LucideTriangleAlert, LucideX
 } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
 import { reglasDeComposicion } from '../../core/clave';
@@ -42,7 +42,7 @@ interface DatosTrabajador { nombreCompleto: string; nombreUsuario: string; tipoD
 @Component({
   selector: 'app-perfil-modal',
   imports: [FormsModule, LucideArrowLeft, LucideCheck, LucideCircle, LucideCircleAlert, LucideCircleCheck,
-    LucideEye, LucideEyeOff, LucideInfo, LucideKeyRound, LucideLock, LucidePencil, LucideShieldCheck, LucideTriangleAlert, LucideX],
+    LucideEye, LucideEyeOff, LucideInfo, LucideKeyRound, LucideLock, LucideLogOut, LucidePencil, LucideShieldCheck, LucideTriangleAlert, LucideX],
   templateUrl: './perfil-modal.component.html',
   styleUrl: './perfil-modal.component.css'
 })
@@ -95,12 +95,13 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
 
   readonly primerNombre = computed(() => (this.perfil()?.nombreCompleto ?? '').trim().split(/\s+/)[0] || 'de nuevo');
   /** Composición recomendada (mayúscula, minúscula, número y símbolo): orienta, la API exige largo y que sea distinta. */
+  /** Política única de contraseñas (la misma que valida la API): largo, mayúscula, minúscula, número, símbolo y sin espacios. */
   readonly composicion = computed(() => {
     this.cambiosClave();
-    return reglasDeComposicion(this.claveNueva).filter(r => ['mayuscula', 'minuscula', 'numero', 'simbolo'].includes(r.clave));
+    return reglasDeComposicion(this.claveNueva);
   });
   readonly fuerza = computed(() => {
-    const tipos = this.composicion().filter(r => r.ok).length;
+    const tipos = this.composicion().filter(r => ['mayuscula', 'minuscula', 'numero', 'simbolo'].includes(r.clave) && r.ok).length;
     if (!this.claveNueva) return { puntos: 0, nivel: 'vacia', texto: 'Escribe tu contraseña nueva' };
     const puntos = this.reglasClave().largo ? tipos : Math.min(tipos, 1);
     if (puntos <= 1) return { puntos: Math.max(puntos, 1), nivel: 'debil', texto: 'Débil' };
@@ -109,8 +110,25 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   });
   readonly listaParaGuardar = computed(() => {
     const r = this.reglasClave();
-    return !!this.claveActual && r.largo && r.distinta && r.coincide;
+    return !!this.claveActual && this.composicion().every(regla => regla.ok) && r.distinta && r.coincide;
   });
+
+  // Cerrar la sesión en los demás dispositivos (no aplica a la cuenta compartida de Vitrina).
+  readonly confirmandoSesiones = signal(false);
+  readonly cerrandoSesiones = signal(false);
+
+  cerrarOtrasSesiones(): void {
+    if (this.cerrandoSesiones()) return;
+    this.cerrandoSesiones.set(true); this.error.set('');
+    this.http.post<{ cerradas: number }>('/api/v1/auth/perfil/cerrar-otras-sesiones', {}).subscribe({
+      next: r => {
+        this.cerrandoSesiones.set(false); this.confirmandoSesiones.set(false);
+        this.mostrarAviso(r.cerradas === 0 ? 'No había otras sesiones abiertas'
+          : r.cerradas === 1 ? 'Se cerró 1 sesión en otro dispositivo' : `Se cerraron ${r.cerradas} sesiones en otros dispositivos`);
+      },
+      error: err => { this.cerrandoSesiones.set(false); this.confirmandoSesiones.set(false); this.error.set(apiError(err)); }
+    });
+  }
 
   ngOnInit(): void { if (this.obligatorio()) this.modo.set('clave'); this.cargar(); }
   ngOnDestroy(): void { clearTimeout(this.temporizadorAviso); }
@@ -265,7 +283,10 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     if (this.guardando()) return;
     const r = this.reglasClave();
     if (!this.claveActual) { this.error.set('Escribe tu contraseña actual.'); return; }
-    if (!r.largo || !r.distinta) { this.error.set('La contraseña nueva debe tener de 12 a 100 caracteres y ser distinta de la actual.'); return; }
+    if (!this.composicion().every(regla => regla.ok)) {
+      this.error.set('La contraseña nueva debe tener de 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios.'); return;
+    }
+    if (!r.distinta) { this.error.set('La contraseña nueva debe ser distinta de la actual.'); return; }
     if (!r.coincide) { this.error.set('La confirmación no coincide con la contraseña nueva.'); return; }
     this.guardando.set(true); this.error.set('');
     this.http.put<void>('/api/v1/auth/perfil/clave', { claveActual: this.claveActual, claveNueva: this.claveNueva }).subscribe({
@@ -277,6 +298,10 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   private terminar(texto: string): void {
     this.guardando.set(false);
     this.volverAVer();
+    this.mostrarAviso(texto);
+  }
+
+  private mostrarAviso(texto: string): void {
     this.aviso.set(texto);
     clearTimeout(this.temporizadorAviso);
     this.temporizadorAviso = setTimeout(() => this.aviso.set(''), 3500);

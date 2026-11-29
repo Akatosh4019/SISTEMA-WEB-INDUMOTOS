@@ -130,3 +130,42 @@
 .reglas-temporal li { display: flex; align-items: center; gap: 7px; color: var(--im-text-muted); }
 .reglas-temporal li svg { flex: none; color: var(--im-text-subtle); }
 .reglas-temporal li.ok, .reglas-temporal li.ok svg { color: var(--im-success); }
+
+/* Restablecer contraseña: tarjeta con pasos, generador, fortaleza y reglas */
+.reset-card { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 16px; padding: 18px; border: 1px solid var(--im-border);
+  border-radius: 14px; background: var(--im-card); box-shadow: 0 6px 22px rgba(16, 42, 73, .06); }
+.reset-head { display: flex; gap: 12px; align-items: flex-start; }
+.reset-badge { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: var(--im-fill-primary); color: var(--im-on-fill); }
+.reset-head h3 { margin: 0 0 3px; font-size: 16px; }
+.reset-head p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--im-text-muted); }
+.reset-head strong { color: var(--im-ink); }
+.reset-steps { display: grid; gap: 7px; margin: 0; padding: 12px 14px; list-style: none; border-radius: 10px; background: var(--im-surface-soft);
+  font-size: 13px; line-height: 1.45; color: var(--im-text-secondary); }
+.reset-steps li { display: flex; gap: 10px; align-items: flex-start; }
+.reset-steps span { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: -1px; border-radius: 50%;
+  background: var(--im-navy-100); color: var(--im-navy-700); font-size: 11px; font-weight: 800; }
+.reset-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+.reset-label label { font-size: 12.5px; font-weight: 700; color: var(--im-text-secondary); }
+.reset-link { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--im-navy-700); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.reset-link:hover:not(:disabled) { background: var(--im-navy-50); }
+.reset-field { display: flex; align-items: center; height: 46px; padding-right: 4px; border: 1px solid var(--im-border-strong); border-radius: 10px;
+  background: var(--im-card); transition: border-color .15s, box-shadow .15s; }
+.reset-field:focus-within { border-color: var(--im-navy-700); box-shadow: var(--im-input-ring); }
+.reset-field--error, .reset-field--error:focus-within { border-color: var(--im-danger); box-shadow: 0 0 0 3px var(--im-danger-bg); }
+.reset-field input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0 12px; border: 0; outline: none; background: transparent;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 15px; letter-spacing: .04em; color: var(--im-ink); }
+.reset-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--im-text-muted); cursor: pointer; }
+.reset-icon:hover:not(:disabled) { background: var(--im-navy-50); color: var(--im-navy-700); }
+.reset-icon:disabled { opacity: .4; cursor: not-allowed; }
+.reset-meter { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: -4px; }
+.reset-meter i { height: 4px; border-radius: 3px; background: var(--im-navy-100); transition: background .2s; }
+.reset-meter i.on { background: var(--im-success); }
+.reset-card .reglas-temporal { margin: 0; }
+.reset-alert { display: flex; gap: 9px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 10px;
+  background: var(--im-warning-bg); color: var(--im-warning); font-size: 13px; line-height: 1.45; }
+.reset-alert svg { flex: none; margin-top: 1px; }
+.reset-alert--error { background: var(--im-danger-bg); color: var(--im-danger); }
+.reset-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--im-border); }
+@media (max-width: 600px) { .reset-actions { flex-direction: column-reverse; } .reset-actions .im-btn { width: 100%; } }
