@@ -12,6 +12,9 @@ import { ROLES_ASIGNABLES, roleName, rolConTienda } from '../../core/roles';
 import { LucideArrowRight, LucideUserRound, LucideX } from '@lucide/angular';
 interface UsuarioCreado { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; }
 interface Tienda { id: number; nombre: string; tipo: string; }
+/** Respuesta de /api/v1/consulta-dni: nombres de RENIEC y un usuario libre sugerido. */
+export interface PersonaDni { dni: string; nombres: string; apellidoPaterno: string; apellidoMaterno: string;
+  nombreCompleto: string; usuarioSugerido: string; yaRegistrado: boolean; }
 interface DatosTrabajador { nombreCompleto: string; nombreUsuario: string; documento: string | null; telefono: string | null; }
 interface Cuenta { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; estado: string; }
 interface PaginaCuentas { items: Cuenta[]; pagina: number; tamano: number; totalElementos: number; }
@@ -33,9 +36,15 @@ export interface DetalleCuenta {
     @if (created(); as usuario) { <p class="message success" role="status">Trabajador {{usuario.nombreUsuario}} registrado.</p> }
     @if (nuevoAbierto()) { <div class="account-overlay" (click)="cerrarNuevo()"><section class="panel account-detail" role="dialog" aria-modal="true" aria-labelledby="nuevoTitulo" (click)="$event.stopPropagation()"><div class="accounts-head"><div><span class="eyebrow">PERSONAL</span><h2 id="nuevoTitulo">Nuevo trabajador</h2><p class="hint">Registra sus datos laborales y su cuenta de acceso.</p></div><button type="button" class="clear-search" (click)="cerrarNuevo()" aria-label="Cerrar formulario"><svg lucideX [size]="18"></svg></button></div>
       <form (ngSubmit)="guardar()" #f="ngForm">
+        <label for="documentoNuevo">DNI o documento de identidad</label>
+        <div class="dni-field"><input id="documentoNuevo" name="documento" [(ngModel)]="form.documento" (ngModelChange)="alEscribirDni($event)" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" placeholder="Escribe el DNI (8 dígitos) para llenar sus datos" autocomplete="off" />
+          <button type="button" class="secondary dni-buscar" (click)="buscarDni()" [disabled]="buscandoDni() || !esDni(form.documento)">{{buscandoDni() ? 'Buscando…' : 'Buscar en RENIEC'}}</button></div>
+        @if (buscandoDni()) { <p class="dni-estado" role="status">Consultando RENIEC…</p> }
+        @else if (dniEncontrado(); as p) { <p class="dni-estado ok" role="status">✓ Datos de RENIEC: <strong>{{p.nombreCompleto}}</strong>. Revisa y corrige si hace falta.</p>
+          @if (p.yaRegistrado) { <p class="dni-estado aviso" role="alert">Este DNI ya pertenece a un trabajador registrado.</p> } }
+        @else if (dniMensaje()) { <p class="dni-estado aviso" role="status">{{dniMensaje()}}</p> }
         <label for="nombreCompleto">Nombre completo</label><input id="nombreCompleto" name="nombreCompleto" required maxlength="180" autocomplete="name" [(ngModel)]="form.nombreCompleto" />
-        <label for="nombreUsuario">Nombre de usuario</label><input id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" autocomplete="off" [(ngModel)]="form.nombreUsuario" />
-        <div class="row"><div><label for="documentoNuevo">Documento de identidad</label><input id="documentoNuevo" name="documento" [(ngModel)]="form.documento" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" placeholder="DNI o carné" /></div><div><label for="telefonoNuevo">Teléfono</label><input id="telefonoNuevo" name="telefono" [(ngModel)]="form.telefono" maxlength="30" pattern="[+0-9 -]{6,30}" inputmode="tel" placeholder="Número de contacto" /></div></div>
+        <div class="row"><div><label for="nombreUsuario">Nombre de usuario</label><input id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" autocomplete="off" [(ngModel)]="form.nombreUsuario" /></div><div><label for="telefonoNuevo">Teléfono</label><input id="telefonoNuevo" name="telefono" [(ngModel)]="form.telefono" maxlength="30" pattern="[+0-9 -]{6,30}" inputmode="tel" placeholder="Número de contacto" /></div></div>
         <div class="row"><div><label for="rol">Rol</label><select id="rol" name="rol" [(ngModel)]="form.rolCodigo">@for (rol of rolesAsignables; track rol) { <option [value]="rol">{{nombreRol(rol)}}</option> }</select></div>
         <div><label for="clave">Contraseña inicial</label><div class="password-field"><input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" required minlength="12" maxlength="100" autocomplete="new-password" [(ngModel)]="form.clave" /><button type="button" class="password-toggle" (click)="verClave.set(!verClave())" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()" [title]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'">@if (verClave()) { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12.6 12.6 0 0 1-3.2 4.3M6.2 6.2A12.4 12.4 0 0 0 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 4.3-1"/></svg> } @else { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z"/><circle cx="12" cy="12" r="3"/></svg> }</button></div></div></div>
         @if (rolConTienda(form.rolCodigo)) { <label for="tiendaNueva">{{form.rolCodigo === 'VITRINA' ? 'Tienda del mostrador' : 'Sede de trabajo'}}</label><select id="tiendaNueva" name="tiendaId" [(ngModel)]="form.tiendaId" required><option [ngValue]="null">Selecciona una tienda</option>@for (tienda of tiendas(); track tienda.id) { <option [ngValue]="tienda.id">{{tienda.nombre}}</option> }</select><p class="hint">{{form.rolCodigo === 'VITRINA' ? 'Cuenta para la pantalla del mostrador: solo podrá ver el catálogo y el stock de esta tienda.' : 'La cuenta quedará vinculada a esta tienda.'}}</p> }
@@ -123,6 +132,12 @@ export class UsuariosPage implements OnInit {
   private readonly busquedas = new Subject<{pagina:number; buscar:string}>();
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly buscandoDni = signal(false);
+  readonly dniEncontrado = signal<PersonaDni | null>(null);
+  readonly dniMensaje = signal('');
+  /** Últimos valores puestos automáticamente: solo se reemplazan si la persona no los cambió a mano. */
+  private autollenado = { nombreCompleto: '', nombreUsuario: '' };
+  private readonly consultasDni = new Subject<string>();
   readonly created = signal<UsuarioCreado | null>(null);
   readonly cuentas = signal<PaginaCuentas | null>(null);
   readonly listando = signal(false);
@@ -149,6 +164,7 @@ export class UsuariosPage implements OnInit {
   form = { nombreCompleto: '', nombreUsuario: '', rolCodigo: 'ALMACEN', clave: '', tiendaId: null as number | null, documento:'', telefono:'' };
 
   ngOnInit(): void {
+    this.iniciarConsultaDni();
     if (this.auth.can('USUARIOS_CREAR') || this.auth.can('COMPANIA_CONSULTAR'))
       this.http.get<Tienda[]>('/api/v1/ubicaciones').subscribe({next: v => this.tiendas.set(v.filter(t => t.tipo === 'TIENDA'))});
     this.busquedas.pipe(
@@ -168,7 +184,45 @@ export class UsuariosPage implements OnInit {
   puedeConsultar(): boolean { return this.auth.can('USUARIOS_CONSULTAR'); }
   puedeCambiarEstado(): boolean { return this.auth.can('USUARIOS_DESACTIVAR'); }
   buscar(): void { this.irPagina(0); }
-  abrirNuevo(): void { this.error.set(''); this.created.set(null); this.nuevoAbierto.set(true); }
+  abrirNuevo(): void { this.error.set(''); this.created.set(null); this.limpiarDni(); this.nuevoAbierto.set(true); }
+
+  esDni(valor: string | null | undefined): boolean { return /^[0-9]{8}$/.test((valor ?? '').trim()); }
+
+  /** Al completar 8 dígitos se consulta RENIEC; otros documentos (carné de extranjería) se llenan a mano. */
+  alEscribirDni(valor: string): void {
+    this.dniEncontrado.set(null); this.dniMensaje.set('');
+    if (this.esDni(valor)) this.consultasDni.next(valor.trim());
+  }
+  buscarDni(): void { if (this.esDni(this.form.documento)) this.consultasDni.next(this.form.documento.trim()); }
+
+  private iniciarConsultaDni(): void {
+    this.consultasDni.pipe(
+      debounceTime(350),
+      tap(() => { this.buscandoDni.set(true); this.dniEncontrado.set(null); this.dniMensaje.set(''); }),
+      switchMap(dni => this.http.get<PersonaDni>(`/api/v1/consulta-dni/${dni}`).pipe(
+        catchError(err => { this.buscandoDni.set(false); this.dniMensaje.set(this.mensajeDni(err)); return EMPTY; }))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(persona => {
+      this.buscandoDni.set(false);
+      if (persona.dni !== this.form.documento.trim()) return; // se cambió el DNI mientras se consultaba
+      this.dniEncontrado.set(persona);
+      if (!this.form.nombreCompleto.trim() || this.form.nombreCompleto === this.autollenado.nombreCompleto)
+        this.form.nombreCompleto = this.autollenado.nombreCompleto = persona.nombreCompleto;
+      if (persona.usuarioSugerido && (!this.form.nombreUsuario.trim() || this.form.nombreUsuario === this.autollenado.nombreUsuario))
+        this.form.nombreUsuario = this.autollenado.nombreUsuario = persona.usuarioSugerido;
+    });
+  }
+
+  private mensajeDni(err: unknown): string {
+    const body = (err as { error?: { error?: string } })?.error;
+    if (typeof body?.error === 'string' && body.error.trim()) return body.error;
+    return apiError(err);
+  }
+
+  private limpiarDni(): void {
+    this.buscandoDni.set(false); this.dniEncontrado.set(null); this.dniMensaje.set('');
+    this.autollenado = { nombreCompleto: '', nombreUsuario: '' };
+  }
   cerrarNuevo(): void { if (!this.busy()) { this.nuevoAbierto.set(false); this.error.set(''); this.form.clave = ''; } }
 
   verDetalle(id: number): void {
