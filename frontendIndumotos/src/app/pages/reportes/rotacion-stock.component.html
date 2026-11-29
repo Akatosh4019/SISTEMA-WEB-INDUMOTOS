@@ -23,13 +23,13 @@
     <div class="cuerpo" [class.is-loading]="cargando()">
       <div class="filtros" role="group" aria-label="Filtrar por rotación">
         <button type="button" class="filtro" [class.activo]="filtro() === 'TODAS'" [attr.aria-pressed]="filtro() === 'TODAS'"
-                (click)="filtro.set('TODAS')">Todas <span>{{ r.modelos.length }}</span></button>
+                (click)="elegirFiltro('TODAS')">Todas <span>{{ r.modelos.length }}</span></button>
         @for (n of niveles; track n.codigo) {
           <button type="button" class="filtro" [class.activo]="filtro() === n.codigo" [attr.aria-pressed]="filtro() === n.codigo"
-                  (click)="filtro.set(n.codigo)"><i class="punto" [class]="'punto punto--' + n.tono"></i>{{ n.nombre }} <span>{{ cantidad(n.codigo) }}</span></button>
+                  (click)="elegirFiltro(n.codigo)"><i class="punto" [class]="'punto punto--' + n.tono"></i>{{ n.nombre }} <span>{{ cantidad(n.codigo) }}</span></button>
         }
         <button type="button" class="filtro filtro--alerta" [class.activo]="filtro() === 'ALERTAS'" [attr.aria-pressed]="filtro() === 'ALERTAS'"
-                (click)="filtro.set('ALERTAS')"><svg lucideTriangleAlert [size]="14"></svg> Por reponer <span>{{ r.resumen.conFaltante }}</span></button>
+                (click)="elegirFiltro('ALERTAS')"><svg lucideTriangleAlert [size]="14"></svg> Por reponer <span>{{ r.resumen.conFaltante }}</span></button>
       </div>
 
       @if (r.resumen.alertasTienda) {
@@ -47,7 +47,7 @@
               <th class="num">Stock</th><th class="num">Mínimo</th><th class="num">Faltan</th>
             </tr></thead>
             <tbody>
-              @for (m of visibles(); track m.marca + m.modelo) {
+              @for (m of filas(); track m.marca + m.modelo) {
                 <tr [class.fila-alerta]="m.sinStockEnTienda">
                   <td><strong>{{ m.marca }}</strong> {{ m.modelo }}</td>
                   <td><span class="im-badge" [class]="'im-badge im-badge--' + nivel(m.rotacion).tono">{{ nivel(m.rotacion).nombre }}</span></td>
@@ -65,6 +65,19 @@
             </tbody>
           </table>
         </div>
+        @if (totalPaginas() > 1) {
+          <div class="im-table-footer">
+            <span>Mostrando {{ rango() }} modelos</span>
+            <nav class="im-pager" aria-label="Páginas de la rotación">
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(pagina() - 1)" [disabled]="pagina() === 0">Anterior</button>
+              @for (numero of paginasVisibles(); track numero) {
+                <button type="button" class="im-btn im-btn--sm" [class.im-btn--primary]="numero === pagina()" [class.im-btn--secondary]="numero !== pagina()"
+                        [attr.aria-current]="numero === pagina() ? 'page' : null" [attr.aria-label]="'Página ' + (numero + 1)" (click)="irPagina(numero)">{{ numero + 1 }}</button>
+              }
+              <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(pagina() + 1)" [disabled]="pagina() + 1 >= totalPaginas()">Siguiente</button>
+            </nav>
+          </div>
+        }
       } @else {
         <div class="im-empty"><svg lucideGauge [size]="22"></svg><strong>{{ r.modelos.length ? 'Ningún modelo en este filtro' : 'Sin modelos registrados' }}</strong></div>
       }

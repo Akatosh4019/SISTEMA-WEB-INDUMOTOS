@@ -21,6 +21,8 @@ export const NIVELES: { codigo: Rotacion; nombre: string; tono: string }[] = [
   { codigo: 'BAJA', nombre: 'Baja', tono: 'warning' }, { codigo: 'SIN_VENTAS', nombre: 'Sin ventas', tono: 'neutral' }
 ];
 const VENTANAS = [30, 60, 90, 180];
+/** Filas por página, igual que el resto de listas del sistema. */
+export const POR_PAGINA = 10;
 const DECIMAL = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
 
 /** Reportes → Rotación y stock mínimo: qué modelos se venden más, cuánto stock tienen y cuántos faltan. */
@@ -39,6 +41,9 @@ export class RotacionStockComponent {
   readonly reporte = signal<ReporteRotacion | null>(null);
   readonly cargando = signal(false);
   readonly error = signal('');
+  readonly pagina = signal(0);
+  /** Al imprimir el PDF se muestran todas las filas, no solo la página actual. */
+  readonly mostrarTodo = signal(false);
   private consulta = 0;
 
   readonly visibles = computed(() => {
@@ -47,10 +52,41 @@ export class RotacionStockComponent {
     if (f === 'ALERTAS') return modelos.filter(m => m.sinStockEnTienda || m.faltante > 0);
     return modelos.filter(m => m.rotacion === f);
   });
+  readonly totalPaginas = computed(() => Math.max(1, Math.ceil(this.visibles().length / POR_PAGINA)));
+  /** Filas de la página actual (o todas, al imprimir). */
+  readonly filas = computed(() => {
+    const todas = this.visibles();
+    if (this.mostrarTodo()) return todas;
+    const inicio = Math.min(this.pagina(), this.totalPaginas() - 1) * POR_PAGINA;
+    return todas.slice(inicio, inicio + POR_PAGINA);
+  });
+  /** "1–10 de 12" */
+  readonly rango = computed(() => {
+    const total = this.visibles().length; if (!total) return '';
+    const inicio = Math.min(this.pagina(), this.totalPaginas() - 1) * POR_PAGINA;
+    return `${inicio + 1}–${Math.min(inicio + POR_PAGINA, total)} de ${total}`;
+  });
+  /** Hasta 5 números de página alrededor de la actual (mismo criterio que Trabajadores). */
+  readonly paginasVisibles = computed(() => {
+    const total = this.totalPaginas(), actual = this.pagina();
+    const inicio = Math.max(0, Math.min(actual - 2, total - 5));
+    return Array.from({ length: Math.min(5, total - inicio) }, (_, i) => inicio + i);
+  });
 
   constructor() { this.cargar(); }
 
-  cambiarDias(d: number): void { if (d !== this.dias()) { this.dias.set(d); this.cargar(); } }
+  cambiarDias(d: number): void { if (d !== this.dias()) { this.dias.set(d); this.pagina.set(0); this.cargar(); } }
+  elegirFiltro(f: Rotacion | 'TODAS' | 'ALERTAS'): void { this.filtro.set(f); this.pagina.set(0); }
+  irPagina(p: number): void { if (p >= 0 && p < this.totalPaginas()) this.pagina.set(p); }
+
+  /** Texto del encabezado del PDF. */
+  detalleInforme(): string {
+    const r = this.reporte(); if (!r) return '';
+    const filtro = this.filtro();
+    const parte = filtro === 'TODAS' ? 'todos los modelos' : filtro === 'ALERTAS' ? 'modelos por reponer'
+      : `rotación ${this.nivel(filtro).nombre.toLowerCase()}`;
+    return `Ventas de los últimos ${r.dias} días · del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)} · ${parte}`;
+  }
 
   cargar(): void {
     const consulta = ++this.consulta;

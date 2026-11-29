@@ -9,7 +9,7 @@ export const CLASE_INFORME = 'informe-pdf';
  * Imprime siempre en modo claro y pone un nombre de archivo útil; al cerrar el diálogo deja todo como estaba.
  * No usa librerías: el PDF lo genera el propio navegador.
  */
-export function imprimirInforme(doc: Document, nombreArchivo: string): void {
+export function imprimirInforme(doc: Document, nombreArchivo: string, alTerminar?: () => void): void {
   const raiz = doc.documentElement, vista = doc.defaultView;
   if (!vista) return;
   const tema = raiz.getAttribute('data-theme'), titulo = doc.title;
@@ -20,6 +20,7 @@ export function imprimirInforme(doc: Document, nombreArchivo: string): void {
     if (tema === null) raiz.removeAttribute('data-theme'); else raiz.setAttribute('data-theme', tema);
     doc.title = titulo;
     vista.removeEventListener('afterprint', restaurar);
+    alTerminar?.();
   };
   raiz.setAttribute('data-theme', 'light');
   doc.body.classList.add(CLASE_INFORME);
@@ -52,7 +53,7 @@ export function imprimirInforme(doc: Document, nombreArchivo: string): void {
       body.informe-pdf { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       /* Solo el informe: sin menú, barra superior, botones ni filtros. */
       body.informe-pdf .sidebar, body.informe-pdf .topbar, body.informe-pdf .im-page-actions, body.informe-pdf .filtros,
-      body.informe-pdf .im-segmented, body.informe-pdf .tooltip, body.informe-pdf .hit, body.informe-pdf .im-page-head .im-eyebrow,
+      body.informe-pdf .im-segmented, body.informe-pdf .im-tabs, body.informe-pdf .im-table-footer, body.informe-pdf .tooltip, body.informe-pdf .hit, body.informe-pdf .im-page-head .im-eyebrow,
       body.informe-pdf app-modal, body.informe-pdf .im-panel-head p, body.informe-pdf .im-skeleton { display: none !important; }
       body.informe-pdf .app-layout, body.informe-pdf .main-column { display: block !important; height: auto !important; overflow: visible !important; }
       body.informe-pdf .content { max-width: none !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; }

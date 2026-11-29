@@ -52,6 +52,39 @@ describe('Rotación y stock mínimo', () => {
   });
 });
 
+describe('Paginación de la rotación', () => {
+  const muchos: ReporteRotacion = { ...reporte, modelos: Array.from({ length: 23 }, (_, i) => ({ ...reporte.modelos[1], modelo: `M${i + 1}` })) };
+
+  it('muestra 10 por página, cambia de página y vuelve a la primera al filtrar', () => {
+    const { fixture, http, comp, el } = crear();
+    http.expectOne(r => r.url === '/api/v1/reportes/rotacion').flush(muchos);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(10);
+    expect(el.textContent).toContain('Mostrando 1–10 de 23 modelos');
+    comp.irPagina(2); fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(3);
+    expect(el.textContent).toContain('Mostrando 21–23 de 23 modelos');
+    comp.irPagina(5);
+    expect(comp.pagina()).toBe(2);
+    comp.elegirFiltro('MEDIA');
+    expect(comp.pagina()).toBe(0);
+  });
+
+  it('al imprimir muestra todas las filas', () => {
+    const { fixture, http, comp, el } = crear();
+    http.expectOne(r => r.url === '/api/v1/reportes/rotacion').flush(muchos);
+    comp.mostrarTodo.set(true); fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(23);
+  });
+
+  it('con 10 o menos modelos no muestra paginación', () => {
+    const { fixture, http, el } = crear();
+    http.expectOne(r => r.url === '/api/v1/reportes/rotacion').flush(reporte);
+    fixture.detectChanges();
+    expect(el.querySelector('.im-pager')).toBeNull();
+  });
+});
+
 describe('CSV', () => {
   it('usa punto y coma, coma decimal y BOM para que Excel lo abra bien', () => {
     const csv = aCsv([['Modelo', 'Venta/mes'], ['CB 190R', 2.5]]);
