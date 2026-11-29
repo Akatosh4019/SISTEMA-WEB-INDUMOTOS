@@ -15,6 +15,8 @@ import { ModeloEditorComponent } from './modelo-editor.component';
 import { TiposPanel } from './tipos.panel';
 
 interface Combinacion { marca: string; modelo: string; color: string; }
+/** Combinación tal como la ve Administración: incluye las deshabilitadas. */
+interface CombinacionEstado extends Combinacion { id: number; habilitado: boolean; }
 type Rapido = 'todas' | Motorizacion | 'pendientes';
 
 /** Administración → Modelos: marcas, modelos, colores, ficha técnica, fotos y tipos de moto. */
@@ -35,10 +37,20 @@ export class ModelosPage implements OnDestroy {
   readonly iconoTipo = iconoTipo;
   readonly fichaCompleta = fichaCompleta;
   readonly iconoNuevo = LucidePlus;
+  readonly iconoColores = LucidePalette;
 
   readonly vista = signal<'modelos' | 'tipos'>('modelos');
   readonly modelos = signal<ModeloResumen[]>([]);
-  readonly combinaciones = signal<Combinacion[]>([]);
+  readonly combinaciones = signal<CombinacionEstado[]>([]);
+
+  // Estado de cada color (combinación marca + modelo + color).
+  readonly coloresDe = signal<ModeloResumen | null>(null);
+  readonly cambiando = signal<number | null>(null);
+  readonly errorColores = signal('');
+  readonly combinacionesDelModelo = computed(() => {
+    const m = this.coloresDe();
+    return m ? this.combinacionesDe(m) : [];
+  });
   readonly tipos = signal<TipoMoto[]>([]);
   readonly cargando = signal(true);
   readonly cargandoTipos = signal(true);
@@ -117,7 +129,15 @@ export class ModelosPage implements OnDestroy {
       next: lista => { this.modelos.set(lista); this.cargando.set(false); this.cargarPortadas(lista); },
       error: e => { this.cargando.set(false); this.error.set(apiError(e)); }
     });
-    this.http.get<Combinacion[]>('/api/v1/catalogo-motocicletas').subscribe({ next: c => this.combinaciones.set(c), error: () => {} });
+    this.cargarCombinaciones();
+  }
+
+  /** Todas las combinaciones, incluidas las deshabilitadas (solo Administración). */
+  cargarCombinaciones(): void {
+    this.http.get<CombinacionEstado[]>('/api/v1/catalogo-motocicletas/administracion').subscribe({
+      next: c => this.combinaciones.set(c),
+      error: e => this.errorColores.set(apiError(e))
+    });
   }
 
   cargarTipos(): void {
@@ -141,6 +161,34 @@ export class ModelosPage implements OnDestroy {
   private normalizar(v: string): string { return v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
 
   tipoDe(m: ModeloResumen): TipoMoto | undefined { return m.idTipo ? this.tipoPorId().get(m.idTipo) : undefined; }
+
+  // ---------- Estado por color ----------
+
+  combinacionesDe(m: ModeloResumen): CombinacionEstado[] {
+    const n = (v: string) => v.trim().toLowerCase();
+    return this.combinaciones()
+      .filter(c => n(c.marca) === n(m.marca) && n(c.modelo) === n(m.modelo))
+      .sort((a, b) => a.color.localeCompare(b.color, 'es') || a.id - b.id);
+  }
+
+  deshabilitadosDe(m: ModeloResumen): number { return this.combinacionesDe(m).filter(c => !c.habilitado).length; }
+
+  abrirColores(m: ModeloResumen): void { this.errorColores.set(''); this.coloresDe.set(m); }
+  cerrarColores(): void { if (this.cambiando() === null) this.coloresDe.set(null); }
+
+  /** Habilita o deshabilita un color; deshabilitar lo retira de nuevas selecciones sin borrar registros. */
+  cambiarEstadoColor(c: CombinacionEstado): void {
+    if (this.cambiando() !== null) return;
+    this.cambiando.set(c.id); this.errorColores.set('');
+    this.http.put<CombinacionEstado>(`/api/v1/catalogo-motocicletas/${c.id}/estado`, { habilitado: !c.habilitado }).subscribe({
+      next: r => {
+        this.combinaciones.update(lista => lista.map(x => x.id === r.id ? r : x));
+        this.cambiando.set(null);
+        this.mostrarAviso(`${r.marca} ${r.modelo} · ${r.color} ${r.habilitado ? 'habilitado' : 'deshabilitado'}.`);
+      },
+      error: e => { this.cambiando.set(null); this.errorColores.set(apiError(e)); }
+    });
+  }
 
   quitarFiltro(key: string): void {
     if (key === 'tipo') this.filtroTipo.set(null);

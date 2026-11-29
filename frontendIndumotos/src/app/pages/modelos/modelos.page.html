@@ -87,8 +87,11 @@
                       @for (x of motorizaciones; track x.value) { @if (x.value === m.motorizacion) { <svg [lucideIcon]="x.icon" [size]="13"></svg> } } {{ nombreMotorizacion(m.motorizacion) }}</span>
                   } @else { <span class="muted">Sin definir</span> }</td>
                 <td>@if (tipoDe(m); as t) { <span class="type"><svg [lucideIcon]="iconoTipo(t.icono)" [size]="15"></svg> {{ t.nombre }}</span> } @else { <span class="muted">—</span> }</td>
-                <td><span class="colors" [title]="m.colores.join(', ')"><svg lucidePalette [size]="14"></svg> {{ m.colores.length }}
-                  <small>{{ m.colores.slice(0, 2).join(', ') }}{{ m.colores.length > 2 ? '…' : '' }}</small></span></td>
+                <td><button type="button" class="colors" [title]="m.colores.join(', ')"
+                    [attr.aria-label]="'Estado de los colores de ' + m.marca + ' ' + m.modelo"
+                    (click)="$event.stopPropagation(); abrirColores(m)"><svg lucidePalette [size]="14"></svg> {{ m.colores.length }}
+                  <small>{{ m.colores.slice(0, 2).join(', ') }}{{ m.colores.length > 2 ? '…' : '' }}</small>
+                  @if (deshabilitadosDe(m); as n) { <span class="im-badge im-badge--neutral">{{ n }} {{ n === 1 ? 'deshabilitado' : 'deshabilitados' }}</span> }</button></td>
                 <td>@if (fichaCompleta(m)) { <span class="im-badge im-badge--success">Completa</span> } @else { <span class="im-badge im-badge--warning">Incompleta</span> }</td>
                 <td><span class="state">
                   <span class="im-badge" [class.im-badge--success]="m.activo" [class.im-badge--neutral]="!m.activo">{{ m.activo ? 'Activo' : 'Inactivo' }}</span>
@@ -105,6 +108,25 @@
 
 @if (editando(); as id) {
   <app-modelo-editor [id]="id" [tipos]="tipos()" (cerrar)="editando.set(null)" (guardado)="alGuardar($event)" />
+}
+
+@if (coloresDe(); as m) {
+  <app-modal size="md" [icon]="iconoColores" eyebrow="Catálogo" [title]="'Colores de ' + m.marca + ' ' + m.modelo"
+             subtitle="Deshabilitar un color lo retira de nuevas selecciones y conserva las motos ya registradas."
+             closeLabel="Cerrar" [closeDisabled]="cambiando() !== null" (closed)="cerrarColores()">
+    @if (errorColores()) { <p class="im-message im-message--error" role="alert">{{ errorColores() }}</p> }
+    <ul class="color-list">
+      @for (c of combinacionesDelModelo(); track c.id) {
+        <li [class.inactive]="!c.habilitado">
+          <strong>{{ c.color }}</strong>
+          <span class="im-badge" [class.im-badge--success]="c.habilitado" [class.im-badge--neutral]="!c.habilitado">{{ c.habilitado ? 'Habilitado' : 'Deshabilitado' }}</span>
+          <button type="button" class="im-btn im-btn--secondary im-btn--sm" [disabled]="cambiando() !== null"
+                  [attr.aria-label]="(c.habilitado ? 'Deshabilitar ' : 'Habilitar ') + c.marca + ' ' + c.modelo + ' ' + c.color"
+                  (click)="cambiarEstadoColor(c)">{{ cambiando() === c.id ? 'Guardando…' : c.habilitado ? 'Deshabilitar' : 'Habilitar' }}</button>
+        </li>
+      } @empty { <li class="empty">No hay colores registrados para este modelo.</li> }
+    </ul>
+  </app-modal>
 }
 
 @if (creando()) {

@@ -17,13 +17,16 @@ const tipos: TipoMoto[] = [
   { id: 10, nombre: 'Lineal', icono: 'bike', orden: 10, activo: true, modelos: 1 },
   { id: 20, nombre: 'Scooter', icono: 'bike', orden: 20, activo: true, modelos: 1 }
 ];
+const rojo = { id: 1, marca: 'Honda', modelo: 'CB 190R', color: 'Rojo', habilitado: true };
+const negro = { id: 2, marca: 'Honda', modelo: 'CB 190R', color: 'Negro', habilitado: false };
+const combinaciones = [rojo, negro, { id: 3, marca: 'Sunra', modelo: 'Robo S', color: 'Blanco', habilitado: true }];
 
 function crear() {
   TestBed.configureTestingModule({ imports: [ModelosPage], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
   const fixture = TestBed.createComponent(ModelosPage);
   const http = TestBed.inject(HttpTestingController);
   http.expectOne('/api/v1/catalogo-modelos').flush(modelos);
-  http.expectOne('/api/v1/catalogo-motocicletas').flush([{ marca: 'Honda', modelo: 'CB 190R', color: 'Rojo' }]);
+  http.expectOne('/api/v1/catalogo-motocicletas/administracion').flush(combinaciones);
   http.expectOne(r => r.url === '/api/v1/catalogo-tipos' && r.params.get('incluirInactivos') === 'true').flush(tipos);
   fixture.detectChanges();
   return { fixture, http, page: fixture.componentInstance };
@@ -63,6 +66,50 @@ describe('ModelosPage', () => {
     expect(page.creando()).toBe(false);
     expect(page.aviso()).toContain('Gris mate');
     http.expectOne('/api/v1/catalogo-modelos').flush(modelos);
-    http.expectOne('/api/v1/catalogo-motocicletas').flush([]);
+    http.expectOne('/api/v1/catalogo-motocicletas/administracion').flush([]);
+  });
+
+  it('detecta como existente un color deshabilitado al registrar', () => {
+    const { http, page } = crear();
+    page.abrirAlta();
+    page.nueva = { marca: 'honda', modelo: 'cb 190r', color: 'NEGRO', hex: '' };
+    page.crear();
+    expect(page.errorAlta()).toContain('ya está registrada');
+    http.verify();
+  });
+
+  it('muestra el estado de cada color del modelo, ordenado, y cuenta los deshabilitados', () => {
+    const { fixture, page } = crear();
+    expect(page.deshabilitadosDe(modelos[0])).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('1 deshabilitado');
+    page.abrirColores(modelos[0]);
+    fixture.detectChanges();
+    expect(page.combinacionesDelModelo().map(c => c.color)).toEqual(['Negro', 'Rojo']);
+    const botones = [...document.querySelectorAll('.color-list button')].map(b => b.getAttribute('aria-label'));
+    expect(botones).toEqual(['Habilitar Honda CB 190R Negro', 'Deshabilitar Honda CB 190R Rojo']);
+  });
+
+  it('persiste el cambio de estado de un color y evita envíos dobles', () => {
+    const { http, page } = crear();
+    page.cambiarEstadoColor(rojo);
+    page.cambiarEstadoColor(negro);
+    const req = http.expectOne('/api/v1/catalogo-motocicletas/1/estado');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ habilitado: false });
+    expect(page.combinaciones().find(c => c.id === 1)?.habilitado).toBe(true);
+    req.flush({ ...rojo, habilitado: false });
+    expect(page.combinaciones().find(c => c.id === 1)?.habilitado).toBe(false);
+    expect(page.cambiando()).toBeNull();
+    expect(page.aviso()).toContain('deshabilitado');
+    http.verify();
+  });
+
+  it('conserva el estado si el servidor rechaza el cambio', () => {
+    const { http, page } = crear();
+    page.cambiarEstadoColor(rojo);
+    http.expectOne('/api/v1/catalogo-motocicletas/1/estado').flush({}, { status: 403, statusText: 'Forbidden' });
+    expect(page.combinaciones().find(c => c.id === 1)?.habilitado).toBe(true);
+    expect(page.errorColores()).not.toBe('');
+    expect(page.cambiando()).toBeNull();
   });
 });
