@@ -76,7 +76,7 @@
         <table class="im-table">
           <thead><tr><th>Modelo</th><th>Motorización</th><th>Tipo</th><th>Colores</th><th>Ficha</th><th>Estado</th><th><span class="im-sr-only">Acción</span></th></tr></thead>
           <tbody>
-            @for (m of filtrados(); track m.id) {
+            @for (m of filasPagina(); track m.id) {
               <tr class="clickable" (click)="editando.set(m.id)">
                 <td><span class="im-cell-main">
                   <span class="thumb">@if (portadas()[m.id]) { <img [src]="portadas()[m.id]" alt="" /> } @else { <svg lucideBike [size]="20"></svg> }</span>
@@ -102,6 +102,8 @@
           </tbody>
         </table>
       </div>
+      <app-paginador [pagina]="pagina()" [total]="filtrados().length" unidad="modelos" etiqueta="Páginas de modelos"
+                     (cambiar)="pagina.set($event)" />
     }
   }
 </div>

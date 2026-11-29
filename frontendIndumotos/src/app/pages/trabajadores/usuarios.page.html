@@ -78,18 +78,8 @@
           </tbody>
         </table>
       </div>
-      @if (totalPaginas(resultado) > 1) {
-        <div class="im-table-footer">
-          <span>Página {{ resultado.pagina + 1 }} de {{ totalPaginas(resultado) }}</span>
-          <nav class="im-pager" aria-label="Páginas de trabajadores">
-            <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(resultado.pagina - 1)" [disabled]="listando() || resultado.pagina === 0">Anterior</button>
-            @for (numero of paginasVisibles(totalPaginas(resultado), resultado.pagina); track numero) {
-              <button type="button" class="im-btn im-btn--sm" [class.im-btn--primary]="numero === resultado.pagina" [class.im-btn--secondary]="numero !== resultado.pagina" [attr.aria-current]="numero === resultado.pagina ? 'page' : null" [attr.aria-label]="'Página ' + (numero + 1)" (click)="irPagina(numero)" [disabled]="listando()">{{ numero + 1 }}</button>
-            }
-            <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(resultado.pagina + 1)" [disabled]="listando() || resultado.pagina + 1 >= totalPaginas(resultado)">Siguiente</button>
-          </nav>
-        </div>
-      }
+      <app-paginador [pagina]="resultado.pagina" [total]="resultado.totalElementos" unidad="trabajadores"
+                     etiqueta="Páginas de trabajadores" [ocupado]="listando()" (cambiar)="irPagina($event)" />
     }
   }
 </div>

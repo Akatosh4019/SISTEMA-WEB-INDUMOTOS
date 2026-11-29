@@ -79,19 +79,8 @@
             </tbody>
           </table>
         </div>
-        @if (totalPaginas() > 1) {
-          <div class="im-table-footer">
-            <span>Mostrando {{ rango() }} modelos</span>
-            <nav class="im-pager" aria-label="Páginas de la rotación">
-              <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(pagina() - 1)" [disabled]="pagina() === 0">Anterior</button>
-              @for (numero of paginasVisibles(); track numero) {
-                <button type="button" class="im-btn im-btn--sm" [class.im-btn--primary]="numero === pagina()" [class.im-btn--secondary]="numero !== pagina()"
-                        [attr.aria-current]="numero === pagina() ? 'page' : null" [attr.aria-label]="'Página ' + (numero + 1)" (click)="irPagina(numero)">{{ numero + 1 }}</button>
-              }
-              <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="irPagina(pagina() + 1)" [disabled]="pagina() + 1 >= totalPaginas()">Siguiente</button>
-            </nav>
-          </div>
-        }
+        <app-paginador [pagina]="pagina()" [total]="visibles().length" unidad="modelos" etiqueta="Páginas de la rotación"
+                       (cambiar)="irPagina($event)" />
       } @else {
         <div class="im-empty"><svg lucideGauge [size]="22"></svg><strong>{{ r.modelos.length ? 'Ningún modelo en este filtro' : 'Sin modelos registrados' }}</strong></div>
       }

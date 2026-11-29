@@ -39,10 +39,7 @@
         </div>
         <small id="errorUsuario" class="field-error" role="alert">{{ errorUsuario() }}</small>
 
-        <div class="label-row">
-          <label for="clave">Contraseña</label>
-          <button type="button" class="link-button" (click)="ayudaClave.set(!ayudaClave())" [attr.aria-expanded]="ayudaClave()" aria-controls="ayudaClave">¿Olvidaste tu contraseña?</button>
-        </div>
+        <label for="clave">Contraseña</label>
         <div class="field" [class.invalid]="!!errorClave()">
           <svg lucideKeyRound [size]="18" class="field-icon"></svg>
           <input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" autocomplete="current-password"
@@ -58,7 +55,11 @@
         <small id="errorClave" class="field-error" role="alert">{{ errorClave() }}</small>
         <small id="avisoMayusculas" class="caps-warning" role="status">@if (mayusculas()) { <svg lucideTriangleAlert [size]="14"></svg> Bloq Mayús está activado. }</small>
 
-        <label class="remember"><input type="checkbox" name="recordar" [(ngModel)]="recordar" /> Recordar mi usuario en este equipo</label>
+        <!-- Opciones bajo la contraseña, como en un acceso estándar: recordar a la izquierda, recuperar a la derecha. -->
+        <div class="opciones">
+          <label class="remember"><input type="checkbox" name="recordar" [(ngModel)]="recordar" /> Recordar mi usuario</label>
+          <button type="button" class="link-button" (click)="ayudaClave.set(true)" [attr.aria-expanded]="ayudaClave()" aria-controls="ayudaClave">¿Olvidaste tu contraseña?</button>
+        </div>
 
         @if (error()) { <p class="form-error" role="alert"><svg lucideTriangleAlert [size]="17"></svg> {{ error() }}</p> }
 

@@ -1,3 +1,4 @@
+import { POR_PAGINA, PaginadorComponent } from '../../shared/paginador/paginador.component';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
@@ -86,7 +87,7 @@ function formularioVacio() {
 
 @Component({
   selector: 'app-usuarios-page',
-  imports: [FormsModule, DatePipe, RouterLink, ModalComponent, FilterBarComponent, LucideUserRound, LucideArrowRight, LucideUserPlus,
+  imports: [PaginadorComponent, FormsModule, DatePipe, RouterLink, ModalComponent, FilterBarComponent, LucideUserRound, LucideArrowRight, LucideUserPlus,
     LucideSearch, LucideIdCard, LucideLoaderCircle, LucideMail, LucidePhone, LucideShieldCheck, LucideKeyRound, LucideStore, LucideHistory,
     LucideEye, LucideEyeOff, LucideCopy, LucideCircle, LucideCircleCheck, LucideTriangleAlert, LucidePencil, LucideWandSparkles,
     LucideUserCheck, LucideUserX, LucideUsers, LucideLockKeyhole],
@@ -237,11 +238,7 @@ export class UsuariosPage implements OnInit {
     const total = this.cuentas()?.totalElementos;
     return total == null ? '' : `${total} ${total === 1 ? 'trabajador' : 'trabajadores'}`;
   }
-  totalPaginas(resultado: PaginaCuentas): number { return Math.ceil(resultado.totalElementos / 10); }
-  paginasVisibles(total: number, actual: number): number[] {
-    const inicio = Math.max(0, Math.min(actual - 2, total - 5));
-    return Array.from({ length: Math.min(5, total - inicio) }, (_, indice) => inicio + indice);
-  }
+  totalPaginas(resultado: PaginaCuentas): number { return Math.ceil(resultado.totalElementos / POR_PAGINA); }
   irPagina(pagina: number): void {
     if (pagina < 0 || (pagina > 0 && this.cuentas() && pagina >= this.totalPaginas(this.cuentas()!))) return;
     this.busquedas.next({ pagina, buscar: this.busqueda.trim() });

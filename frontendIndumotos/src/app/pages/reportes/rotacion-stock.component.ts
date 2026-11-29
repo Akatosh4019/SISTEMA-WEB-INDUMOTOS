@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideDownload, LucideGauge, LucideInfo, LucideStore, LucideTriangleAlert } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
 import { Celda, descargarCsv } from '../../core/csv';
+import { POR_PAGINA as FILAS, PaginadorComponent, paginasVisibles } from '../../shared/paginador/paginador.component';
 
 export type Rotacion = 'ALTA' | 'MEDIA' | 'BAJA' | 'SIN_VENTAS';
 export interface ModeloRotacion {
@@ -28,13 +29,13 @@ export const NIVELES: { codigo: Rotacion; nombre: string; tono: string }[] = [
 ];
 const VENTANAS = [30, 60, 90, 180];
 /** Filas por página, igual que el resto de listas del sistema. */
-export const POR_PAGINA = 10;
+export const POR_PAGINA = FILAS;
 const DECIMAL = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
 
 /** Reportes → Rotación y stock mínimo: qué modelos se venden más, cuánto stock tienen y cuántos faltan. */
 @Component({
   selector: 'app-rotacion-stock',
-  imports: [FormsModule, LucideDownload, LucideGauge, LucideInfo, LucideStore, LucideTriangleAlert],
+  imports: [FormsModule, PaginadorComponent, LucideDownload, LucideGauge, LucideInfo, LucideStore, LucideTriangleAlert],
   templateUrl: './rotacion-stock.component.html',
   styleUrl: './rotacion-stock.component.css'
 })
@@ -76,11 +77,7 @@ export class RotacionStockComponent {
     return `${inicio + 1}–${Math.min(inicio + POR_PAGINA, total)} de ${total}`;
   });
   /** Hasta 5 números de página alrededor de la actual (mismo criterio que Trabajadores). */
-  readonly paginasVisibles = computed(() => {
-    const total = this.totalPaginas(), actual = this.pagina();
-    const inicio = Math.max(0, Math.min(actual - 2, total - 5));
-    return Array.from({ length: Math.min(5, total - inicio) }, (_, i) => inicio + i);
-  });
+  readonly paginasVisibles = computed(() => paginasVisibles(this.totalPaginas(), this.pagina()));
 
   constructor() { this.cargar(); }
 
