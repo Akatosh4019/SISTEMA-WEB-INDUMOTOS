@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
+import { rutaDeRegreso } from './auth.guard';
 import { AuthService } from './auth.service';
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
@@ -11,14 +12,14 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   if (publicAuth) return next(request);
   return auth.ensureToken().pipe(switchMap(token => {
     if (!token) {
-      void router.navigateByUrl('/login');
+      void router.navigate(['/login'], { queryParams: rutaDeRegreso(router.url) });
       return throwError(() => new Error('Sesión vencida'));
     }
     return next(request.clone({setHeaders:{Authorization:`Bearer ${token}`}})).pipe(
       catchError((error: unknown) => {
         if (error instanceof HttpErrorResponse && error.status === 401) {
-          auth.logout('Tu sesión ya no es válida. Ingresa de nuevo.');
-          void router.navigateByUrl('/login');
+          auth.logout('Tu sesión terminó por seguridad. Ingresa de nuevo.');
+          void router.navigate(['/login'], { queryParams: rutaDeRegreso(router.url) });
         }
         return throwError(() => error);
       }));

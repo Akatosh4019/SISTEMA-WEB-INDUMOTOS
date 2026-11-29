@@ -14,49 +14,71 @@
       </ul>
     </div>
 
-    <div class="brand-footer">Gestión interna · Acceso para personal autorizado</div>
+    <div class="brand-footer"><span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i></span> Gestión interna · Acceso para personal autorizado</div>
   </section>
 
   <section class="form-panel">
-    <app-theme-toggle class="login-theme" [conTexto]="true" />
     <div class="form-wrap">
       <div class="mobile-brand"><app-logo class="brand-logo" tono="oscuro" /></div>
       <span class="step-label"><span class="step-dot"></span> Acceso al sistema</span>
       <h2>Bienvenido de nuevo</h2>
       <p class="intro">Ingresa tus credenciales para continuar con tu jornada.</p>
 
-      <form (ngSubmit)="entrar()" #loginForm="ngForm" novalidate>
-        <label for="nombreUsuario">Usuario</label>
-        <div class="field">
-          <svg lucideUserRound [size]="18" class="field-icon"></svg>
-          <input id="nombreUsuario" name="nombreUsuario" type="text" autocomplete="username"
-                 [(ngModel)]="nombreUsuario" required placeholder="Tu nombre de usuario" />
-        </div>
+      @if (sessionNotice()) { <p class="form-notice" role="status"><svg lucideTriangleAlert [size]="17"></svg> {{ sessionNotice() }}</p> }
 
-        <label for="clave">Contraseña</label>
-        <div class="field">
+      <form (ngSubmit)="entrar()" novalidate>
+        <label for="nombreUsuario">Usuario</label>
+        <div class="field" [class.invalid]="!!errorUsuario()">
+          <svg lucideUserRound [size]="18" class="field-icon"></svg>
+          <input id="nombreUsuario" name="nombreUsuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"
+                 [(ngModel)]="nombreUsuario" placeholder="Tu nombre de usuario" [attr.aria-invalid]="!!errorUsuario()"
+                 aria-describedby="errorUsuario" />
+        </div>
+        <small id="errorUsuario" class="field-error" role="alert">{{ errorUsuario() }}</small>
+
+        <div class="label-row">
+          <label for="clave">Contraseña</label>
+          <button type="button" class="link-button" (click)="ayudaClave.set(!ayudaClave())" [attr.aria-expanded]="ayudaClave()" aria-controls="ayudaClave">¿Olvidaste tu contraseña?</button>
+        </div>
+        @if (ayudaClave()) {
+          <div class="help-box" id="ayudaClave" role="note">
+            <svg lucideCircleHelp [size]="18"></svg>
+            <div>
+              <strong>Recupera tu acceso</strong>
+              <p>Pide a Administración una contraseña temporal. Al ingresar con ella, el sistema te pedirá crear una nueva.</p>
+              <p class="help-small">Si eres administrador, comunícate con soporte técnico.</p>
+            </div>
+            <button type="button" class="help-close" (click)="ayudaClave.set(false)" aria-label="Cerrar ayuda"><svg lucideX [size]="16"></svg></button>
+          </div>
+        }
+        <div class="field" [class.invalid]="!!errorClave()">
           <svg lucideKeyRound [size]="18" class="field-icon"></svg>
           <input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" autocomplete="current-password"
-                 [(ngModel)]="clave" required placeholder="Ingresa tu contraseña" />
+                 [(ngModel)]="clave" placeholder="Ingresa tu contraseña" [attr.aria-invalid]="!!errorClave()"
+                 aria-describedby="errorClave avisoMayusculas" (keydown)="revisarMayusculas($event)" (keyup)="revisarMayusculas($event)"
+                 (blur)="mayusculas.set(false)" />
           <button type="button" class="password-toggle" (click)="verClave.set(!verClave())"
                   [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                   [attr.aria-pressed]="verClave()" [title]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
             @if (verClave()) { <svg lucideEyeOff [size]="18"></svg> } @else { <svg lucideEye [size]="18"></svg> }
           </button>
         </div>
+        <small id="errorClave" class="field-error" role="alert">{{ errorClave() }}</small>
+        <small id="avisoMayusculas" class="caps-warning" role="status">@if (mayusculas()) { <svg lucideTriangleAlert [size]="14"></svg> Bloq Mayús está activado. }</small>
 
-        @if (sessionNotice()) { <p class="form-error" role="alert">{{ sessionNotice() }}</p> }
-        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+        <label class="remember"><input type="checkbox" name="recordar" [(ngModel)]="recordar" /> Recordar mi usuario en este equipo</label>
 
-        <button class="primary-button" type="submit" [disabled]="busy() || !loginForm.valid">
+        @if (error()) { <p class="form-error" role="alert"><svg lucideTriangleAlert [size]="17"></svg> {{ error() }}</p> }
+
+        <button class="primary-button" type="submit" [disabled]="busy()">
           <span>{{ busy() ? 'Ingresando…' : 'Ingresar al sistema' }}</span>
           @if (busy()) { <svg lucideLoaderCircle [size]="20" class="spin"></svg> }
           @else { <svg lucideArrowRight [size]="20"></svg> }
         </button>
       </form>
 
-      <p class="help-text">¿No tienes acceso? Comunícate con el administrador de Indumotos.</p>
+      <p class="help-text">¿Necesitas ayuda o no tienes una cuenta? Comunícate con Administración de Indumotos.</p>
     </div>
-    <div class="form-footer">© {{ anio }} Indumotos · Sistema de gestión</div>
+    <div class="form-footer">© {{ anio }} Indumotos · Sistema de gestión · v{{ version }}</div>
   </section>
 </main>

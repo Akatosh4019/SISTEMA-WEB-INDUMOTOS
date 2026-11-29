@@ -33,6 +33,17 @@
         <button class="profile-menu-dismiss" type="button" aria-label="Cerrar opciones de mi cuenta" (click)="profileMenuOpen.set(false)"></button>
         <div class="profile-menu" id="profile-actions" role="group" aria-label="Opciones de mi cuenta">
           <button type="button" (click)="abrirPerfil()"><svg lucideUserRound [size]="17"></svg> Mi perfil</button>
+          <div class="apariencia" role="radiogroup" aria-label="Apariencia">
+            <span class="apariencia-titulo">Apariencia</span>
+            <div class="apariencia-opciones">
+              @for (a of apariencias; track a.valor) {
+                <button type="button" role="radio" [class.activa]="tema.preferencia() === a.valor" [attr.aria-checked]="tema.preferencia() === a.valor"
+                        (click)="tema.elegir(a.valor)" [title]="a.valor === 'sistema' ? 'Usar el modo de tu computadora o celular' : 'Modo ' + a.nombre.toLowerCase()">
+                  @if (a.valor === 'light') { <svg lucideSun [size]="15"></svg> } @else if (a.valor === 'dark') { <svg lucideMoon [size]="15"></svg> } @else { <svg lucideMonitor [size]="15"></svg> }
+                  {{ a.nombre }}</button>
+              }
+            </div>
+          </div>
           <button type="button" class="danger" (click)="salir()" [disabled]="logoutBusy()">
             <svg lucideLogOut [size]="17"></svg> {{ logoutBusy() ? 'Saliendo…' : 'Cerrar sesión' }}
           </button>
@@ -61,7 +72,6 @@
       <div class="topbar-user" aria-hidden="true">
         <span class="role-chip">{{ roleName() }}</span>
       </div>
-      <app-theme-toggle class="topbar-theme" />
     </header>
 
     <main class="content" [class.content-llegadas]="isLlegadas()">
@@ -76,5 +86,15 @@
     </main>
   </div>
 
+  @if (inactividad.segundosRestantes(); as segundos) {
+    <app-modal size="sm" role="alertdialog" [icon]="iconoAviso" eyebrow="Seguridad" title="¿Sigues ahí?"
+               subtitle="Por seguridad, tu sesión se cerrará si no hay actividad." closeLabel="Seguir conectado" (closed)="inactividad.seguir()">
+      <p class="aviso-inactividad" aria-live="assertive">Tu sesión se cerrará en <strong>{{ segundos }} {{ segundos === 1 ? 'segundo' : 'segundos' }}</strong>. Lo que no hayas guardado podría perderse.</p>
+      <div modalFooter class="aviso-acciones">
+        <button type="button" class="im-btn im-btn--secondary" (click)="salir()">Cerrar sesión</button>
+        <button type="button" class="im-btn im-btn--primary" (click)="inactividad.seguir()">Seguir conectado</button>
+      </div>
+    </app-modal>
+  }
   @if (profileOpen()) { <app-perfil-modal [iniciarCambioClave]="cambioClaveAlAbrir()" (cerrar)="cerrarPerfil()" /> }
 </div>

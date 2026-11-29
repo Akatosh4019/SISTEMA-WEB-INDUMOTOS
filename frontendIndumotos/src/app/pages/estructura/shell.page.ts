@@ -1,16 +1,19 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import {
   LucideBike, LucideChartColumn, LucideChevronsUpDown, LucideClipboardList, LucideDynamicIcon, LucideIcon,
   LucideLayoutDashboard, LucideLogOut, LucideMapPin, LucideMenu, LucidePackage, LucideRoute,
-  LucideShieldCheck, LucideTruck, LucideUserRound, LucideUsers, LucideX
+  LucideMonitor, LucideMoon, LucideShieldCheck, LucideSun, LucideTimer, LucideTruck, LucideUserRound, LucideUsers, LucideX
 } from '@lucide/angular';
 import { AuthService } from '../../core/auth.service';
 import { roleName } from '../../core/roles';
-import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.component';
+import { rutaDeRegreso } from '../../core/auth.guard';
+import { InactividadService } from '../../core/inactividad.service';
+import { PreferenciaTema, ThemeService } from '../../core/theme.service';
+import { ModalComponent } from '../../shared/modal/modal.component';
 import { PerfilModalComponent } from './perfil-modal.component';
 import { LogoComponent } from '../../shared/logo/logo.component';
 
@@ -61,8 +64,8 @@ const NAV: NavSection[] = [
 @Component({
   selector: 'app-shell-page',
   imports: [
-    RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, ThemeToggleComponent, LogoComponent, LucideDynamicIcon,
-    LucideMenu, LucideX, LucideChevronsUpDown, LucideUserRound, LucideLogOut
+    RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, ModalComponent, LogoComponent, LucideDynamicIcon,
+    LucideMenu, LucideX, LucideChevronsUpDown, LucideUserRound, LucideLogOut, LucideSun, LucideMoon, LucideMonitor
   ],
   templateUrl: './shell.page.html',
   styleUrl: './shell.page.css'
@@ -76,6 +79,11 @@ export class ShellPage {
   readonly profileMenuOpen = signal(false);
   readonly logoutError = signal('');
   readonly logoutBusy = signal(false);
+  readonly tema = inject(ThemeService);
+  readonly inactividad = inject(InactividadService);
+  readonly iconoAviso = LucideTimer;
+  readonly apariencias: { valor: PreferenciaTema; nombre: string }[] = [
+    { valor: 'light', nombre: 'Claro' }, { valor: 'dark', nombre: 'Oscuro' }, { valor: 'sistema', nombre: 'Sistema' }];
 
   readonly username = computed(() => this.auth.access()?.nombreUsuario || this.auth.username() || 'Usuario');
   readonly roleName = computed(() => roleName(this.auth.access()?.rolCodigo, 'Cargando perfil'));
@@ -107,6 +115,8 @@ export class ShellPage {
   private readonly http = inject(HttpClient);
 
   constructor() {
+    this.inactividad.iniciar(() => this.cerrarPorInactividad());
+    inject(DestroyRef).onDestroy(() => this.inactividad.detener());
     this.auth.loadAccess().subscribe({ error: () => { /* El interceptor gestiona 401. */ } });
     this.http.get<{ debeCambiarClave?: boolean }>('/api/v1/auth/perfil').subscribe({
       next: perfil => this.debeCambiarClave.set(!!perfil.debeCambiarClave),
@@ -130,8 +140,19 @@ export class ShellPage {
     this.menuOpen.set(false);
   }
 
+  /** Se acabó el tiempo del aviso: se cierra la sesión y, al volver a entrar, regresa a esta pantalla. */
+  cerrarPorInactividad(): void {
+    const volver = rutaDeRegreso(this.router.url);
+    const terminar = () => {
+      this.auth.logout('Tu sesión se cerró por inactividad. Ingresa de nuevo para continuar.');
+      void this.router.navigate(['/login'], { queryParams: volver });
+    };
+    this.auth.closeSession().subscribe({ next: terminar, error: terminar });
+  }
+
   salir(): void {
     if (this.logoutBusy()) return;
+    this.inactividad.detener();
     this.profileMenuOpen.set(false);
     this.logoutError.set('');
     this.logoutBusy.set(true);
