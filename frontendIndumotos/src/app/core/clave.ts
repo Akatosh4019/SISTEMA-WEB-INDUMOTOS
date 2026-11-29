@@ -1,12 +1,23 @@
 /**
- * Reglas de composición de la contraseña temporal que asigna Administración.
- * Son las mismas que valida la API (RestablecerClave): de 12 a 100 caracteres, con mayúscula,
- * minúscula, número y símbolo, sin espacios.
+ * Política única de contraseñas de Indumotos (la misma que valida la API en PoliticaClave):
+ * de 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios y, cuando se conoce
+ * la cuenta, sin el usuario ni palabras del nombre (de 4 letras o más).
  */
 export interface ReglaClave { clave: string; texto: string; ok: boolean; }
 
-export function reglasDeComposicion(valor: string): ReglaClave[] {
-  return [
+type DatoPersonal = string | null | undefined;
+
+const normalizar = (valor: string) => valor.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** True si la contraseña contiene el usuario o una palabra del nombre de 4 letras o más (sin distinguir tildes). */
+export function contieneDatoPersonal(valor: string, personales: DatoPersonal[]): boolean {
+  const texto = normalizar(valor);
+  return personales.some(dato => !!dato && normalizar(dato).split(/[^a-z0-9]+/).some(parte => parte.length >= 4 && texto.includes(parte)));
+}
+
+/** Reglas de la contraseña. Si se pasan el usuario y el nombre, se agrega la regla de no contenerlos. */
+export function reglasDeComposicion(valor: string, personales?: DatoPersonal[]): ReglaClave[] {
+  const reglas = [
     { clave: 'largo', texto: 'De 12 a 100 caracteres', ok: valor.length >= 12 && valor.length <= 100 },
     { clave: 'mayuscula', texto: 'Una letra mayúscula', ok: /[A-ZÁÉÍÓÚÑ]/.test(valor) },
     { clave: 'minuscula', texto: 'Una letra minúscula', ok: /[a-záéíóúñ]/.test(valor) },
@@ -14,10 +25,13 @@ export function reglasDeComposicion(valor: string): ReglaClave[] {
     { clave: 'simbolo', texto: 'Un símbolo (por ejemplo ! # $ % *)', ok: /[^\p{L}\p{N}\s]/u.test(valor) },
     { clave: 'espacios', texto: 'Sin espacios', ok: !!valor && !/\s/.test(valor) }
   ];
+  if (personales?.some(dato => !!dato))
+    reglas.push({ clave: 'personal', texto: 'Sin el nombre ni el usuario', ok: !!valor && !contieneDatoPersonal(valor, personales) });
+  return reglas;
 }
 
-export function cumpleComposicion(valor: string): boolean {
-  return reglasDeComposicion(valor).every(regla => regla.ok);
+export function cumpleComposicion(valor: string, personales?: DatoPersonal[]): boolean {
+  return reglasDeComposicion(valor, personales).every(regla => regla.ok);
 }
 
 const MAYUSCULAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';

@@ -21,3 +21,14 @@ describe('reglas de la contraseña temporal', () => {
     }
   });
 });
+
+describe('regla de datos personales', () => {
+  it('rechaza el usuario o palabras del nombre, sin distinguir tildes', () => {
+    const datos = ['cmendoza', 'Carlos Mendoza Ríos'];
+    expect(cumpleComposicion('Mendoza-2026!x', datos)).toBe(false);
+    expect(cumpleComposicion('Rios#Clave2026', datos)).toBe(false);
+    expect(cumpleComposicion('Kx7#mPq2-Lw9z', datos)).toBe(true);
+    expect(reglasDeComposicion('Kx7#mPq2-Lw9z').some(r => r.clave === 'personal')).toBe(false); // sin datos no se muestra
+    expect(reglasDeComposicion('Mendoza-2026!x', datos).find(r => r.clave === 'personal')?.ok).toBe(false);
+  });
+});

@@ -1,10 +1,11 @@
+import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
-  LucideArrowLeft, LucideCheck, LucideCircle, LucideCircleAlert, LucideCircleCheck, LucideEye, LucideEyeOff,
-  LucideInfo, LucideKeyRound, LucideLock, LucideLogOut, LucidePencil, LucideShieldCheck, LucideTriangleAlert, LucideX
+  LucideArrowLeft, LucideCheck, LucideCircle, LucideCircleAlert, LucideCircleCheck, LucideClock, LucideEye, LucideEyeOff,
+  LucideIdCard, LucideInfo, LucideKeyRound, LucideLock, LucideLogOut, LucidePencil, LucideShieldCheck, LucideTriangleAlert, LucideUserRound, LucideX
 } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
 import { reglasDeComposicion } from '../../core/clave';
@@ -22,6 +23,10 @@ interface Perfil {
   telefono: string | null;
   correo?: string | null;
   debeCambiarClave?: boolean;
+  /** Último cambio o restablecimiento de la contraseña (null si nunca cambió). */
+  claveActualizadaEn?: string | null;
+  /** Vencimiento de la contraseña temporal pendiente de cambio. */
+  claveTemporalVence?: string | null;
   creadoEn: string;
   actualizadoEn: string;
 }
@@ -41,7 +46,7 @@ interface DatosTrabajador { nombreCompleto: string; nombreUsuario: string; tipoD
  */
 @Component({
   selector: 'app-perfil-modal',
-  imports: [FormsModule, LucideArrowLeft, LucideCheck, LucideCircle, LucideCircleAlert, LucideCircleCheck,
+  imports: [FormsModule, DatePipe, LucideArrowLeft, LucideClock, LucideIdCard, LucideUserRound, LucideCheck, LucideCircle, LucideCircleAlert, LucideCircleCheck,
     LucideEye, LucideEyeOff, LucideInfo, LucideKeyRound, LucideLock, LucideLogOut, LucidePencil, LucideShieldCheck, LucideTriangleAlert, LucideX],
   templateUrl: './perfil-modal.component.html',
   styleUrl: './perfil-modal.component.css'
@@ -53,8 +58,6 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   readonly cerrar = output<void>();
   /** Contraseña inicial o temporal pendiente: la ventana abre en "Crea tu contraseña" y no se puede cerrar. */
   readonly obligatorio = input(false);
-  /** Abre directamente el cambio de contraseña (desde el menú o un aviso), pero se puede cerrar. */
-  readonly iniciarCambioClave = input(false);
 
   readonly perfil = signal<Perfil | null>(null);
   readonly cargando = signal(true);
@@ -93,12 +96,12 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     };
   });
 
-  readonly primerNombre = computed(() => (this.perfil()?.nombreCompleto ?? '').trim().split(/\s+/)[0] || 'de nuevo');
   /** Composición recomendada (mayúscula, minúscula, número y símbolo): orienta, la API exige largo y que sea distinta. */
   /** Política única de contraseñas (la misma que valida la API): largo, mayúscula, minúscula, número, símbolo y sin espacios. */
   readonly composicion = computed(() => {
     this.cambiosClave();
-    return reglasDeComposicion(this.claveNueva);
+    const p = this.perfil();
+    return reglasDeComposicion(this.claveNueva, [p?.nombreUsuario, p?.nombreCompleto]);
   });
   readonly fuerza = computed(() => {
     const tipos = this.composicion().filter(r => ['mayuscula', 'minuscula', 'numero', 'simbolo'].includes(r.clave) && r.ok).length;
@@ -136,7 +139,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   cargar(): void {
     this.cargando.set(true); this.errorCarga.set('');
     this.http.get<Perfil>('/api/v1/auth/perfil').subscribe({
-      next: perfil => { this.perfil.set(perfil); this.cargando.set(false); if (this.iniciarCambioClave() && !this.obligatorio()) this.cambiarClave(); },
+      next: perfil => { this.perfil.set(perfil); this.cargando.set(false); },
       error: err => { this.errorCarga.set(apiError(err)); this.cargando.set(false); }
     });
   }
@@ -283,6 +286,9 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     if (this.guardando()) return;
     const r = this.reglasClave();
     if (!this.claveActual) { this.error.set('Escribe tu contraseña actual.'); return; }
+    if (this.composicion().some(regla => regla.clave === 'personal' && !regla.ok)) {
+      this.error.set('La contraseña no debe contener tu nombre ni tu usuario.'); return;
+    }
     if (!this.composicion().every(regla => regla.ok)) {
       this.error.set('La contraseña nueva debe tener de 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios.'); return;
     }

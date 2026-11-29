@@ -156,10 +156,20 @@
   font: inherit; font-size: var(--im-text-sm); color: var(--im-ink); cursor: pointer; }
 @media (max-width: 600px) { .pf-doble { grid-template-columns: 1fr; } }
 
-/* Sesiones: cerrar la cuenta en otros dispositivos */
-.pf-sesiones { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  margin: 0 0 var(--im-space-3); padding: 12px 14px; border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-surface-soft); }
-.pf-sesiones > div:first-child { display: grid; gap: 2px; min-width: 0; flex: 1 1 240px; }
-.pf-sesiones strong { font-size: 13.5px; color: var(--im-ink); }
-.pf-sesiones span { font-size: 12.5px; line-height: 1.45; color: var(--im-text-muted); }
-.pf-sesiones-acciones { display: flex; gap: 8px; }
+/* Vista del perfil: secciones formales con encabezado (información personal, cuenta y seguridad) */
+.pf-bloque { margin: 0 0 var(--im-space-3); border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-card); overflow: hidden; }
+.pf-bloque-cab { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-bottom: 1px solid var(--im-border); background: var(--im-surface-soft); }
+.pf-bloque-icono { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--im-navy-50); color: var(--im-navy-700); }
+.pf-bloque-cab h3 { margin: 0; font-size: 13.5px; font-weight: 800; letter-spacing: -.01em; color: var(--im-ink); }
+.pf-bloque-cab p { margin: 1px 0 0; font-size: 12px; line-height: 1.45; color: var(--im-text-muted); }
+.pf-bloque .pf-lista { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.pf-bloque .pf-alerta { margin: 0 14px 12px; }
+/* Filas de acción (contraseña y sesiones) */
+.pf-accion { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 14px; border-bottom: 1px solid var(--im-border); }
+.pf-accion:last-child { border-bottom: 0; }
+.pf-accion > div:first-child { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.pf-accion strong { font-size: 13.5px; color: var(--im-ink); }
+.pf-accion span { font-size: 12.5px; line-height: 1.45; color: var(--im-text-muted); }
+.pf-accion-botones { display: flex; gap: 8px; }
+/* Vencimiento de la contraseña temporal en el cambio obligatorio */
+.pf-vence { display: flex; align-items: center; gap: 6px; margin-top: 6px !important; font-weight: 700; color: var(--im-warning) !important; }

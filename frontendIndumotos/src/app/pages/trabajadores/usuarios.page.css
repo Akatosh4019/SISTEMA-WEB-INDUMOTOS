@@ -159,8 +159,8 @@
   background: transparent; color: var(--im-text-muted); cursor: pointer; }
 .reset-icon:hover:not(:disabled) { background: var(--im-navy-50); color: var(--im-navy-700); }
 .reset-icon:disabled { opacity: .4; cursor: not-allowed; }
-.reset-meter { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: -4px; }
-.reset-meter i { height: 4px; border-radius: 3px; background: var(--im-navy-100); transition: background .2s; }
+.reset-meter { display: flex; gap: 4px; margin-top: -4px; }
+.reset-meter i { flex: 1; height: 4px; border-radius: 3px; background: var(--im-navy-100); transition: background .2s; }
 .reset-meter i.on { background: var(--im-success); }
 .reset-card .reglas-temporal { margin: 0; }
 .reset-alert { display: flex; gap: 9px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 10px;
@@ -169,3 +169,13 @@
 .reset-alert--error { background: var(--im-danger-bg); color: var(--im-danger); }
 .reset-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--im-border); }
 @media (max-width: 600px) { .reset-actions { flex-direction: column-reverse; } .reset-actions .im-btn { width: 100%; } }
+
+/* Historial de contraseña en la ficha: cuándo, cómo y quién (nunca la contraseña) */
+.clave-historial { margin: 4px 0 16px; padding: 14px 16px; border: 1px solid var(--im-border); border-radius: 12px; background: var(--im-surface-soft); }
+.clave-historial h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 14px; }
+.clave-historial ol { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.clave-historial li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--im-border); font-size: 13px; }
+.clave-historial li:last-child { border-bottom: 0; }
+.clave-historial li strong { color: var(--im-ink); font-weight: 700; }
+.clave-historial li span { color: var(--im-text-muted); }
+.clave-historial .im-field-hint { margin: 0; }

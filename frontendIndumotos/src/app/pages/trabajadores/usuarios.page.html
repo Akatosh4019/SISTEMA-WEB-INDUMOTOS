@@ -197,7 +197,7 @@
           </div>
           @if (err('clave'); as e) { <small class="im-field-error">{{ e }}</small> }
           @if (form.clave) {
-            <ul class="reglas-temporal" aria-label="Reglas de la contraseña">@for (regla of reglasDe(form.clave); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCircleCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{ regla.texto }}</li> }</ul>
+            <ul class="reglas-temporal" aria-label="Reglas de la contraseña">@for (regla of reglasDe(form.clave, [form.nombreUsuario, form.nombreCompleto]); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCircleCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{ regla.texto }}</li> }</ul>
           }
           <small class="im-field-hint">{{ form.rolCodigo === 'VITRINA' ? 'Cuenta compartida de la tienda: la contraseña queda vigente hasta que Administración la cambie.' : 'Entrégasela al trabajador: el sistema le pedirá crear una propia al ingresar.' }}</small></label>
       </fieldset>
@@ -307,7 +307,13 @@
       }
 
       @if (pestana() === 'seguridad') {
-        @if (datos()?.debeCambiarClave) { <p class="im-callout im-callout--info"><svg lucideKeyRound [size]="16"></svg> Aún no cambia la contraseña que se le entregó.</p> }
+        @if (datos()?.debeCambiarClave) {
+          @if (claveVencida(datos()?.claveTemporalVence)) {
+            <p class="im-callout im-callout--danger"><svg lucideKeyRound [size]="16"></svg> La contraseña entregada venció el {{ datos()?.claveTemporalVence | date:'dd/MM/yyyy HH:mm' }} sin que la reemplace. Asígnale una nueva para que pueda ingresar.</p>
+          } @else {
+            <p class="im-callout im-callout--info"><svg lucideKeyRound [size]="16"></svg> Aún no reemplaza la contraseña que se le entregó.@if (datos()?.claveTemporalVence) { Vence el {{ datos()?.claveTemporalVence | date:'dd/MM/yyyy HH:mm' }}. }</p>
+          }
+        }
         @if (cuenta.ultimoCambioEstado; as ultimo) {
           <p class="last-change">Último cambio: {{ ultimo.estadoNuevo === 'ACTIVO' ? 'reactivada' : 'desactivada' }} por {{ ultimo.actor }} el {{ ultimo.fecha | date:'dd/MM/yyyy HH:mm' }}: {{ ultimo.motivo }}</p>
         }
@@ -323,7 +329,7 @@
             <ol class="reset-steps">
               <li><span>1</span>Sus sesiones abiertas se cerrarán y la contraseña actual dejará de funcionar.</li>
               <li><span>2</span>{{ esCompartida(cuenta.rolCodigo) ? 'Ingresa la nueva contraseña en el equipo de la tienda o entrégala a su encargado.' : 'Entrégale la contraseña en persona o por un medio privado.' }}</li>
-              <li><span>3</span>{{ esCompartida(cuenta.rolCodigo) ? 'Es una cuenta compartida: la contraseña queda vigente hasta que Administración la cambie.' : 'Al ingresar, el sistema le pedirá crear una contraseña propia.' }}</li>
+              <li><span>3</span>{{ esCompartida(cuenta.rolCodigo) ? 'Es una cuenta compartida: la contraseña queda vigente hasta que Administración la cambie.' : 'Al ingresar, deberá crear una contraseña propia. La temporal vence en 72 horas.' }}</li>
             </ol>
             <div class="reset-label">
               <label for="claveTemporal">Contraseña temporal</label>
@@ -337,7 +343,7 @@
               <button type="button" class="reset-icon" (click)="copiarClave(claveTemporal)" [disabled]="!claveTemporal" [attr.aria-label]="claveCopiada() ? 'Contraseña copiada' : 'Copiar contraseña'" [title]="claveCopiada() ? 'Copiada' : 'Copiar'">
                 @if (claveCopiada()) { <svg lucideCircleCheck [size]="18"></svg> } @else { <svg lucideCopy [size]="18"></svg> }</button>
             </div>
-            <div class="reset-meter" aria-hidden="true">@for (paso of [1, 2, 3, 4, 5, 6]; track paso) { <i [class.on]="reglasCumplidas() >= paso"></i> }</div>
+            <div class="reset-meter" aria-hidden="true">@for (regla of reglasTemporal(); track regla.clave) { <i [class.on]="regla.ok"></i> }</div>
             <ul class="reglas-temporal" id="reglasTemporal" aria-label="Reglas de la contraseña">
               @for (regla of reglasTemporal(); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCircleCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{ regla.texto }}</li> }
             </ul>
@@ -351,6 +357,19 @@
             </footer>
           </section>
         }
+        <section class="clave-historial" aria-labelledby="historialClaveTitulo">
+          <h3 id="historialClaveTitulo"><svg lucideHistory [size]="16"></svg> Historial de contraseña</h3>
+          @if (historialClave().length) {
+            <ol>
+              @for (evento of historialClave(); track $index) {
+                <li><strong>{{ origenClave(evento.origen) }}</strong>
+                  <span>{{ evento.fecha | date:'dd/MM/yyyy HH:mm' }}@if (evento.actor && evento.origen === 'ADMINISTRACION') { · por &#64;{{ evento.actor }} }</span></li>
+              }
+            </ol>
+          } @else {
+            <p class="im-field-hint">Sin cambios de contraseña registrados desde que se creó la cuenta.</p>
+          }
+        </section>
         @if (puedeCambiarEstado()) {
           <form class="action-box state-form" [class.danger-box]="cuenta.estado === 'ACTIVO'" (ngSubmit)="confirmando() ? cambiarEstado() : pedirConfirmacion()">
             <h3>@if (cuenta.estado === 'ACTIVO') { <svg lucideUserX [size]="17"></svg> Desactivar cuenta } @else { <svg lucideUserCheck [size]="17"></svg> Reactivar cuenta }</h3>

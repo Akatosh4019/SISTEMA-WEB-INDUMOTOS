@@ -74,7 +74,7 @@ describe('UsuariosPage', () => {
     expect(page.errorClave()).toContain('no cumple');
     expect(page.reglasDe(page.claveTemporal).find(r=>r.clave==='simbolo')?.ok).toBe(false);
     page.generarClaveTemporal();
-    expect(page.reglasCumplidas()).toBe(6);
+    expect(page.reglasCumplidas()).toBe(page.reglasTemporal().length); // cumple todas, incluida la de datos personales
     expect(page.verTemporal()).toBe(true);
     page.restablecerClave();
     expect(page.confirmandoClave()).toBe(true); // primer clic: pide confirmar

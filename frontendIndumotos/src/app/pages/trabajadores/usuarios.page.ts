@@ -12,6 +12,7 @@ import {
 } from '@lucide/angular';
 import { EMPTY, Subject, catchError, debounceTime, switchMap, tap } from 'rxjs';
 import { apiError } from '../../core/api-error';
+import { contieneDatoPersonal } from '../../core/clave';
 import { ReglaClave, cumpleComposicion, reglasDeComposicion } from '../../core/clave';
 import { normalizarCelular } from '../estructura/perfil-rol';
 import { AuthService } from '../../core/auth.service';
@@ -28,9 +29,14 @@ interface Tienda { id: number; nombre: string; tipo: string; activo?: boolean; }
 /** Sede asignada a un trabajador (GET/PUT /api/v1/usuarios/{id}/sedes). */
 export interface SedeAsignada { id: number; codigo: string; nombre: string; tipo: string; principal: boolean; }
 /** Datos personales y de contacto del trabajador (GET/PUT /api/v1/usuarios/{id}/datos). */
+/** Un cambio de contraseña registrado en la bitácora (nunca la contraseña). */
+interface EventoClave { fecha: string; actor: string | null; origen: 'ADMINISTRACION' | 'PERFIL' | 'RECUPERACION'; }
+
 interface DatosTrabajador {
   nombreCompleto: string; nombreUsuario: string; tipoDocumento: string | null; documento: string | null;
   telefono: string | null; correo: string | null; creadoPor: string | null; debeCambiarClave: boolean;
+  /** Vencimiento de la contraseña inicial o temporal que aún no se reemplaza. */
+  claveTemporalVence?: string | null;
 }
 interface Cuenta {
   id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; estado: string;
@@ -347,7 +353,8 @@ export class UsuariosPage implements OnInit {
     if (f.rolCodigo !== 'ADMIN' && !f.sedes.length && !f.tiendaId)
       e['sedes'] = this.rolConTienda(f.rolCodigo) ? 'Selecciona la sede de trabajo (al menos una tienda).' : 'Selecciona al menos una sede donde trabaja.';
     if (!f.clave) e['clave'] = 'Escribe o genera la contraseña inicial.';
-    else if (!cumpleComposicion(f.clave)) e['clave'] = 'Debe tener de 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios.';
+    else if (contieneDatoPersonal(f.clave, [f.nombreUsuario, f.nombreCompleto])) e['clave'] = 'No debe contener el nombre ni el usuario del trabajador.';
+    else if (!cumpleComposicion(f.clave)) e['clave'] ='Debe tener de 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios.';
     return e;
   }
   /** Error de un campo, solo después de intentar guardar. */
@@ -393,11 +400,28 @@ export class UsuariosPage implements OnInit {
       next: cuenta => {
         if (this.seleccionId() !== id) return;
         this.detalleCargando.set(false); this.detalle.set(cuenta); this.tiendaDetalle = 0;
-        this.cargarHistorial(id); this.cargarDatos(id); this.cargarSedes(id);
+        this.cargarHistorial(id); this.cargarDatos(id); this.cargarSedes(id); this.cargarHistorialClave(id);
       },
       error: err => { if (this.seleccionId() !== id) return; this.detalleCargando.set(false); this.errorDetalle.set(apiError(err)); }
     });
   }
+  /** Cambios de contraseña de la cuenta (fecha, autor y origen), solo para quien consulta trabajadores. */
+  readonly historialClave = signal<EventoClave[]>([]);
+  private cargarHistorialClave(id: number): void {
+    this.historialClave.set([]);
+    this.http.get<EventoClave[]>(`/api/v1/usuarios/${id}/clave/historial`).subscribe({
+      next: eventos => { if (this.seleccionId() === id) this.historialClave.set(eventos); },
+      error: () => this.historialClave.set([])
+    });
+  }
+  /** Texto del origen de un cambio de contraseña para el historial. */
+  origenClave(origen: string): string {
+    return origen === 'PERFIL' ? 'La cambió la propia persona'
+      : origen === 'RECUPERACION' ? 'Recuperación de acceso' : 'Restablecida por Administración';
+  }
+  /** La contraseña entregada ya venció sin que la persona la reemplace. */
+  claveVencida(vence: string | null | undefined): boolean { return !!vence && new Date(vence).getTime() < Date.now(); }
+
   private cargarDatos(id: number): void {
     this.http.get<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`).subscribe({
       next: datos => { if (this.seleccionId() === id) this.datos.set(datos); },
@@ -531,9 +555,12 @@ export class UsuariosPage implements OnInit {
 
   // ---------- Restablecer contraseña ----------
   /** Reglas que exige la API para la temporal: largo, mayúscula, minúscula, número, símbolo y sin espacios. */
-  reglasTemporal(): ReglaClave[] { return reglasDeComposicion(this.claveTemporal); }
+  reglasTemporal(): ReglaClave[] {
+    const cuenta = this.detalle();
+    return reglasDeComposicion(this.claveTemporal, [cuenta?.nombreUsuario, cuenta?.nombreCompleto]);
+  }
   /** Reglas de la política única de contraseñas para cualquier valor (contraseña inicial o temporal). */
-  reglasDe(valor: string): ReglaClave[] { return reglasDeComposicion(valor); }
+  reglasDe(valor: string, personales: (string | null | undefined)[] = []): ReglaClave[] { return reglasDeComposicion(valor, personales); }
   reglasCumplidas(): number { return this.reglasTemporal().filter(regla => regla.ok).length; }
   /** Vitrina es una cuenta compartida de pantalla: no se le obliga a cambiar la contraseña. */
   esCompartida(rolCodigo: string): boolean { return rolCodigo === 'VITRINA'; }
@@ -542,7 +569,7 @@ export class UsuariosPage implements OnInit {
   restablecerClave(): void {
     const cuenta = this.detalle();
     if (!cuenta || this.restableciendo()) return;
-    if (!cumpleComposicion(this.claveTemporal)) {
+    if (!this.reglasTemporal().every(regla => regla.ok)) {
       this.confirmandoClave.set(false);
       this.errorClave.set('La contraseña temporal aún no cumple todas las reglas. Usa "Generar" para crear una válida.');
       return;
@@ -558,6 +585,7 @@ export class UsuariosPage implements OnInit {
           : `Contraseña temporal asignada. Entrégasela a ${cuenta.nombreCompleto}: al ingresar deberá cambiarla.`);
         this.claveTemporal = ''; this.verTemporal.set(false);
         this.cargarDatos(cuenta.id);
+        this.cargarHistorialClave(cuenta.id);
       },
       error: err => { this.restableciendo.set(false); this.confirmandoClave.set(false); this.errorClave.set(apiError(err)); }
     });

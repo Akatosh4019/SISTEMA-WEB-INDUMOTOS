@@ -160,11 +160,6 @@ nav a:focus-visible { outline: 2px solid var(--im-yellow-500); outline-offset: 1
 }
 @media (max-width: 520px) { .topbar-user, .topbar-title .crumb, .topbar-title .crumb-sep { display: none; } .topbar-theme { margin-left: auto; } }
 
-/* Aviso de cambio de contraseña inicial (colores del logo: azul marino y dorado). */
-.password-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 var(--im-space-5); padding: 12px 16px; border-radius: var(--im-radius-md); background: var(--im-brand-ink); color: #fff; border-left: 4px solid var(--im-brand-gold); }
-.password-notice strong { color: var(--im-brand-gold); }
-.password-notice button { border: 0; border-radius: var(--im-radius-sm); padding: 8px 14px; background: var(--im-brand-gold); color: var(--im-brand-ink); font: inherit; font-weight: 800; cursor: pointer; }
-.password-notice button:hover { filter: brightness(1.05); }
 
 /* Apariencia (claro, oscuro o según el sistema) en el menú de la cuenta. */
 .apariencia { display: grid; gap: 2px; padding: 6px 0; margin: 2px 0; border-top: 1px solid var(--im-border); border-bottom: 1px solid var(--im-border); }

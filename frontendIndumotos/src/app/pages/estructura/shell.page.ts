@@ -119,7 +119,6 @@ export class ShellPage {
 
   /** La cuenta usa una contraseña entregada por Administración y debe cambiarla. */
   readonly debeCambiarClave = signal(false);
-  readonly cambioClaveAlAbrir = signal(false);
   private readonly http = inject(HttpClient);
 
   constructor() {
@@ -138,8 +137,7 @@ export class ShellPage {
     });
   }
 
-  cambiarClaveAhora(): void { this.cambioClaveAlAbrir.set(true); this.abrirPerfil(); }
-  cerrarPerfil(): void { this.profileOpen.set(false); this.cambioClaveAlAbrir.set(false); }
+  cerrarPerfil(): void { this.profileOpen.set(false); }
 
   private visible(item: NavItem): boolean {
     return item.permissions.length === 0 || item.permissions.some(p => this.auth.can(p));

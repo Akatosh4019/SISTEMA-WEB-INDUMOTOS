@@ -92,5 +92,5 @@
   }
   <!-- Contraseña inicial o temporal: la ventana "Crea tu contraseña" es obligatoria y no se puede cerrar. -->
   @if (debeCambiarClave()) { <app-perfil-modal [obligatorio]="true" /> }
-  @else if (profileOpen()) { <app-perfil-modal [iniciarCambioClave]="cambioClaveAlAbrir()" (cerrar)="cerrarPerfil()" /> }
+  @else if (profileOpen()) { <app-perfil-modal (cerrar)="cerrarPerfil()" /> }
 </div>

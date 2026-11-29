@@ -7,7 +7,8 @@ import { AuthService } from '../../core/auth.service';
 import { PerfilModalComponent } from './perfil-modal.component';
 
 interface PerfilPrueba { nombreCompleto: string; nombreUsuario: string; rolCodigo: string; rolNombre: string; estado: string;
-  tiendaNombre: string | null; documento: string | null; telefono: string | null; creadoEn: string; actualizadoEn: string; }
+  tiendaNombre: string | null; documento: string | null; telefono: string | null; creadoEn: string; actualizadoEn: string;
+  claveActualizadaEn?: string | null; claveTemporalVence?: string | null; debeCambiarClave?: boolean; }
 
 const base = { estado: 'ACTIVO', creadoEn: '2026-11-01T00:00:00Z', actualizadoEn: '2026-11-01T00:00:00Z' };
 const PERFILES: Record<string, PerfilPrueba> = {
@@ -42,7 +43,7 @@ describe('PerfilModalComponent', () => {
   it('al abrir muestra primero los datos, sin permisos, y la opción Editar datos', () => {
     const { c, texto, botones } = abrir(PERFILES['comercial']);
     expect(c.modo()).toBe('ver');
-    expect(texto()).toContain('Datos personales');
+    expect(texto()).toContain('Información personal');
     expect(texto()).toContain('MR');
     expect(texto()).toContain('••••1236');
     expect(texto()).not.toContain('45871236');
@@ -50,7 +51,9 @@ describe('PerfilModalComponent', () => {
     expect(texto()).not.toContain('permiso');
     expect(texto()).not.toContain('Apariencia');
     expect(texto()).not.toContain('Cuenta creada');
-    expect(botones()).toEqual(['Cerrar', 'Cambiar contraseña', 'Editar datos']);
+    expect(botones()).toEqual(['Cerrar', 'Editar datos']);
+    expect(texto()).toContain('Seguridad'); // la contraseña y las sesiones están en la sección Seguridad
+    expect(texto()).toContain('Cambiar contraseña');
   });
 
   it('los demás roles solo editan su teléfono; nombre y documento quedan bloqueados', () => {
@@ -175,12 +178,12 @@ describe('PerfilModalComponent', () => {
 
   it('Vitrina solo ve su cuenta, sin datos personales ni Editar datos', () => {
     const { c, texto, botones } = abrir(PERFILES['vitrina']);
-    expect(texto()).not.toContain('Datos personales');
+    expect(texto()).not.toContain('Información personal');
     expect(texto()).not.toContain('Teléfono');
-    expect(texto()).toContain('cuenta compartida');
+    expect(texto()).toContain('Cuenta compartida de la tienda');
     expect(botones()).toEqual(['Cerrar']); // la contraseña de la cuenta compartida la gestiona Administración
     expect(texto()).not.toContain('Cerrar otras sesiones');
-    expect(texto()).toContain('su contraseña desde Trabajadores');
+    expect(texto()).toContain('la gestiona Administración desde Trabajadores');
     c.editarDatos();
     expect(c.modo()).toBe('ver');
   });
@@ -227,7 +230,7 @@ describe('PerfilModalComponent', () => {
     c.cerrarVentana(); c.cancelar(); c.alPulsarEscape();
     expect(cerrada).not.toHaveBeenCalled();
     expect(c.modo()).toBe('clave');
-    expect(el.textContent).toContain('Hola, María');
+    expect(el.textContent).toContain('Cambio de contraseña obligatorio');
     const guardar = () => el.querySelector<HTMLButtonElement>('.pf-pie button[type=submit]')!;
     expect(guardar().textContent).toContain('Guardar y continuar');
     expect(guardar().disabled).toBe(true);
@@ -254,6 +257,28 @@ describe('PerfilModalComponent', () => {
     req.flush({ cerradas: 2 });
     expect(c.aviso()).toBe('Se cerraron 2 sesiones en otros dispositivos');
     expect(c.confirmandoSesiones()).toBe(false);
+  });
+
+  it('muestra la última actualización de la contraseña y no acepta el nombre ni el usuario', () => {
+    const { c, http, texto } = abrir({ ...PERFILES['comercial'], claveActualizadaEn: '2026-11-28T15:00:00Z' } as PerfilPrueba);
+    expect(texto()).toContain('Última actualización: 28/11/2026');
+    c.cambiarClave();
+    c.claveActual = 'Actual-Clave2026'; c.claveNueva = 'Ramos-Clave2026'; c.confirmarClave = 'Ramos-Clave2026'; c.tocarClave();
+    expect(c.listaParaGuardar()).toBe(false);
+    c.guardarClave();
+    expect(c.error()).toContain('nombre ni tu usuario');
+    http.expectNone('/api/v1/auth/perfil/clave');
+  });
+
+  it('en el cambio obligatorio muestra cuándo vence la contraseña temporal', () => {
+    TestBed.configureTestingModule({ imports: [PerfilModalComponent], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const fixture = TestBed.createComponent(PerfilModalComponent);
+    fixture.componentRef.setInput('obligatorio', true);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/auth/perfil').flush({ ...PERFILES['almacen'], debeCambiarClave: true, claveTemporalVence: '2026-12-02T15:30:00' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('La contraseña temporal vence el 02/12/2026 a las 15:30');
   });
 
   it('muestra el error de carga y permite reintentar', () => {
