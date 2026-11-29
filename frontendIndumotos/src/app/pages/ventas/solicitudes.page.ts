@@ -109,10 +109,24 @@ export class SolicitudesVentaPage {
 
   abrir(s: SolicitudVenta): void {
     this.detalle.set(s); this.eventos.set([]); this.accion.set(null); this.errorModal.set('');
-    this.api.detalle(s.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: d => { if (this.detalle()?.id === s.id) this.detalle.set(d); }, error: e => this.errorModal.set(apiError(e))
+    // Facturación (quien atiende) deja registrada la lectura; si estaba pendiente pasa a "En atención".
+    const marcaLectura = this.auth.can('VENTA_ATENDER') && !s.vistaEn && esActiva(s.estado);
+    const peticion = marcaLectura ? this.api.vista(s.id) : this.api.detalle(s.id);
+    peticion.pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: d => {
+        if (this.detalle()?.id !== s.id) return;
+        this.detalle.set(d);
+        this.api.historial(s.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: e => this.eventos.set(e), error: () => {} });
+        if (marcaLectura) this.cargar(this.resultado()?.pagina ?? 0, true);
+      },
+      error: e => this.errorModal.set(apiError(e))
     });
-    this.api.historial(s.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: e => this.eventos.set(e), error: () => {} });
+  }
+
+  /** Facturación o Administración pueden pedir el ensamblaje de una moto en caja sin pedido activo. */
+  puedeEnsamblaje(s: SolicitudVenta): boolean {
+    return this.auth.can('VENTA_ATENDER') && ['ADMIN', 'FACTURACION'].includes(this.auth.access()?.rolCodigo ?? '')
+      && s.moto.preparacion === 'EN_CAJA' && !s.moto.armadoPendiente && esActiva(s.estado);
   }
 
   cerrar(): void { if (!this.guardando()) { this.detalle.set(null); this.accion.set(null); } }
@@ -171,6 +185,7 @@ export class SolicitudesVentaPage {
 
   /** Un evento es un cambio de estado de la solicitud o una etapa de preparación de la moto. */
   nombreEvento(codigo: string): string {
+    if (codigo === 'VISTA') return 'Vista por Facturación';
     return codigo in ESTADOS_SOLICITUD ? nombreEstadoSolicitud(codigo) : nombrePreparacion(codigo);
   }
 }

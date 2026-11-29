@@ -12,6 +12,10 @@ export const routes: Routes = [
       { path: 'ventas/buscar', canActivate: [permissionGuard], data: { permission: 'COMERCIAL_BUSCAR' }, loadComponent: () => import('./pages/ventas/buscar.page').then(m => m.BuscarMotosPage) },
       { path: 'ventas/solicitudes', canActivate: [permissionGuard], data: { permissions: ['VENTA_SOLICITAR', 'VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] }, loadComponent: () => import('./pages/ventas/solicitudes.page').then(m => m.SolicitudesVentaPage) },
       // Rutas anteriores de Ventas (enlaces guardados).
+      { path: 'ventas/registro', canActivate: [permissionGuard], data: { permission: 'VENTAS_REGISTRAR' }, loadComponent: () => import('./pages/ventas/iniciar-venta.page').then(m => m.IniciarVentaPage) },
+      { path: 'ventas/ensamblaje', canActivate: [permissionGuard], data: { permissions: ['VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] }, loadComponent: () => import('./pages/ventas/ensamblaje.page').then(m => m.EnsamblajePage) },
+      { path: 'iniciar-venta', redirectTo: 'ventas/registro', pathMatch: 'full' },
+      { path: 'ensamblaje', redirectTo: 'ventas/ensamblaje', pathMatch: 'full' },
       { path: 'buscar-motos', redirectTo: 'ventas/buscar', pathMatch: 'full' },
       { path: 'mis-solicitudes', redirectTo: 'ventas/solicitudes', pathMatch: 'full' },
       { path: 'inventario/:id/historial', canActivate: [permissionGuard], data: { permission: 'INVENTARIO_CONSULTAR' }, loadComponent: () => import('./pages/historial-moto.page').then(m => m.HistorialMotoPage) },

@@ -124,6 +124,12 @@
 
     <div modalFooter class="footer">
       <button type="button" class="im-btn im-btn--secondary" (click)="cerrar()" [disabled]="enviando()">{{ puedeSolicitar(m) ? 'Cancelar' : 'Cerrar' }}</button>
+      @if (coordina() && m.preparacion === 'EN_CAJA' && !m.armadoPendiente) {
+        <a class="im-btn im-btn--secondary" routerLink="/app/ventas/ensamblaje" [queryParams]="{ moto: m.id }">Pedir ensamblaje</a>
+      }
+      @if (auth.can('VENTAS_REGISTRAR') && m.puedeSolicitar) {
+        <a class="im-btn im-btn--primary" routerLink="/app/ventas/registro" [queryParams]="{ moto: m.id }">Iniciar venta</a>
+      }
       @if (puedeSolicitar(m)) {
         <button type="submit" form="form-solicitud" class="im-btn im-btn--primary" [disabled]="enviando()"><svg lucideSend [size]="16"></svg> {{ enviando() ? 'Enviando…' : 'Enviar solicitud' }}</button>
       }

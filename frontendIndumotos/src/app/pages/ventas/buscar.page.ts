@@ -105,6 +105,8 @@ export class BuscarMotosPage {
 
   estado(m: MotoVenta) { return estadoMoto(m.disponibilidad); }
   puedeSolicitar(m: MotoVenta): boolean { return this.auth.can('VENTA_SOLICITAR') && m.puedeSolicitar && !m.solicitudPropiaActiva; }
+  /** Facturación o Administración coordinan los pedidos de ensamblaje. */
+  coordina(): boolean { return this.auth.can('VENTA_ATENDER') && ['ADMIN', 'FACTURACION'].includes(this.auth.access()?.rolCodigo ?? ''); }
 
   // ---------- Detalle y solicitud ----------
 

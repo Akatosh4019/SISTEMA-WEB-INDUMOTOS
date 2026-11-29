@@ -6,7 +6,8 @@ import { filter, map } from 'rxjs';
 import {
   LucideBike, LucideChartColumn, LucideCheck, LucideChevronsUpDown, LucideClipboardList, LucideDynamicIcon, LucideIcon,
   LucideLayoutDashboard, LucideLogOut, LucideMapPin, LucideMenu, LucidePackage, LucideRoute,
-  LucideMonitor, LucideMoon, LucideShieldCheck, LucideSun, LucideTimer, LucideTruck, LucideUserRound, LucideUsers, LucideX
+  LucideMonitor, LucideMoon, LucideReceipt, LucideShieldCheck, LucideSun, LucideTimer, LucideTruck, LucideUserRound, LucideUsers,
+  LucideWrench, LucideX
 } from '@lucide/angular';
 import { AuthService } from '../../core/auth.service';
 import { roleName } from '../../core/roles';
@@ -23,6 +24,8 @@ interface NavItem {
   icon: LucideIcon;
   /** Basta con uno de estos permisos para ver la opción. Vacío = siempre visible. */
   permissions: string[];
+  /** Si se indica, además del permiso el rol debe ser uno de estos (la bandeja lo exige en el servidor). */
+  roles?: string[];
   exact?: boolean;
 }
 
@@ -42,13 +45,16 @@ const NAV: NavSection[] = [
     items: [
       { label: 'Buscar motos', route: '/app/ventas/buscar', icon: LucideBike, permissions: ['COMERCIAL_BUSCAR'] },
       { label: 'Solicitudes de venta', route: '/app/ventas/solicitudes', icon: LucideClipboardList,
-        permissions: ['VENTA_SOLICITAR', 'VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] }
+        permissions: ['VENTA_SOLICITAR', 'VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] },
+      { label: 'Registro de ventas', route: '/app/ventas/registro', icon: LucideReceipt, permissions: ['VENTAS_REGISTRAR'] },
+      { label: 'Pedidos de ensamblaje', route: '/app/ventas/ensamblaje', icon: LucideWrench,
+        permissions: ['VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'], roles: ['ADMIN', 'FACTURACION', 'ALMACEN', 'ENSAMBLAJE'] }
     ]
   },
   {
     title: 'Distribución',
     items: [
-      { label: 'Solicitudes', route: '/app/solicitudes', icon: LucideClipboardList, permissions: ['SOLICITUDES_CONSULTAR'] },
+      { label: 'Reposición de tienda', route: '/app/solicitudes', icon: LucideClipboardList, permissions: ['SOLICITUDES_CONSULTAR'] },
       { label: 'Seguimiento', route: '/app/seguimiento', icon: LucideRoute, permissions: ['SOLICITUDES_CONSULTAR', 'UBICACIONES_CONSULTAR'] },
       { label: 'Ubicaciones', route: '/app/ubicaciones', icon: LucideMapPin, permissions: ['UBICACIONES_CONSULTAR'] }
     ]
@@ -145,6 +151,7 @@ export class ShellPage {
   cerrarPerfil(): void { this.profileOpen.set(false); }
 
   private visible(item: NavItem): boolean {
+    if (item.roles && !item.roles.includes(this.auth.access()?.rolCodigo ?? '')) return false;
     return item.permissions.length === 0 || item.permissions.some(p => this.auth.can(p));
   }
 

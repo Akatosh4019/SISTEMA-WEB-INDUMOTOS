@@ -94,7 +94,8 @@
         <div><dt>Tienda</dt><dd [class.muted]="!s.tienda">{{ s.tienda || 'Sin tienda' }}</dd></div>
         <div><dt>Ubicación de la moto</dt><dd [class.muted]="!s.moto.ubicacion">{{ s.moto.ubicacion || 'Sin confirmar' }}</dd></div>
         <div><dt>Preparación</dt><dd>{{ nombrePreparacion(s.moto.preparacion) }}</dd></div>
-        <div><dt>Necesita armado</dt><dd>{{ s.requiereArmado ? 'Sí' : 'No' }}</dd></div>
+        <div><dt>Necesita armado</dt><dd>{{ s.requiereArmado ? 'Sí' : 'No' }}{{ s.moto.armadoPendiente ? ' · pedido de ensamblaje en curso' : '' }}</dd></div>
+        <div><dt>Lectura de Facturación</dt><dd [class.muted]="!s.vistaEn">@if (s.vistaEn) { Vista por {{ s.vistaPor }} · {{ s.vistaEn | date:'dd/MM HH:mm' }} } @else { Sin abrir }</dd></div>
         @if (s.observacion) { <div><dt>Observación</dt><dd>{{ s.observacion }}</dd></div> }
       </dl>
       <section>
@@ -153,6 +154,12 @@
         <button type="button" class="im-btn" [class.im-btn--primary]="!acciones[accion()!].peligro" [class.im-btn--danger]="acciones[accion()!].peligro" (click)="confirmar()" [disabled]="guardando()">
           <svg lucideCheck [size]="16"></svg> {{ guardando() ? 'Guardando…' : 'Confirmar' }}</button>
       } @else {
+        @if (auth.can('VENTAS_REGISTRAR') && s.estado === 'EN_ATENCION') {
+          <a class="im-btn im-btn--secondary" routerLink="/app/ventas/registro" [queryParams]="{ moto: s.motocicletaId, solicitud: s.id }">Registro de venta</a>
+        }
+        @if (puedeEnsamblaje(s)) {
+          <a class="im-btn im-btn--secondary" routerLink="/app/ventas/ensamblaje" [queryParams]="{ moto: s.motocicletaId }">Pedir ensamblaje</a>
+        }
         <button type="button" class="im-btn im-btn--secondary" (click)="cerrar()">Cerrar</button>
       }
     </div>

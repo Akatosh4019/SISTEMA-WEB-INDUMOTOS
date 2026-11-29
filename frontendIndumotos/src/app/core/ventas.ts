@@ -11,10 +11,14 @@ export interface MotoVenta {
   id: number; marca: string; modelo: string; color: string; chasisVista: string; ubicacion: string | null;
   preparacion: string; disponibilidad: string; motivo: string | null; puedeSolicitar: boolean;
   solicitudPropiaActiva: boolean; solicitudesActivas: number; actualizadoEn: string | null;
+  /** Tiene un pedido de ensamblaje activo (Pedidos de ensamblaje). */
+  armadoPendiente?: boolean;
 }
 export interface SolicitudVenta {
   id: number; motocicletaId: number; solicitante: string; responsable: string | null; tienda: string | null;
   estado: EstadoSolicitud; requiereArmado: boolean; observacion: string | null; creadaEn: string; actualizadaEn: string;
+  /** Quién de Facturación abrió la solicitud y cuándo. */
+  vistaPor?: string | null; vistaEn?: string | null;
   moto: MotoVenta;
 }
 export interface EventoVenta { estado: string; motivo: string; actor: string; fecha: string; }
@@ -65,6 +69,10 @@ export class VentasApi {
     return this.http.get<PaginaVentas<SolicitudVenta>>(`${this.base}/solicitudes`, { params: { vista, estado, pagina } });
   }
   detalle(id: number) { return this.http.get<SolicitudVenta>(`${this.base}/solicitudes/${id}`); }
+  /** Datos de una moto (al iniciar la venta o el ensamblaje desde su detalle). */
+  moto(id: number) { return this.http.get<MotoVenta>(`${this.base}/motos/${id}`); }
+  /** Facturación abre la solicitud: registra la lectura y, si estaba pendiente, la pasa a "En atención". */
+  vista(id: number) { return this.http.post<SolicitudVenta>(`${this.base}/solicitudes/${id}/vista`, {}); }
   historial(id: number) { return this.http.get<EventoVenta[]>(`${this.base}/solicitudes/${id}/historial`); }
   cancelar(id: number, motivo: string) { return this.http.post<SolicitudVenta>(`${this.base}/solicitudes/${id}/cancelacion`, { motivo }); }
   atender(id: number, accion: string, motivo: string) { return this.http.post<SolicitudVenta>(`${this.base}/solicitudes/${id}/atencion`, { accion, motivo }); }

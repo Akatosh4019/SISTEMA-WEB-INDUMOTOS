@@ -53,8 +53,13 @@ describe('SolicitudesVentaPage', () => {
     const enAtencion = { ...solicitud, estado: 'EN_ATENCION' as const };
     expect(page.disponibles(enAtencion)).toEqual(['RECHAZAR', 'VENTA']);
     page.abrir(enAtencion);
-    http.expectOne('/api/v1/comercial/solicitudes/2').flush(enAtencion);
+    // Facturación abre la solicitud: queda registrada la lectura y se refresca la bandeja.
+    const lectura = http.expectOne('/api/v1/comercial/solicitudes/2/vista');
+    expect(lectura.request.method).toBe('POST');
+    lectura.flush({ ...enAtencion, vistaPor: 'facturacion', vistaEn: '2026-11-29T10:05:00Z' });
     http.expectOne('/api/v1/comercial/solicitudes/2/historial').flush([]);
+    http.expectOne(r => r.url === '/api/v1/comercial/solicitudes').flush({ items: [enAtencion], pagina: 0, totalElementos: 1 });
+    expect(page.detalle()?.vistaPor).toBe('facturacion');
     page.elegirAccion('VENTA');
     page.confirmar();
     expect(page.errorModal()).toContain('importe');
