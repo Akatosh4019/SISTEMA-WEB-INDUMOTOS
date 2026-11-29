@@ -5,9 +5,11 @@ import { Router } from '@angular/router';
 import { LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle, LucidePackageCheck, LucideShieldCheck, LucideTruck, LucideUserRound } from '@lucide/angular';
 import { AuthService } from '../../core/auth.service';
 
+import { LogoComponent } from '../../shared/logo/logo.component';
+
 @Component({
   selector: 'app-login-page',
-  imports: [FormsModule, LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle,
+  imports: [FormsModule, LogoComponent, LucideArrowRight, LucideEye, LucideEyeOff, LucideKeyRound, LucideLoaderCircle,
     LucidePackageCheck, LucideShieldCheck, LucideTruck, LucideUserRound],
   templateUrl: './login.page.html',
   styleUrl: './login.page.css'

@@ -10,6 +10,7 @@ import {
 import { AuthService } from '../../core/auth.service';
 import { roleName } from '../../core/roles';
 import { PerfilModalComponent } from './perfil-modal.component';
+import { LogoComponent } from '../../shared/logo/logo.component';
 
 interface NavItem {
   label: string;
@@ -53,7 +54,7 @@ const NAV: NavSection[] = [
 @Component({
   selector: 'app-shell-page',
   imports: [
-    RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, LucideDynamicIcon,
+    RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, LogoComponent, LucideDynamicIcon,
     LucideMenu, LucideX, LucideChevronsUpDown, LucideUserRound, LucideLogOut
   ],
   templateUrl: './shell.page.html',
