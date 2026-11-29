@@ -39,7 +39,7 @@
   <label>Regalos<textarea name="regalos" [(ngModel)]="form.regalos" maxlength="500" placeholder="Solo si corresponde"></textarea></label>
   <label>Detalle<textarea name="detalle" [(ngModel)]="form.detalle" maxlength="1000" placeholder="Detalle de pagos u otra información"></textarea></label>
  </div></fieldset>
- @if(form.estadoComprobante==='FINALIZADO'&&!ventaConfirmada){<div class="notice"><label class="check"><input type="checkbox" name="pagoVerificado" [(ngModel)]="pagoVerificado">Confirmo que verifiqué el pago y el comprobante vigente fuera del sistema.</label><p>Al finalizar, se registrará la venta y la moto dejará de ofrecerse como disponible. Debe estar en la tienda autorizada, sin bloqueos ni diferencias pendientes.</p></div>}
+ @if(form.estadoComprobante==='FINALIZADO'&&!ventaConfirmada){<div class="notice"><label class="check"><input type="checkbox" name="pagoVerificado" [(ngModel)]="pagoVerificado">Confirmo que verifiqué el pago y el comprobante vigente fuera del sistema.</label><p>Al finalizar, se registrará la venta y la moto dejará de ofrecerse como disponible. Puede permanecer en almacén o estar en la tienda autorizada, sin tránsito, bloqueos ni diferencias pendientes. Su ubicación y preparación se conservan.</p></div>}
  @else if(ventaConfirmada){<p class="notice">Esta venta ya está confirmada. Puedes actualizar los datos de seguimiento; los datos del comprobante y del pago se conservan.</p>}
  @else{<p class="notice">Guardar un registro en proceso no confirma un pago ni cambia la moto a vendida.</p>}
  @if(error()){<p class="error" role="alert">{{error()}}</p>}
