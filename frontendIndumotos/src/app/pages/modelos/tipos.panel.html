@@ -1,0 +1,55 @@
+<section class="im-panel">
+  <div class="im-panel-head">
+    <span class="im-panel-icon"><svg lucideTags [size]="20"></svg></span>
+    <div><h2>Tipos de moto</h2><p>Clasifican los modelos en el catálogo y en la vitrina. Desactiva un tipo para ocultarlo sin perder los modelos asociados.</p></div>
+    <div class="im-page-actions"><button type="button" class="im-btn im-btn--primary" (click)="nuevo()"><svg lucidePlus [size]="16"></svg> Nuevo tipo</button></div>
+  </div>
+
+  @if (cargando() && !tipos().length) {
+    <div class="sk-list">@for (i of [1, 2, 3, 4]; track i) { <div class="im-skeleton im-skeleton-row"></div> }</div>
+  } @else if (!tipos().length) {
+    <div class="im-empty"><svg lucideTags [size]="26"></svg><strong>Aún no hay tipos</strong><span>Crea el primero para clasificar los modelos.</span></div>
+  } @else {
+    <div class="type-grid">
+      @for (t of ordenados(); track t.id) {
+        <button type="button" class="type-card" [class.inactive]="!t.activo" (click)="editar(t)" [attr.aria-label]="'Editar tipo ' + t.nombre">
+          <span class="type-icon"><svg [lucideIcon]="iconoTipo(t.icono)" [size]="22"></svg></span>
+          <span class="type-body">
+            <strong>{{ t.nombre }}</strong>
+            <small>{{ t.modelos }} {{ t.modelos === 1 ? 'modelo' : 'modelos' }} · orden {{ t.orden }}</small>
+            @if (!t.activo) { <span class="im-badge im-badge--neutral">Inactivo</span> }
+          </span>
+          <svg lucidePencil [size]="15" class="edit"></svg>
+        </button>
+      }
+    </div>
+  }
+</section>
+
+@if (form(); as f) {
+  <app-modal size="sm" [icon]="iconoModal" [eyebrow]="f.id ? 'Editar tipo' : 'Nuevo tipo'" [title]="f.nombre.trim() || 'Tipo de moto'"
+             closeLabel="Cerrar" [closeDisabled]="busy()" (closed)="cerrar()">
+    @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
+    <form class="form" id="form-tipo" (ngSubmit)="guardar()">
+      <label class="im-field"><span>Nombre</span>
+        <input class="im-input" name="nombre" maxlength="40" required [(ngModel)]="f.nombre" placeholder="Ej. Scooter" autocomplete="off" /></label>
+      <fieldset class="im-field icons">
+        <legend>Ícono</legend>
+        <div class="icon-grid" role="radiogroup" aria-label="Ícono del tipo">
+          @for (i of iconos; track i.id) {
+            <button type="button" role="radio" class="icon-option" [class.active]="f.icono === i.id" [attr.aria-checked]="f.icono === i.id" [attr.aria-label]="i.label" [title]="i.label" (click)="elegirIcono(i.id)">
+              <svg [lucideIcon]="i.icon" [size]="20"></svg></button>
+          }
+        </div>
+      </fieldset>
+      <div class="row">
+        <label class="im-field"><span>Orden</span><input class="im-input" type="number" name="orden" min="0" max="999" [(ngModel)]="f.orden" /></label>
+        <label class="check"><input type="checkbox" name="activo" [(ngModel)]="f.activo" /> Activo</label>
+      </div>
+    </form>
+    <div modalFooter class="footer">
+      <button type="button" class="im-btn im-btn--secondary" (click)="cerrar()" [disabled]="busy()">Cancelar</button>
+      <button type="submit" form="form-tipo" class="im-btn im-btn--primary" [disabled]="busy()"><svg lucideCheck [size]="16"></svg> {{ busy() ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </app-modal>
+}

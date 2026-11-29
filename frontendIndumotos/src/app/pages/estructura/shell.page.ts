@@ -28,8 +28,7 @@ const NAV: NavSection[] = [
     items: [
       { label: 'Inicio', route: '/app', icon: LucideLayoutDashboard, permissions: [], exact: true },
       { label: 'Inventario', route: '/app/inventario', icon: LucidePackage, permissions: ['INVENTARIO_CONSULTAR', 'DISPONIBILIDAD_CONSULTAR', 'FICHAS_REGISTRAR'] },
-      { label: 'Llegadas', route: '/app/llegadas', icon: LucideTruck, permissions: ['LLEGADAS_REGISTRAR', 'INVENTARIO_CONSULTAR'] },
-      { label: 'Catálogo', route: '/app/catalogo', icon: LucideBike, permissions: ['CATALOGO_GESTIONAR'] }
+      { label: 'Llegadas', route: '/app/llegadas', icon: LucideTruck, permissions: ['LLEGADAS_REGISTRAR', 'INVENTARIO_CONSULTAR'] }
     ]
   },
   {
@@ -43,6 +42,7 @@ const NAV: NavSection[] = [
   {
     title: 'Administración',
     items: [
+      { label: 'Modelos', route: '/app/modelos', icon: LucideBike, permissions: ['CATALOGO_GESTIONAR'] },
       { label: 'Trabajadores', route: '/app/usuarios', icon: LucideUsers, permissions: ['USUARIOS_CREAR', 'USUARIOS_CONSULTAR'] },
       { label: 'Roles y permisos', route: '/app/permisos', icon: LucideShieldCheck, permissions: ['PERMISOS_ASIGNAR'] }
     ]
