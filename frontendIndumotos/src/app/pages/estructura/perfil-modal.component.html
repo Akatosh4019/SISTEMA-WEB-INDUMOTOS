@@ -45,6 +45,8 @@
                   <dd>@if (documento(); as d) { <span class="pf-puntos">{{ d }}</span> } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
                 <div class="pf-fila"><dt>Teléfono</dt>
                   <dd>@if (p.telefono) { +51 {{ p.telefono }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
+                <div class="pf-fila"><dt>Correo</dt>
+                  <dd>@if (p.correo) { {{ p.correo }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
               </dl>
             }
             <h3 class="pf-seccion">Cuenta</h3>
@@ -74,9 +76,23 @@
                 </div>
                 @if (errores().nombreCompleto; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
 
-                <label for="pf-documento">Documento</label>
-                <div class="pf-campo" [class.pf-campo--error]="errores().documento">
-                  <input id="pf-documento" name="documento" [(ngModel)]="form.documento" (ngModelChange)="quitarError('documento')" maxlength="20" placeholder="DNI o carné de extranjería">
+                <div class="pf-doble">
+                  <div>
+                    <label for="pf-tipo-documento">Tipo de documento</label>
+                    <div class="pf-campo">
+                      <select id="pf-tipo-documento" name="tipoDocumento" [(ngModel)]="form.tipoDocumento" (ngModelChange)="quitarError('documento')">
+                        @for (tipo of tiposDocumento; track tipo.valor) { <option [ngValue]="tipo.valor">{{ tipo.texto }}</option> }
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="pf-documento">Número de documento</label>
+                    <div class="pf-campo" [class.pf-campo--error]="errores().documento">
+                      <input id="pf-documento" name="documento" [(ngModel)]="form.documento" (ngModelChange)="quitarError('documento')"
+                             [attr.maxlength]="form.tipoDocumento === 'DNI' ? 8 : 20" [attr.inputmode]="form.tipoDocumento === 'DNI' ? 'numeric' : null"
+                             [placeholder]="form.tipoDocumento === 'DNI' ? '8 dígitos' : 'Número del documento'">
+                    </div>
+                  </div>
                 </div>
                 @if (errores().documento; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
               } @else {
@@ -84,6 +100,9 @@
                   <div class="pf-fila"><dt>Nombre completo</dt><dd>{{ p.nombreCompleto }}</dd><span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
                   <div class="pf-fila"><dt>Documento</dt>
                     <dd>@if (documento(); as d) { <span class="pf-puntos">{{ d }}</span> } @else { <span class="pf-vacio">Sin registrar</span> }</dd>
+                    <span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
+                  <div class="pf-fila"><dt>Correo</dt>
+                    <dd>@if (p.correo) { {{ p.correo }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd>
                     <span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
                 </dl>
               }
@@ -97,6 +116,13 @@
               @else { <p class="pf-ayuda">9 dígitos que empiecen con 9. Déjalo vacío para quitarlo.</p> }
 
               @if (reglas().editaTodo) {
+                <label for="pf-correo">Correo</label>
+                <div class="pf-campo" [class.pf-campo--error]="errores().correo">
+                  <input id="pf-correo" name="correo" type="email" [(ngModel)]="form.correo" (ngModelChange)="quitarError('correo')" maxlength="160" autocomplete="email" placeholder="nombre@empresa.com">
+                </div>
+                @if (errores().correo; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
+                @else { <p class="pf-ayuda">Sirve para recuperar el acceso. Déjalo vacío si no tienes.</p> }
+
                 <label for="pf-usuario">Nombre de usuario</label>
                 <div class="pf-campo" [class.pf-campo--error]="errores().nombreUsuario">
                   <input id="pf-usuario" name="nombreUsuario" [(ngModel)]="form.nombreUsuario" (ngModelChange)="quitarError('nombreUsuario')" maxlength="80" autocomplete="username" spellcheck="false">

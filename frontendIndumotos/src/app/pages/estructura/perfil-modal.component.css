@@ -148,3 +148,10 @@
 .pf-reglas-titulo { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--im-text-subtle); }
 .pf-formulario--clave .pf-nota { margin: 0; }
 @media (max-width: 600px) { .pf-reglas-grupos { grid-template-columns: 1fr; } }
+
+/* Tipo y número de documento en una fila; selector dentro del mismo estilo de campo */
+.pf-doble { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; }
+.pf-doble > div { display: grid; gap: 6px; }
+.pf-campo select { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; padding: 0 10px;
+  font: inherit; font-size: var(--im-text-sm); color: var(--im-ink); cursor: pointer; }
+@media (max-width: 600px) { .pf-doble { grid-template-columns: 1fr; } }

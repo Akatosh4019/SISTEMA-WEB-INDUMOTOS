@@ -3,7 +3,7 @@
 .roles-page > * { min-width: 0; }
 .im-message { display: flex; align-items: center; gap: var(--im-space-2); }
 .sk-list { display: grid; gap: var(--im-space-2); }
-.im-cell-icon.fixed { background: var(--im-navy-700); color: var(--im-yellow-500); }
+.im-cell-icon.fixed { background: var(--im-fill-primary); color: var(--im-yellow-500); }
 .desc { max-width: 360px; color: var(--im-text-muted); font-size: var(--im-text-sm); }
 .count { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--im-ink); }
 .count svg { color: var(--im-text-subtle); }
@@ -36,7 +36,7 @@
 .perm.locked:not(.on) .perm-text { opacity: .7; }
 .perm input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .box { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 1px; border: 2px solid var(--im-border-strong); border-radius: 6px; background: var(--im-card); color: transparent; transition: all .14s; }
-.perm.on .box { border-color: var(--im-navy-700); background: var(--im-navy-700); color: var(--im-yellow-500); }
+.perm.on .box { border-color: var(--im-fill-primary); background: var(--im-fill-primary); color: var(--im-yellow-500); }
 .perm.locked.on .box { opacity: .65; }
 .perm input:focus-visible + .box { box-shadow: var(--im-ring); }
 .perm-text { display: grid; gap: 2px; min-width: 0; }

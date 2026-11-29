@@ -18,6 +18,14 @@
   --im-yellow-500: #dce039;
   --im-yellow-100: #f5f6d0;
 
+  /* Colores del logo oficial de Indumotos (wordmark blanco y barras dorada, azul, dorada). */
+  --im-brand-ink: #0f1b2b;
+  --im-brand-gold: #f2c230;
+  --im-brand-gold-soft: #fdf4d8;
+  --im-brand-gold-text: #7a5a00;
+  --im-brand-blue: #2257a6;
+  --im-brand-blue-soft: #e5edf8;
+
   /* Neutros */
   --im-ink: #1a2433;
   --im-text-secondary: #3d4b5e;

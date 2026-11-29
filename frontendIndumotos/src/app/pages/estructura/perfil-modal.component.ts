@@ -20,12 +20,18 @@ interface Perfil {
   tiendaNombre: string | null;
   documento: string | null;
   telefono: string | null;
+  correo?: string | null;
+  debeCambiarClave?: boolean;
   creadoEn: string;
   actualizadoEn: string;
 }
 
 type Modo = 'ver' | 'datos' | 'clave';
-type Campo = 'nombreCompleto' | 'documento' | 'telefono' | 'nombreUsuario';
+type Campo = 'nombreCompleto' | 'documento' | 'telefono' | 'correo' | 'nombreUsuario';
+type FormDatos = { nombreCompleto: string; tipoDocumento: string; documento: string; telefono: string; correo: string; nombreUsuario: string };
+/** Datos del trabajador que guarda la API de Trabajadores (incluye tipo de documento y correo). */
+interface DatosTrabajador { nombreCompleto: string; nombreUsuario: string; tipoDocumento: string | null; documento: string | null;
+  telefono: string | null; correo: string | null; }
 
 /**
  * Ventana "Mi perfil": primero muestra los datos; "Editar datos" convierte la misma pantalla en formulario.
@@ -45,8 +51,10 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly cerrar = output<void>();
-  /** Contraseña temporal pendiente: la ventana abre en "Cambiar contraseña" y no se puede cerrar. */
+  /** Contraseña inicial o temporal pendiente: la ventana abre en "Crea tu contraseña" y no se puede cerrar. */
   readonly obligatorio = input(false);
+  /** Abre directamente el cambio de contraseña (desde el menú o un aviso), pero se puede cerrar. */
+  readonly iniciarCambioClave = input(false);
 
   readonly perfil = signal<Perfil | null>(null);
   readonly cargando = signal(true);
@@ -59,7 +67,13 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   /** Acción pendiente mientras se pregunta si se descartan los cambios. */
   readonly descartarPara = signal<(() => void) | null>(null);
 
-  form = { nombreCompleto: '', documento: '', telefono: '', nombreUsuario: '' };
+  readonly tiposDocumento = [
+    { valor: 'DNI', texto: 'DNI' }, { valor: 'CE', texto: 'Carné de extranjería' },
+    { valor: 'PASAPORTE', texto: 'Pasaporte' }, { valor: 'OTRO', texto: 'Otro' }
+  ];
+  form: FormDatos = { nombreCompleto: '', tipoDocumento: 'DNI', documento: '', telefono: '', correo: '', nombreUsuario: '' };
+  /** Copia de los datos al empezar a editar: sirve para saber si hay cambios sin guardar. */
+  private original: FormDatos | null = null;
   claveActual = '';
   claveNueva = '';
   confirmarClave = '';
@@ -104,7 +118,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   cargar(): void {
     this.cargando.set(true); this.errorCarga.set('');
     this.http.get<Perfil>('/api/v1/auth/perfil').subscribe({
-      next: perfil => { this.perfil.set(perfil); this.cargando.set(false); },
+      next: perfil => { this.perfil.set(perfil); this.cargando.set(false); if (this.iniciarCambioClave() && !this.obligatorio()) this.cambiarClave(); },
       error: err => { this.errorCarga.set(apiError(err)); this.cargando.set(false); }
     });
   }
@@ -116,10 +130,10 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     if (!p) return false;
     if (this.modo() === 'clave') return !!(this.claveActual || this.claveNueva || this.confirmarClave);
     if (this.modo() !== 'datos') return false;
-    const f = this.form;
-    return f.telefono.trim() !== (p.telefono ?? '') || (this.reglas().editaTodo && (
-      f.nombreCompleto.trim() !== p.nombreCompleto || f.documento.trim().toUpperCase() !== (p.documento ?? '')
-      || f.nombreUsuario.trim().toLowerCase() !== p.nombreUsuario));
+    if (!this.original) return false;
+    const limpio = (f: FormDatos) => [f.nombreCompleto.trim(), f.documento ? f.tipoDocumento : '', f.documento.trim().toUpperCase(),
+      f.telefono.trim(), f.correo.trim().toLowerCase(), f.nombreUsuario.trim().toLowerCase()].join('|');
+    return limpio(this.form) !== limpio(this.original);
   }
 
   private protegido(accion: () => void): void {
@@ -157,13 +171,34 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     const p = this.perfil();
     if (!p || this.reglas().compartida) return;
     this.limpiar();
-    this.form = { nombreCompleto: p.nombreCompleto, documento: p.documento ?? '', telefono: p.telefono ?? '', nombreUsuario: p.nombreUsuario };
+    if (!this.reglas().editaTodo) {
+      this.empezarEdicion({ nombreCompleto: p.nombreCompleto, tipoDocumento: '', documento: p.documento ?? '',
+        telefono: p.telefono ?? '', correo: p.correo ?? '', nombreUsuario: p.nombreUsuario });
+      return;
+    }
+    // Administración edita con la API de Trabajadores: se leen todos los datos para no borrar el tipo de documento ni el correo.
+    const id = this.auth.access()?.usuarioId;
+    if (!id) { this.error.set('No se pudo identificar tu cuenta. Vuelve a abrir tu perfil.'); return; }
+    this.guardando.set(true);
+    this.http.get<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`).subscribe({
+      next: d => {
+        this.guardando.set(false);
+        this.empezarEdicion({ nombreCompleto: d.nombreCompleto, tipoDocumento: d.tipoDocumento ?? 'DNI', documento: d.documento ?? '',
+          telefono: d.telefono ?? '', correo: d.correo ?? '', nombreUsuario: d.nombreUsuario });
+      },
+      error: err => { this.guardando.set(false); this.error.set(apiError(err)); }
+    });
+  }
+
+  private empezarEdicion(datos: FormDatos): void {
+    this.form = { ...datos };
+    this.original = { ...datos };
     this.modo.set('datos');
   }
 
   cambiarClave(): void { this.limpiar(); this.modo.set('clave'); }
 
-  private volverAVer(): void { this.limpiar(); this.modo.set('ver'); }
+  private volverAVer(): void { this.limpiar(); this.original = null; this.modo.set('ver'); }
 
   private limpiar(): void {
     this.error.set(''); this.errores.set({});
@@ -185,10 +220,14 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     const nombre = f.nombreCompleto.trim().replace(/\s+/g, ' ');
     const documento = f.documento.trim().toUpperCase();
     const usuario = f.nombreUsuario.trim().toLowerCase();
+    const correo = f.correo.trim().toLowerCase();
     if (this.reglas().editaTodo) {
       if (!nombre) errores.nombreCompleto = 'Escribe el nombre completo.';
       else if (nombre.length > 180) errores.nombreCompleto = 'Admite hasta 180 caracteres.';
-      if (documento && !/^[A-Z0-9-]{5,20}$/.test(documento)) errores.documento = 'De 5 a 20 letras, números o guiones, o déjalo vacío.';
+      if (documento && f.tipoDocumento === 'DNI' && !/^\d{8}$/.test(documento)) errores.documento = 'El DNI debe tener 8 dígitos.';
+      else if (documento && !/^[A-Z0-9-]{5,20}$/.test(documento)) errores.documento = 'De 5 a 20 letras, números o guiones, o déjalo vacío.';
+      if (correo && (correo.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)))
+        errores.correo = 'Escribe un correo válido, por ejemplo nombre@empresa.com.';
       if (!/^[a-z0-9._-]{3,80}$/.test(usuario)) errores.nombreUsuario = 'De 3 a 80 letras, números, puntos, guiones o guiones bajos.';
     }
     if (Object.keys(errores).length) { this.errores.set(errores); return; }
@@ -199,8 +238,8 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
       const id = this.auth.access()?.usuarioId;
       if (!id) { this.guardando.set(false); this.error.set('No se pudo identificar tu cuenta. Vuelve a abrir tu perfil.'); return; }
       const cambiaUsuario = usuario !== p.nombreUsuario;
-      this.http.put<{ nombreCompleto: string; nombreUsuario: string; documento: string | null; telefono: string | null }>(
-        `/api/v1/usuarios/${id}/datos`, { nombreCompleto: nombre, nombreUsuario: usuario, documento, telefono }).subscribe({
+      this.http.put<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`, { nombreCompleto: nombre, nombreUsuario: usuario,
+        tipoDocumento: documento ? f.tipoDocumento : null, documento, telefono, correo }).subscribe({
         next: datos => {
           // Cambiar el usuario invalida la sesión en la API: hay que volver a ingresar con el nombre nuevo.
           if (cambiaUsuario) { this.volverAlLogin('Datos actualizados. Ingresa con tu nuevo nombre de usuario.'); return; }

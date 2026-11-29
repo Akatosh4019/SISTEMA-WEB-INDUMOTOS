@@ -7,6 +7,8 @@ export interface AccessProfile {
   nombreUsuario: string;
   rolCodigo: string;
   permisos: { codigo: string; permitido: boolean }[];
+  /** Lo decide el backend: PANTALLA (Vitrina, sin aviso de inactividad) o TRABAJADOR. */
+  modo?: 'PANTALLA' | 'TRABAJADOR';
   /** Administración asignó una contraseña temporal: hay que reemplazarla antes de usar el sistema. */
   debeCambiarClave?: boolean;
 }
@@ -32,16 +34,25 @@ export class AuthService {
     return Date.now() < expiresAt ? this.tokenState() : '';
   }
 
-  ensureToken(): Observable<string> {
+  /** Milisegundos que le quedan al pase de acceso (0 si no hay sesión). */
+  tiempoRestante(): number {
+    return Math.max(0, Number(sessionStorage.getItem('indumotos_expires_at') ?? 0) - Date.now());
+  }
+
+  /**
+   * Devuelve un pase válido. Se renueva si le quedan menos de 2 minutos, o siempre si `forzar` es true
+   * (por ejemplo, al elegir "Seguir conectado" o mientras la persona trabaja sin guardar).
+   */
+  ensureToken(forzar = false): Observable<string> {
     const expiresAt = Number(sessionStorage.getItem('indumotos_expires_at') ?? 0);
-    if (this.tokenState() && expiresAt - Date.now() > 120_000) return of(this.tokenState());
+    if (!forzar && this.tokenState() && expiresAt - Date.now() > 120_000) return of(this.tokenState());
     if (this.renovacion) return this.renovacion;
     this.renovacion = this.http.post<LoginResponse>('/api/v1/auth/refresh', {},
       {withCredentials:true, headers:{'X-Indumotos-Refresh':'1'}}).pipe(
       tap(response => this.guardarToken(response)),
       map(response => response.accessToken),
       catchError(() => {
-        this.logout('Tu sesión venció. Ingresa de nuevo.');
+        this.logout('Tu sesión terminó por seguridad. Ingresa de nuevo.');
         return of('');
       }),
       finalize(() => { this.renovacion = undefined; }),

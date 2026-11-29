@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../core/auth.service';
-import { roleName as nombreRol } from '../../core/roles';
+import { nombreRol } from '../../core/roles';
+import { ReportesPage } from '../reportes/reportes.page';
 import { SolicitudesPage } from '../solicitudes/solicitudes.page';
 
 const proveedores = [provideHttpClient(), provideHttpClientTesting()];

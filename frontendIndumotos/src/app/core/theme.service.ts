@@ -2,6 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
 export type Tema = 'light' | 'dark';
+/** Lo que eligió la persona: un tema fijo o seguir al sistema operativo. */
+export type PreferenciaTema = Tema | 'sistema';
 
 /** Clave de localStorage; index.html la lee antes de arrancar Angular para evitar parpadeo. */
 export const CLAVE_TEMA = 'indumotos_tema';
@@ -25,6 +27,7 @@ export class ThemeService {
   /** Tema que se está mostrando. */
   readonly tema = computed<Tema>(() => this.elegido() ?? (this.sistemaOscuro() ? 'dark' : 'light'));
   readonly oscuro = computed(() => this.tema() === 'dark');
+  readonly preferencia = computed<PreferenciaTema>(() => this.elegido() ?? 'sistema');
 
   constructor() {
     this.sistema?.addEventListener?.('change', e => this.sistemaOscuro.set(e.matches));
@@ -38,6 +41,14 @@ export class ThemeService {
     this.elegido.set(tema);
     try { this.document.defaultView?.localStorage.setItem(CLAVE_TEMA, tema); } catch { /* almacenamiento no disponible */ }
   }
+
+  /** Vuelve a seguir el modo del sistema operativo (olvida la elección guardada). */
+  usarSistema(): void {
+    this.elegido.set(null);
+    try { this.document.defaultView?.localStorage.removeItem(CLAVE_TEMA); } catch { /* almacenamiento no disponible */ }
+  }
+
+  elegir(preferencia: PreferenciaTema): void { if (preferencia === 'sistema') this.usarSistema(); else this.establecer(preferencia); }
 
   private leerPreferencia(): Tema | null {
     try {

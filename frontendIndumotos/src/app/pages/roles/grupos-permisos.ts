@@ -9,7 +9,7 @@ export const AREAS_PERMISOS: AreaPermisos[] = [
   { id: 'catalogo', nombre: 'Catálogo', icon: LucideBike, prefijos: ['CATALOGO_'] },
   { id: 'distribucion', nombre: 'Distribución', icon: LucideClipboardList,
     prefijos: ['SOLICITUDES_', 'UNIDADES_', 'RECEPCIONES_', 'TRASLADOS_', 'UBICACIONES_'] },
-  { id: 'tiendas', nombre: 'Tiendas y ventas', icon: LucideStore, prefijos: ['VENTAS_', 'TIENDA_', 'COMPANIA_'] },
+  { id: 'tiendas', nombre: 'Tiendas y ventas', icon: LucideStore, prefijos: ['VENTAS_', 'VENTA_', 'COMERCIAL_', 'PREPARACION_', 'TIENDA_', 'COMPANIA_'] },
   { id: 'administracion', nombre: 'Administración', icon: LucideUserCog, prefijos: ['USUARIOS_', 'PERMISOS_'] },
   { id: 'analisis', nombre: 'Análisis', icon: LucideChartColumn, prefijos: ['REPORTES_'] }
 ];

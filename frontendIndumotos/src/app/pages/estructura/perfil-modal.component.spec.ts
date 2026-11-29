@@ -62,7 +62,7 @@ describe('PerfilModalComponent', () => {
     expect(el.querySelector('#pf-nombre')).toBeNull();
     expect(el.querySelector('#pf-documento')).toBeNull();
     expect(el.querySelector('#pf-usuario')).toBeNull();
-    expect(el.querySelectorAll('.pf-candado').length).toBe(2);
+    expect(el.querySelectorAll('.pf-candado').length).toBe(3); // nombre, documento y correo
     expect(texto()).toContain('solo los modifica Administración');
   });
 
@@ -131,19 +131,24 @@ describe('PerfilModalComponent', () => {
   it('Administración edita todos sus datos en la misma ventana', () => {
     const { c, http, fixture, el, texto } = abrir(PERFILES['admin']);
     expect(texto()).toContain('Todas las sedes');
-    c.editarDatos(); fixture.detectChanges();
+    c.editarDatos();
+    http.expectOne('/api/v1/usuarios/1/datos').flush({ nombreCompleto: 'Administrador inicial', nombreUsuario: 'admin', tipoDocumento: null,
+      documento: null, telefono: '987 654 321', correo: 'admin@indumotos.pe' });
+    fixture.detectChanges();
+    expect(c.form.correo).toBe('admin@indumotos.pe');
     for (const id of ['#pf-nombre', '#pf-documento', '#pf-telefono', '#pf-usuario']) expect(el.querySelector(id)).not.toBeNull();
     c.form.nombreCompleto = '  '; c.guardarDatos();
     expect(c.errores().nombreCompleto).toContain('nombre completo');
     c.form.nombreCompleto = 'Administrador  General'; c.form.documento = 'abc';
     c.guardarDatos();
-    expect(c.errores().documento).toContain('5 a 20');
+    expect(c.errores().documento).toContain('DNI debe tener 8 dígitos');
     http.expectNone('/api/v1/usuarios/1/datos');
     c.form.documento = '41234567';
     c.guardarDatos();
     const req = http.expectOne('/api/v1/usuarios/1/datos');
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ nombreCompleto: 'Administrador General', nombreUsuario: 'admin', documento: '41234567', telefono: '987 654 321' });
+    expect(req.request.body).toEqual({ nombreCompleto: 'Administrador General', nombreUsuario: 'admin', tipoDocumento: 'DNI',
+      documento: '41234567', telefono: '987 654 321', correo: 'admin@indumotos.pe' }); // conserva el correo
     req.flush({ nombreCompleto: 'Administrador General', nombreUsuario: 'admin', documento: '41234567', telefono: '987 654 321' });
     fixture.detectChanges();
     expect(c.modo()).toBe('ver');
@@ -156,7 +161,10 @@ describe('PerfilModalComponent', () => {
     const { c, http, auth } = abrir(PERFILES['admin']);
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const salir = vi.spyOn(auth, 'logout');
-    c.editarDatos(); c.form.nombreUsuario = 'Admin.Indumotos';
+    c.editarDatos();
+    http.expectOne('/api/v1/usuarios/1/datos').flush({ nombreCompleto: 'Administrador inicial', nombreUsuario: 'admin', tipoDocumento: null,
+      documento: null, telefono: '987 654 321', correo: null });
+    c.form.nombreUsuario = 'Admin.Indumotos';
     c.guardarDatos();
     const req = http.expectOne('/api/v1/usuarios/1/datos');
     expect(req.request.body.nombreUsuario).toBe('admin.indumotos');
