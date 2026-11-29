@@ -1,0 +1,125 @@
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
+import {
+  LucideBike, LucideChevronsUpDown, LucideClipboardList, LucideDynamicIcon, LucideIcon,
+  LucideLayoutDashboard, LucideLogOut, LucideMapPin, LucideMenu, LucidePackage, LucideRoute,
+  LucideShieldCheck, LucideTruck, LucideUserRound, LucideUsers, LucideX
+} from '@lucide/angular';
+import { AuthService } from '../../core/auth.service';
+import { roleName } from '../../core/roles';
+import { PerfilModalComponent } from './perfil-modal.component';
+
+interface NavItem {
+  label: string;
+  route: string;
+  icon: LucideIcon;
+  /** Basta con uno de estos permisos para ver la opción. Vacío = siempre visible. */
+  permissions: string[];
+  exact?: boolean;
+}
+
+interface NavSection { title: string; items: NavItem[]; }
+
+const NAV: NavSection[] = [
+  {
+    title: 'Operaciones',
+    items: [
+      { label: 'Inicio', route: '/app', icon: LucideLayoutDashboard, permissions: [], exact: true },
+      { label: 'Inventario', route: '/app/inventario', icon: LucidePackage, permissions: ['INVENTARIO_CONSULTAR', 'DISPONIBILIDAD_CONSULTAR', 'FICHAS_REGISTRAR'] },
+      { label: 'Llegadas', route: '/app/llegadas', icon: LucideTruck, permissions: ['LLEGADAS_REGISTRAR', 'INVENTARIO_CONSULTAR'] }
+    ]
+  },
+  {
+    title: 'Distribución',
+    items: [
+      { label: 'Solicitudes', route: '/app/solicitudes', icon: LucideClipboardList, permissions: ['SOLICITUDES_CONSULTAR'] },
+      { label: 'Seguimiento', route: '/app/seguimiento', icon: LucideRoute, permissions: ['SOLICITUDES_CONSULTAR'] },
+      { label: 'Ubicaciones', route: '/app/ubicaciones', icon: LucideMapPin, permissions: ['UBICACIONES_CONSULTAR'] }
+    ]
+  },
+  {
+    title: 'Administración',
+    items: [
+      { label: 'Modelos', route: '/app/modelos', icon: LucideBike, permissions: ['CATALOGO_GESTIONAR'] },
+      { label: 'Trabajadores', route: '/app/usuarios', icon: LucideUsers, permissions: ['USUARIOS_CREAR', 'USUARIOS_CONSULTAR'] },
+      { label: 'Roles y permisos', route: '/app/permisos', icon: LucideShieldCheck, permissions: ['PERMISOS_ASIGNAR'] }
+    ]
+  }
+];
+
+@Component({
+  selector: 'app-shell-page',
+  imports: [
+    RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, LucideDynamicIcon,
+    LucideMenu, LucideX, LucideChevronsUpDown, LucideUserRound, LucideLogOut
+  ],
+  templateUrl: './shell.page.html',
+  styleUrl: './shell.page.css'
+})
+export class ShellPage {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly menuOpen = signal(false);
+  readonly profileOpen = signal(false);
+  readonly profileMenuOpen = signal(false);
+  readonly logoutError = signal('');
+  readonly logoutBusy = signal(false);
+
+  readonly username = computed(() => this.auth.access()?.nombreUsuario || this.auth.username() || 'Usuario');
+  readonly roleName = computed(() => roleName(this.auth.access()?.rolCodigo, 'Cargando perfil'));
+  readonly initials = computed(() => this.username().slice(0, 2).toUpperCase());
+
+  /** Secciones del menú filtradas por los permisos de la cuenta. */
+  readonly sections = computed(() => {
+    this.auth.access();
+    return NAV
+      .map(section => ({ ...section, items: section.items.filter(item => this.visible(item)) }))
+      .filter(section => section.items.length > 0);
+  });
+
+  private readonly url = toSignal(
+    this.router.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.router.url)),
+    { initialValue: this.router.url }
+  );
+
+  readonly isLlegadas = computed(() => this.url().startsWith('/app/llegadas'));
+  readonly pageTitle = computed(() => {
+    const path = this.url().split('?')[0];
+    const items = NAV.flatMap(s => s.items);
+    return items.find(i => i.route !== '/app' && path.startsWith(i.route))?.label ?? 'Inicio';
+  });
+
+  constructor() {
+    this.auth.loadAccess().subscribe({ error: () => { /* El interceptor gestiona 401. */ } });
+  }
+
+  private visible(item: NavItem): boolean {
+    return item.permissions.length === 0 || item.permissions.some(p => this.auth.can(p));
+  }
+
+  @HostListener('document:keydown.escape')
+  closeMenu(): void { this.menuOpen.set(false); this.profileMenuOpen.set(false); }
+
+  abrirPerfil(): void {
+    this.profileMenuOpen.set(false);
+    this.profileOpen.set(true);
+    this.menuOpen.set(false);
+  }
+
+  salir(): void {
+    if (this.logoutBusy()) return;
+    this.profileMenuOpen.set(false);
+    this.logoutError.set('');
+    this.logoutBusy.set(true);
+    this.auth.closeSession().subscribe({
+      next: () => void this.router.navigateByUrl('/login'),
+      error: () => {
+        this.logoutBusy.set(false);
+        this.logoutError.set('No se pudo cerrar la sesión. Inténtalo de nuevo.');
+      }
+    });
+  }
+}
