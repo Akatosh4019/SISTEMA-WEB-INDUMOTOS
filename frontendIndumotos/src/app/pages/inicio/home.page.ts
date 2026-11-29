@@ -33,7 +33,7 @@ const ORIENTACION: Record<string, string> = {
   ALMACEN: 'Registra las guías recibidas, prepara las motos solicitadas y confirma los movimientos hacia su sede.',
   INVENTARIOS: 'Mantén el catálogo, registra cada motocicleta de una llegada y consulta sus fichas.',
   COMERCIAL: 'Consulta el inventario y solicita las motos que necesita tu sede.',
-  FACTURACION: 'Consulta la disponibilidad y reporta diferencias de datos para su revisión.',
+  FACTURACION: 'Revisa solicitudes de venta, verifica la motocicleta y consulta su disponibilidad.',
   ENSAMBLAJE: 'Consulta las solicitudes asignadas y registra su preparación.'
 };
 

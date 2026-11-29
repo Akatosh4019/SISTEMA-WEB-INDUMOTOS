@@ -42,13 +42,14 @@ const NAV: NavSection[] = [
     items: [
       { label: 'Buscar motos', route: '/app/buscar-motos', icon: LucideBike, permissions: ['COMERCIAL_BUSCAR'] },
       { label: 'Solicitudes de venta', route: '/app/mis-solicitudes', icon: LucideClipboardList,
-        permissions: ['VENTA_SOLICITAR', 'VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] }
+        permissions: ['VENTA_SOLICITAR', 'VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] },
+      { label: 'Iniciar venta', route: '/app/iniciar-venta', icon: LucideClipboardList, permissions: ['VENTAS_REGISTRAR'] }
     ]
   },
   {
     title: 'Distribución',
     items: [
-      { label: 'Solicitudes', route: '/app/solicitudes', icon: LucideClipboardList, permissions: ['SOLICITUDES_CONSULTAR'] },
+      { label: 'Reposición de tienda', route: '/app/solicitudes', icon: LucideClipboardList, permissions: ['SOLICITUDES_CONSULTAR'] },
       { label: 'Seguimiento', route: '/app/seguimiento', icon: LucideRoute, permissions: ['SOLICITUDES_CONSULTAR', 'UBICACIONES_CONSULTAR'] },
       { label: 'Ubicaciones', route: '/app/ubicaciones', icon: LucideMapPin, permissions: ['UBICACIONES_CONSULTAR'] }
     ]

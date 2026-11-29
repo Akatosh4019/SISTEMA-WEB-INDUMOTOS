@@ -22,4 +22,6 @@ describe('Buscador comercial',()=>{
  expect(f.nativeElement.textContent).toContain('Disponible');expect(f.nativeElement.textContent).toContain('Ya solicitada');expect([...f.nativeElement.querySelectorAll('button')].filter((e:any)=>e.textContent.includes('Solicitar para venta'))).toHaveLength(0);
  p.abrir({...moto,solicitudPropiaActiva:true},true);p.enviar();http.expectNone('/api/v1/comercial/solicitudes');http.verify();});
 
+ it('explica por qué no se permite ensamblar una moto ya armada o sin confirmar',()=>{const {p,http}=preparar();expect(p.motivoEnsamblaje({...moto,preparacion:'ARMADA'})).toContain('ya está armada');expect(p.motivoEnsamblaje({...moto,preparacion:'SIN_CONFIRMAR'})).toContain('Primero confirma');expect(p.motivoEnsamblaje({...moto,armadoPendiente:true})).toContain('pedido de armado activo');http.verify();});
+
 });

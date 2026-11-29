@@ -22,7 +22,7 @@ const POR_PAGINA = 10;
   selector: 'app-solicitudes',
   imports: [FormsModule, DatePipe],
   template: `<div class="im-page">
-    <header class="page-heading"><div><span class="eyebrow">OPERACIÓN COMERCIAL</span><h1>Solicitudes</h1>
+    <header class="page-heading"><div><span class="eyebrow">OPERACIÓN COMERCIAL</span><h1>Reposición de tienda</h1>
       <p>Comercial pide modelos, colores y cantidades para su tienda. Almacén prepara las unidades y registra la salida; la tienda confirma la recepción en Seguimiento.</p></div>
       @if (access.can('SOLICITUDES_CREAR')) { <button type="button" class="im-btn" (click)="abrirFormulario(null)">+ Nueva solicitud</button> }</header>
     @if (confirmacion()) { <p class="im-alert ok" role="status">{{confirmacion()}}</p> }

@@ -20,7 +20,9 @@ export class ComercialSolicitudesPage {
  if(this.auth.can('VENTAS_REGISTRAR')&&this.auth.access()?.rolCodigo==='ADMIN')this.http.get<{id:number;nombre:string;tipo:string}[]>('/api/v1/ubicaciones').pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.tiendas.set(v.filter(x=>x.tipo==='TIENDA')),error:e=>this.error.set(apiError(e))});}
  equipo(){return this.auth.can('VENTA_ATENDER')||this.auth.can('PREPARACION_ACTUALIZAR');}
  cargar(pagina=0,silencioso=false){if(this.busy())return;this.busy.set(true);if(!silencioso)this.error.set('');this.api.listar(this.vista,this.estado,pagina).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{this.resultado.set(v);this.busy.set(false);this.actualizado.set(new Date());},error:e=>{this.busy.set(false);this.error.set(apiError(e));}});}
- abrir(s:SolicitudVenta){this.detalle.set(s);this.accion='';this.errorDetalle.set('');this.eventos.set([]);this.api.detalle(s.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{if(this.detalle()?.id===s.id)this.detalle.set(v);},error:e=>this.errorDetalle.set(apiError(e))});this.api.historial(s.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.eventos.set(v),error:e=>this.errorDetalle.set(apiError(e))});}
+ abrir(s:SolicitudVenta){this.detalle.set(s);this.accion='';this.errorDetalle.set('');this.eventos.set([]);
+ const peticion=this.auth.can('VENTA_ATENDER')?this.api.vista(s.id):this.api.detalle(s.id);
+ peticion.pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{if(this.detalle()?.id!==s.id)return;this.detalle.set(v);this.cargar(this.resultado()?.pagina??0);this.api.historial(s.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:e=>{if(this.detalle()?.id===s.id)this.eventos.set(e);},error:e=>this.errorDetalle.set(apiError(e))});},error:e=>this.errorDetalle.set(apiError(e))});}
  @HostListener('document:keydown.escape') cerrar(){if(!this.guardando()){this.detalle.set(null);this.accion='';}}
  prepararAccion(a:string){this.accion=a;this.motivo='';this.errorDetalle.set('');}
  esMia(s:SolicitudVenta){return s.solicitante===this.auth.access()?.nombreUsuario;}
