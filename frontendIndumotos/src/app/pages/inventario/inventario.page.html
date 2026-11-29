@@ -93,7 +93,7 @@
                   </td>
                   <td>@if (moto.ubicacion) { <span class="place"><svg lucideMapPin [size]="14"></svg>{{ moto.ubicacion }}</span> } @else { <span class="im-muted">{{ moto.estado ? 'Sin confirmar' : '—' }}</span> }</td>
                   <td>@if (moto.estado) { <span [class]="'im-badge im-badge--' + estadoMoto(moto.estado).tone">{{ estadoMoto(moto.estado).label }}</span> } @else { <span class="im-muted">—</span> }</td>
-                  <td class="row-action"><button type="button" class="im-btn im-btn--secondary im-btn--sm" [attr.aria-label]="'Ver ficha de ' + moto.marca + ' ' + moto.modelo" (click)="$event.stopPropagation(); abrirFicha(moto.id)"><svg lucideEye [size]="15"></svg> Ver</button></td>
+                  <td class="row-action"><button type="button" class="im-btn im-btn--secondary im-btn--sm" [attr.aria-label]="'Ver ficha de ' + moto.marca + ' ' + moto.modelo" (click)="$event.stopPropagation(); abrirFicha(moto.id)"><svg lucideEye [size]="15"></svg> Ver</button> @if (modoInventario()) { <a class="im-btn im-btn--ghost im-btn--sm" [routerLink]="['/app/inventario', moto.id, 'historial']" (click)="$event.stopPropagation()">Historial</a> }</td>
                 </tr>
               } @empty {
                 <tr><td colspan="6" class="empty-cell"><div class="im-empty"><svg lucideScanSearch [size]="28"></svg><strong>No hay coincidencias</strong>

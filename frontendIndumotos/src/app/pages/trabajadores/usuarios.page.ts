@@ -20,7 +20,7 @@ import { ModalComponent } from '../../shared/modal/modal.component';
 
 interface UsuarioCreado { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; }
 /** Rol activo de Roles y permisos que se puede asignar a una cuenta nueva (GET /api/v1/usuarios/roles). */
-interface RolAsignable { codigo: string; nombre: string; descripcion: string | null; requiereTienda: boolean; }
+interface RolAsignable { codigo: string; nombre: string; descripcion: string | null; requiereTienda: boolean; minimoSedes?: number; maximoSedes?: number; }
 /** Ubicación de la empresa (almacén, tienda o taller). */
 interface Tienda { id: number; nombre: string; tipo: string; activo?: boolean; }
 /** Sede asignada a un trabajador (GET/PUT /api/v1/usuarios/{id}/sedes). */
@@ -252,19 +252,28 @@ export class UsuariosPage implements OnInit {
   /** Sedes que se pueden elegir según el rol: Comercial y Facturación solo tiendas. */
   sedesPara(rol: string): Tienda[] { return this.rolConTienda(rol) ? this.tiendas() : this.sedesEmpresa(); }
   /** Marca o desmarca una sede en el formulario de alta; la primera elegida queda como principal. */
+  /** Cuántas sedes admite el rol (PoliticaSedes en el backend): Vitrina, una sola tienda. */
+  maximoSedes(rol: string): number {
+    return this.roles().find(r => r.codigo === rol)?.maximoSedes ?? (rol === 'VITRINA' ? 1 : 10);
+  }
+  /** Marca o desmarca una sede; si el rol admite una sola, la nueva reemplaza a la anterior. */
+  private alternar(sedes: number[], id: number, rol: string): number[] {
+    if (sedes.includes(id)) return sedes.filter(x => x !== id);
+    return this.maximoSedes(rol) === 1 ? [id] : [...sedes, id];
+  }
   alternarSedeNueva(id: number): void {
-    this.form.sedes = this.form.sedes.includes(id) ? this.form.sedes.filter(x => x !== id) : [...this.form.sedes, id];
+    this.form.sedes = this.alternar(this.form.sedes, id, this.form.rolCodigo);
     if (!this.form.sedePrincipalId || !this.form.sedes.includes(this.form.sedePrincipalId)) this.form.sedePrincipalId = this.form.sedes[0] ?? null;
   }
   /** Igual que la anterior, para editar las sedes de un trabajador ya creado. */
   alternarSedeFicha(id: number): void {
     const f = this.sedesForm;
-    f.sedes = f.sedes.includes(id) ? f.sedes.filter(x => x !== id) : [...f.sedes, id];
+    f.sedes = this.alternar(f.sedes, id, this.detalle()?.rolCodigo ?? '');
     if (!f.principalId || !f.sedes.includes(f.principalId)) f.principalId = f.sedes[0] ?? null;
   }
   alCambiarRol(): void {
     const permitidas = new Set(this.sedesPara(this.form.rolCodigo).map(t => t.id));
-    this.form.sedes = this.form.sedes.filter(id => permitidas.has(id));
+    this.form.sedes = this.form.sedes.filter(id => permitidas.has(id)).slice(0, this.maximoSedes(this.form.rolCodigo));
     if (!this.form.sedePrincipalId || !this.form.sedes.includes(this.form.sedePrincipalId)) this.form.sedePrincipalId = this.form.sedes[0] ?? null;
   }
   nombreTipo(tipo: string | null | undefined): string { return TIPOS_DOCUMENTO.find(t => t.valor === tipo)?.nombre ?? 'Documento'; }

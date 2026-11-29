@@ -1,10 +1,10 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import {
-  LucideBike, LucideChartColumn, LucideChevronsUpDown, LucideClipboardList, LucideDynamicIcon, LucideIcon,
+  LucideBike, LucideChartColumn, LucideCheck, LucideChevronsUpDown, LucideClipboardList, LucideDynamicIcon, LucideIcon,
   LucideLayoutDashboard, LucideLogOut, LucideMapPin, LucideMenu, LucidePackage, LucideRoute,
   LucideMonitor, LucideMoon, LucideShieldCheck, LucideSun, LucideTimer, LucideTruck, LucideUserRound, LucideUsers, LucideX
 } from '@lucide/angular';
@@ -38,6 +38,14 @@ const NAV: NavSection[] = [
     ]
   },
   {
+    title: 'Comercial',
+    items: [
+      { label: 'Buscar motos', route: '/app/buscar-motos', icon: LucideBike, permissions: ['COMERCIAL_BUSCAR'] },
+      { label: 'Solicitudes de venta', route: '/app/mis-solicitudes', icon: LucideClipboardList,
+        permissions: ['VENTA_SOLICITAR', 'VENTA_ATENDER', 'PREPARACION_ACTUALIZAR'] }
+    ]
+  },
+  {
     title: 'Distribución',
     items: [
       { label: 'Solicitudes', route: '/app/solicitudes', icon: LucideClipboardList, permissions: ['SOLICITUDES_CONSULTAR'] },
@@ -65,7 +73,7 @@ const NAV: NavSection[] = [
   selector: 'app-shell-page',
   imports: [
     RouterLink, RouterLinkActive, RouterOutlet, PerfilModalComponent, ModalComponent, LogoComponent, LucideDynamicIcon,
-    LucideMenu, LucideX, LucideChevronsUpDown, LucideUserRound, LucideLogOut, LucideSun, LucideMoon, LucideMonitor
+    LucideMenu, LucideX, LucideChevronsUpDown, LucideUserRound, LucideLogOut, LucideSun, LucideMoon, LucideMonitor, LucideCheck
   ],
   templateUrl: './shell.page.html',
   styleUrl: './shell.page.css'
@@ -83,7 +91,7 @@ export class ShellPage {
   readonly inactividad = inject(InactividadService);
   readonly iconoAviso = LucideTimer;
   readonly apariencias: { valor: PreferenciaTema; nombre: string }[] = [
-    { valor: 'light', nombre: 'Claro' }, { valor: 'dark', nombre: 'Oscuro' }, { valor: 'sistema', nombre: 'Sistema' }];
+    { valor: 'light', nombre: 'Claro' }, { valor: 'dark', nombre: 'Oscuro' }, { valor: 'sistema', nombre: 'Según el sistema' }];
 
   readonly username = computed(() => this.auth.access()?.nombreUsuario || this.auth.username() || 'Usuario');
   readonly roleName = computed(() => roleName(this.auth.access()?.rolCodigo, 'Cargando perfil'));
@@ -115,7 +123,13 @@ export class ShellPage {
   private readonly http = inject(HttpClient);
 
   constructor() {
-    this.inactividad.iniciar(() => this.cerrarPorInactividad());
+    // Una cuenta de pantalla (Vitrina) nunca recibe el aviso de inactividad; lo decide el backend (modo).
+    const modo = computed(() => { const acceso = this.auth.access(); return acceso ? acceso.modo ?? 'TRABAJADOR' : null; });
+    effect(() => {
+      const actual = modo();
+      if (actual === null) return;
+      untracked(() => actual === 'PANTALLA' ? this.inactividad.detener() : this.inactividad.iniciar(() => this.cerrarPorInactividad()));
+    });
     inject(DestroyRef).onDestroy(() => this.inactividad.detener());
     this.auth.loadAccess().subscribe({ error: () => { /* El interceptor gestiona 401. */ } });
     this.http.get<{ debeCambiarClave?: boolean }>('/api/v1/auth/perfil').subscribe({

@@ -33,16 +33,16 @@
         <button class="profile-menu-dismiss" type="button" aria-label="Cerrar opciones de mi cuenta" (click)="profileMenuOpen.set(false)"></button>
         <div class="profile-menu" id="profile-actions" role="group" aria-label="Opciones de mi cuenta">
           <button type="button" (click)="abrirPerfil()"><svg lucideUserRound [size]="17"></svg> Mi perfil</button>
-          <div class="apariencia" role="radiogroup" aria-label="Apariencia">
-            <span class="apariencia-titulo">Apariencia</span>
-            <div class="apariencia-opciones">
-              @for (a of apariencias; track a.valor) {
-                <button type="button" role="radio" [class.activa]="tema.preferencia() === a.valor" [attr.aria-checked]="tema.preferencia() === a.valor"
-                        (click)="tema.elegir(a.valor)" [title]="a.valor === 'sistema' ? 'Usar el modo de tu computadora o celular' : 'Modo ' + a.nombre.toLowerCase()">
-                  @if (a.valor === 'light') { <svg lucideSun [size]="15"></svg> } @else if (a.valor === 'dark') { <svg lucideMoon [size]="15"></svg> } @else { <svg lucideMonitor [size]="15"></svg> }
-                  {{ a.nombre }}</button>
-              }
-            </div>
+          <div class="apariencia" role="radiogroup" aria-labelledby="apariencia-titulo">
+            <span class="apariencia-titulo" id="apariencia-titulo">Apariencia</span>
+            @for (a of apariencias; track a.valor) {
+              <button type="button" role="radio" class="apariencia-opcion" [class.activa]="tema.preferencia() === a.valor"
+                      [attr.aria-checked]="tema.preferencia() === a.valor" (click)="tema.elegir(a.valor)">
+                @if (a.valor === 'light') { <svg lucideSun [size]="17"></svg> } @else if (a.valor === 'dark') { <svg lucideMoon [size]="17"></svg> } @else { <svg lucideMonitor [size]="17"></svg> }
+                <span>{{ a.nombre }}</span>
+                @if (tema.preferencia() === a.valor) { <svg lucideCheck [size]="16" class="apariencia-check"></svg> }
+              </button>
+            }
           </div>
           <button type="button" class="danger" (click)="salir()" [disabled]="logoutBusy()">
             <svg lucideLogOut [size]="17"></svg> {{ logoutBusy() ? 'Saliendo…' : 'Cerrar sesión' }}

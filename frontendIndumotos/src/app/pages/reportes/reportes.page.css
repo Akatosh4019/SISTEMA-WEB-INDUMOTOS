@@ -38,7 +38,7 @@
 .ranking { display: grid; gap: var(--im-space-2); margin: 0; padding: 0; list-style: none; }
 .ranking li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: var(--im-space-3); padding: var(--im-space-2) var(--im-space-3); border: 1px solid var(--im-border); border-radius: var(--im-radius-md); }
 .pos { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--im-navy-50); color: var(--im-navy-700); font-size: var(--im-text-xs); font-weight: 800; }
-.ranking li:first-child .pos { background: var(--im-navy-700); color: var(--im-yellow-500); }
+.ranking li:first-child .pos { background: var(--im-fill-primary); color: var(--im-yellow-500); }
 .qty { display: grid; justify-items: end; font-size: var(--im-text-lg); font-weight: 800; color: var(--im-ink); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .qty small { font-size: 11px; font-weight: 600; color: var(--im-text-subtle); }
 

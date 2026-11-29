@@ -167,12 +167,12 @@ nav a:focus-visible { outline: 2px solid var(--im-yellow-500); outline-offset: 1
 .password-notice button:hover { filter: brightness(1.05); }
 
 /* Apariencia (claro, oscuro o según el sistema) en el menú de la cuenta. */
-.apariencia { display: grid; gap: 6px; padding: 8px 10px 10px; margin: 2px 0; border-top: 1px solid var(--im-border); border-bottom: 1px solid var(--im-border); }
-.apariencia-titulo { font-size: var(--im-text-xs); font-weight: 700; color: var(--im-text-muted); }
-.apariencia-opciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; border-radius: var(--im-radius-sm); background: var(--im-navy-50); }
-.profile-menu .apariencia-opciones button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: auto; padding: 6px 4px; border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--im-text-muted); }
-.profile-menu .apariencia-opciones button.activa { background: var(--im-card); color: var(--im-navy-700); box-shadow: var(--im-shadow-sm); }
-.profile-menu .apariencia-opciones button.activa svg { color: var(--im-navy-700); }
+.apariencia { display: grid; gap: 2px; padding: 6px 0; margin: 2px 0; border-top: 1px solid var(--im-border); border-bottom: 1px solid var(--im-border); }
+.apariencia-titulo { padding: 4px var(--im-space-3) 2px; font-size: var(--im-text-xs); font-weight: 700; color: var(--im-text-muted); }
+.profile-menu .apariencia-opcion { min-height: 36px; font-weight: 500; }
+.profile-menu .apariencia-opcion.activa { font-weight: 700; }
+.profile-menu .apariencia-opcion.activa svg { color: var(--im-navy-700); }
+.profile-menu .apariencia-opcion .apariencia-check { margin-left: auto; }
 /* Aviso de cierre por inactividad. */
 .aviso-inactividad { margin: 0; line-height: 1.55; color: var(--im-text-secondary); }
 .aviso-inactividad strong { color: var(--im-danger); font-variant-numeric: tabular-nums; }

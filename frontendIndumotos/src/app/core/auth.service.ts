@@ -7,6 +7,8 @@ export interface AccessProfile {
   nombreUsuario: string;
   rolCodigo: string;
   permisos: { codigo: string; permitido: boolean }[];
+  /** Lo decide el backend: PANTALLA (Vitrina, sin aviso de inactividad) o TRABAJADOR. */
+  modo?: 'PANTALLA' | 'TRABAJADOR';
 }
 
 interface LoginResponse {
