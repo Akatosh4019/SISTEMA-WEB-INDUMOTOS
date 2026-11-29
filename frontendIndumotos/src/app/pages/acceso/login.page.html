@@ -55,11 +55,7 @@
         <small id="errorClave" class="field-error" role="alert">{{ errorClave() }}</small>
         <small id="avisoMayusculas" class="caps-warning" role="status">@if (mayusculas()) { <svg lucideTriangleAlert [size]="14"></svg> Bloq Mayús está activado. }</small>
 
-        <!-- Opciones bajo la contraseña, como en un acceso estándar: recordar a la izquierda, recuperar a la derecha. -->
-        <div class="opciones">
-          <label class="remember"><input type="checkbox" name="recordar" [(ngModel)]="recordar" /> Recordar mi usuario</label>
-          <button type="button" class="link-button" (click)="ayudaClave.set(true)" [attr.aria-expanded]="ayudaClave()" aria-controls="ayudaClave">¿Olvidaste tu contraseña?</button>
-        </div>
+        <label class="remember"><input type="checkbox" name="recordar" [(ngModel)]="recordar" /> Recordar mi usuario en este equipo</label>
 
         @if (error()) { <p class="form-error" role="alert"><svg lucideTriangleAlert [size]="17"></svg> {{ error() }}</p> }
 
@@ -68,6 +64,9 @@
           @if (busy()) { <svg lucideLoaderCircle [size]="20" class="spin"></svg> }
           @else { <svg lucideArrowRight [size]="20"></svg> }
         </button>
+
+        <!-- Acción secundaria debajo del botón principal, centrada, como en un acceso estándar. -->
+        <button type="button" class="link-button olvido" (click)="ayudaClave.set(true)" [attr.aria-expanded]="ayudaClave()" aria-controls="ayudaClave">¿Olvidaste tu contraseña?</button>
       </form>
       }
 
