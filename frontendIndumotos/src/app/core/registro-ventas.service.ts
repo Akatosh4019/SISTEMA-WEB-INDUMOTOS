@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+export interface AdjuntoVenta {id:number;nombre:string;tipo:string;tamano:number;}
 export interface DatosVenta {
   gar:string; observacion:string; estadoComprobante:string; comprobanteActual:string;
   fecha:string; cliente:string; precio:number|null; formaPago:string; detalle:string;
@@ -13,5 +14,12 @@ export interface EntradaVenta {claveGuardado:string;motocicletaId:number;solicit
 export class RegistroVentasService {
   private readonly http=inject(HttpClient);private readonly base='/api/v1/comercial/ventas';
   listar(buscar='',desde='',hasta='',pagina=0){return this.http.get<PaginaVentas>(this.base,{params:{buscar,desde,hasta,pagina}});}
-  guardar(id:number|null,entrada:EntradaVenta){return id?this.http.put<RegistroVenta>(`${this.base}/${id}`,entrada):this.http.post<RegistroVenta>(this.base,entrada);}
+  adjuntos(id:number){return this.http.get<AdjuntoVenta[]>(`${this.base}/${id}/adjuntos`);}
+  archivo(registro:number,id:number){return this.http.get(`${this.base}/${registro}/adjuntos/${id}`,{responseType:'blob'});}
+  guardar(id:number|null,entrada:EntradaVenta,archivos:File[]=[],conservar:number[]=[]){
+    const body=new FormData();body.append('entrada',new Blob([JSON.stringify(entrada)],{type:'application/json'}));
+    body.append('conservar',new Blob([JSON.stringify(conservar)],{type:'application/json'}));
+    archivos.forEach(f=>body.append('archivos',f,f.name));
+    return id?this.http.put<RegistroVenta>(`${this.base}/${id}`,body):this.http.post<RegistroVenta>(this.base,body);
+  }
 }

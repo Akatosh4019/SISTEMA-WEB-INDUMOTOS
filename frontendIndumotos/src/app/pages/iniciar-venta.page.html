@@ -4,7 +4,7 @@
 @if(moto();as m){
 <section class="panel" id="formulario-venta">
  <div class="section-head"><div><span class="eyebrow">{{registroId?'REGISTRO #'+registroId:'NUEVO REGISTRO'}}</span><h2>{{m.marca}} {{m.modelo}} · {{m.color}}</h2></div><span class="badge" [class.available]="m.puedeSolicitar">{{nombre(m.disponibilidad)}}</span></div>
- <p class="hint">Los campos con <span class="required">*</span> son obligatorios. Observación, comprobante actual, regalos y detalle son opcionales.</p>
+ <p class="hint">Los campos con <span class="required">*</span> son obligatorios. El comprobante actual y los archivos de respaldo son opcionales.</p>
  <form (ngSubmit)="guardar()" novalidate>
  <fieldset [disabled]="guardando()"><legend>1. Datos de la motocicleta</legend>
   <p class="hint">Se completan desde el inventario. Para corregir la identificación, reporta la diferencia en Inventario.</p>
@@ -20,7 +20,7 @@
  </fieldset>
  <fieldset [disabled]="guardando()"><legend>2. Cliente y venta</legend><div class="venta-grid">
   <label>Fecha de venta <span class="required">*</span><input type="date" name="fecha" [(ngModel)]="form.fecha" [readonly]="ventaConfirmada" required><small>Se propone la fecha de hoy, en hora de Perú.</small></label>
-  <label class="span-2">Cliente <span class="required">*</span><input name="cliente" [(ngModel)]="form.cliente" required maxlength="180" autocomplete="off" placeholder="Nombre completo o razón social"></label>
+  <label class="span-2">Cliente <span class="required">*</span><input name="cliente" [(ngModel)]="form.cliente" required maxlength="180" autocomplete="off" placeholder="Nombre completo"></label>
   <label>Teléfono <span class="required">*</span><input type="tel" name="telefono" [(ngModel)]="form.telefono" required maxlength="30" autocomplete="off" placeholder="Teléfono del cliente"></label>
   <app-opcion-buscable name="vendedor" label="Vendedor *" [options]="vendedores" [(ngModel)]="form.vendedor" required></app-opcion-buscable>
   <label>Precio de venta (S/) <span class="required">*</span><input type="number" name="precio" [(ngModel)]="form.precio" [readonly]="ventaConfirmada" min="0.01" step="0.01" required placeholder="0.00"></label>
@@ -34,16 +34,26 @@
   <app-opcion-buscable name="estadoMoto" label="Estado de la moto / entrega *" [options]="estadosMoto" [allowCustom]="false" [(ngModel)]="form.estadoMoto" required></app-opcion-buscable>
   <app-opcion-buscable name="estadoTramite" label="Estado de trámite *" [options]="estadosTramite" [allowCustom]="false" [(ngModel)]="form.estadoTramite" required></app-opcion-buscable>
  </div><p class="hint">Los estados del comprobante, la entrega y el trámite se registran por separado. No cambian la preparación de la moto.</p></fieldset>
- <fieldset [disabled]="guardando()"><legend>4. Información adicional <small>Opcional</small></legend><div class="venta-grid">
-  <label>Observación<textarea name="observacion" [(ngModel)]="form.observacion" maxlength="1000" placeholder="Anotaciones del registro"></textarea></label>
-  <label>Regalos<textarea name="regalos" [(ngModel)]="form.regalos" maxlength="500" placeholder="Solo si corresponde"></textarea></label>
-  <label>Detalle<textarea name="detalle" [(ngModel)]="form.detalle" maxlength="1000" placeholder="Detalle de pagos u otra información"></textarea></label>
- </div></fieldset>
+ <fieldset class="adjuntos-section" [disabled]="guardando()||cargandoAdjuntos()"><legend><span>4. Comprobantes y archivos</span><small>Opcional</small></legend>
+  <div class="adjuntos-intro"><div><h3>Respalda el pago de esta venta</h3><p class="hint">Adjunta el comprobante, capturas de transferencia o fotos del pago. Se guardarán con este registro.</p></div><span class="adjuntos-count">{{adjuntos().length}} / 4 archivos</span></div>
+  <input #archivoInput class="sr-only" type="file" accept="image/jpeg,image/png,application/pdf" multiple (change)="elegirArchivos($event)">
+  <div class="upload-zone" [class.dragging]="arrastrando()" [class.full]="adjuntos().length===4" (dragover)="$event.preventDefault();arrastrando.set(true)" (dragleave)="arrastrando.set(false)" (drop)="soltarArchivos($event)">
+   <span class="upload-symbol" aria-hidden="true">↥</span><strong>{{adjuntos().length===4?'Ya tienes los 4 archivos':'Arrastra tus archivos aquí'}}</strong><p>JPG, PNG o PDF · Máximo 5 MB por archivo</p><button class="secondary" type="button" (click)="archivoInput.click()" [disabled]="adjuntos().length>=4||guardando()||cargandoAdjuntos()">＋ Elegir archivos</button>
+  </div>
+  @if(cargandoAdjuntos()){<p class="hint" role="status">Consultando los archivos guardados…</p>}
+  @if(adjuntos().length){<div class="adjuntos-grid">@for(a of adjuntos();track a;let i=$index){<article class="adjunto-card">
+   <button type="button" class="adjunto-preview" (click)="descargarAdjunto(i)" [disabled]="!a.url" [attr.aria-label]="'Descargar '+a.nombre">
+    @if(a.tipo.startsWith('image/')&&a.url){<img [src]="a.url" [alt]="a.nombre">}@else{<span class="pdf-icon" aria-hidden="true">{{a.tipo==='application/pdf'?'PDF':'FOTO'}}</span>}
+   </button><div class="adjunto-info"><strong [title]="a.nombre">{{a.nombre}}</strong><small>{{tamanoArchivo(a.tamano)}} · {{a.id?'Guardado':'Listo para guardar'}}</small></div>
+   <button class="quitar-adjunto" type="button" (click)="quitarAdjunto(i)" [attr.aria-label]="'Quitar '+a.nombre" title="Quitar archivo">✕</button>
+  </article>}</div>}
+ </fieldset>
+ @if(errorAdjuntos()){<p class="error" role="alert">{{errorAdjuntos()}}</p>@if(cargandoAdjuntos()&&registroId){<button type="button" class="secondary" (click)="reintentarAdjuntos()">Reintentar carga de archivos</button>}}
  @if(form.estadoComprobante==='FINALIZADO'&&!ventaConfirmada){<div class="notice"><label class="check"><input type="checkbox" name="pagoVerificado" [(ngModel)]="pagoVerificado">Confirmo que verifiqué el pago y el comprobante vigente fuera del sistema.</label><p>Al finalizar, se registrará la venta y la moto dejará de ofrecerse como disponible. Puede permanecer en almacén o estar en la tienda autorizada, sin tránsito, bloqueos ni diferencias pendientes. Su ubicación y preparación se conservan.</p></div>}
  @else if(ventaConfirmada){<p class="notice">Esta venta ya está confirmada. Puedes actualizar los datos de seguimiento; los datos del comprobante y del pago se conservan.</p>}
  @else{<p class="notice">Guardar un registro en proceso no confirma un pago ni cambia la moto a vendida.</p>}
  @if(error()){<p class="error" role="alert">{{error()}}</p>}
- <div class="actions"><button class="primary" type="submit" [disabled]="guardando()||cargando()">{{guardando()?'Guardando…':registroId?'Guardar cambios':form.estadoComprobante==='FINALIZADO'?'Guardar venta confirmada':'Guardar registro'}}</button></div>
+ <div class="actions"><button class="primary" type="submit" [disabled]="guardando()||cargando()||cargandoAdjuntos()">{{guardando()?'Guardando…':registroId?'Guardar cambios':form.estadoComprobante==='FINALIZADO'?'Guardar venta confirmada':'Guardar registro'}}</button></div>
  </form>
 </section>
 }@else if(!cargando()){<section class="panel"><h2>Selecciona una motocicleta para registrar la venta</h2><p>Abre Buscar motos, verifica la unidad y pulsa Iniciar venta desde su detalle.</p><a class="button primary" routerLink="/app/buscar-motos">Buscar motos</a></section>}

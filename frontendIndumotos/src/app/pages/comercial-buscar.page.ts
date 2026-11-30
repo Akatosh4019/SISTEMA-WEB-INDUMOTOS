@@ -1,3 +1,4 @@
+import { forkJoin, map, of, switchMap } from 'rxjs';
 import { FotoMotoComponent } from '../shared/foto-moto.component';
 import { OpcionBuscableComponent } from '../shared/opcion-buscable.component';
 import { FocusDialogDirective } from '../core/focus-dialog.directive';
@@ -9,30 +10,52 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../core/auth.service';
 import { apiError } from '../core/api-error';
 import { ComercialService, MotoComercial, OpcionComercial, PaginaComercial, datosMoto, nombreEstado } from '../core/comercial.service';
-@Component({selector:'app-comercial-buscar',imports:[FotoMotoComponent,OpcionBuscableComponent,FormsModule,RouterLink,DatePipe,FocusDialogDirective],templateUrl:'./comercial-buscar.page.html',styleUrl:'./comercial.page.css'})
+@Component({selector:'app-comercial-buscar',imports:[FotoMotoComponent,OpcionBuscableComponent,FormsModule,RouterLink,DatePipe,FocusDialogDirective],templateUrl:'./comercial-buscar.page.html',styleUrls:['./comercial.page.css','./comercial-buscar.page.css']})
 export class ComercialBuscarPage {
  readonly api=inject(ComercialService);readonly auth=inject(AuthService);private readonly destroy=inject(DestroyRef);
  readonly opciones=signal<OpcionComercial[]>([]);readonly resultado=signal<PaginaComercial<MotoComercial>|null>(null);
  readonly seleccion=signal<MotoComercial|null>(null);readonly solicitando=signal(false);readonly busy=signal(false);readonly enviando=signal(false);
- readonly error=signal('');readonly errorDetalle=signal('');readonly aviso=signal('');readonly actualizado=signal<Date|null>(null);
+ readonly orientacion=signal('');readonly error=signal('');readonly errorDetalle=signal('');readonly aviso=signal('');readonly actualizado=signal<Date|null>(null);
  readonly nombre=nombreEstado;readonly texto=datosMoto;
  private version=0;private readonly route=inject(ActivatedRoute);solicitudOrigen:number|null=null;
  readonly filtrosAbiertos=signal(false);readonly ubicaciones=signal<{id:number;nombre:string}[]>([]);
  filtros: {marca:string;modelo:string;color:string;chasis:string;ubicacionId?:string}={marca:'',modelo:'',color:'',chasis:'',ubicacionId:''};requiereArmado=false;observacion='';
  constructor(){this.api.ubicaciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.ubicaciones.set(v),error:e=>this.error.set(apiError(e))});this.api.opciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.opciones.set(v),error:e=>this.error.set(apiError(e))});
- this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(q=>{if(!q.get('chasis'))return;this.filtros={marca:q.get('marca')||'',modelo:q.get('modelo')||'',color:q.get('color')||'',chasis:q.get('chasis')||'',ubicacionId:''};const id=Number(q.get('solicitud'));this.solicitudOrigen=Number.isSafeInteger(id)&&id>0?id:null;this.buscar();});}
+ this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(q=>{if(!q.get('chasis')){this.buscar();return;}this.filtros={marca:q.get('marca')||'',modelo:q.get('modelo')||'',color:q.get('color')||'',chasis:q.get('chasis')||'',ubicacionId:''};const id=Number(q.get('solicitud'));this.solicitudOrigen=Number.isSafeInteger(id)&&id>0?id:null;this.buscar();});}
 
+ estadoVisible(m:MotoComercial){
+  if(m.disponibilidad!=='DISPONIBLE')return nombreEstado(m.disponibilidad);
+  return ({EN_CAJA:'En almacén',EN_ESPERA:'En espera',EN_ENSAMBLAJE:'Armando'} as Record<string,string>)[m.preparacion]||'Disponible';
+ }
+ condicion(m:MotoComercial){return ({EN_CAJA:'En caja',ARMADA:'Armada',EN_ESPERA:'En espera',EN_ENSAMBLAJE:'Armando',SIN_CONFIRMAR:'Por confirmar'} as Record<string,string>)[m.preparacion]||'Por confirmar';}
+ resumenEstado(m:MotoComercial){
+  if(m.disponibilidad==='VENDIDA')return 'Tiene una venta confirmada. Consulta su ubicación y avance de ensamblaje.';
+  if(m.disponibilidad!=='DISPONIBLE')return 'Esta unidad no está disponible para una nueva venta.';
+  return ({EN_CAJA:'En caja y disponible para venta. Necesita ensamblaje antes de entregarla armada.',ARMADA:'Armada y disponible para venta.',EN_ESPERA:'El pedido de ensamblaje está en espera.',EN_ENSAMBLAJE:'Se está realizando el ensamblaje de esta moto.'} as Record<string,string>)[m.preparacion]||'Disponible para venta. Falta confirmar si está en caja o armada.';
+ }
+ muestraBloqueo(m:MotoComercial){return !['DISPONIBLE','VENDIDA'].includes(m.disponibilidad)&&!!m.motivo&&m.motivo!=='Sin bloqueo registrado';}
+
+ inventarioCompleto(){return !Object.values(this.filtros).some(v=>v.trim());}
  cambiarMarca(valor:string){if(valor===this.filtros.marca)return;this.filtros.marca=valor;this.filtros.modelo='';this.filtros.color='';this.cambio();}
  cambiarModelo(valor:string){if(valor===this.filtros.modelo)return;this.filtros.modelo=valor;this.filtros.color='';this.cambio();}
  marcas(){return [...new Set(this.opciones().map(o=>o.marca))];}
  modelos(){return [...new Set(this.opciones().filter(o=>!this.filtros.marca || o.marca===this.filtros.marca).map(o=>o.modelo))];}
  colores(){return [...new Set(this.opciones().filter(o=>(!this.filtros.marca||o.marca===this.filtros.marca)&&(!this.filtros.modelo||o.modelo===this.filtros.modelo)).map(o=>o.color))];}
- cambio(){this.version++;this.resultado.set(null);this.error.set('');this.aviso.set('');}
- buscar(pagina=0){if(this.busy())return;this.error.set('');if(!Object.values(this.filtros).some(v=>v.trim())){this.error.set('Selecciona marca, modelo o color, o escribe el chasis.');return;}
+ cambio(){this.version++;this.resultado.set(null);this.error.set('');this.orientacion.set('');this.aviso.set('');}
+ buscar(pagina=0){if(this.busy())return;this.error.set('');this.orientacion.set('');
  if(this.filtros.chasis.trim() && this.filtros.chasis.trim().length<4){this.error.set('Escribe el chasis completo o sus últimos cuatro caracteres.');return;}
  this.busy.set(true);const version=++this.version;const filtros=Object.fromEntries(Object.entries(this.filtros).map(([k,v])=>[k,v.trim()])) as typeof this.filtros;
- this.api.buscar(filtros,pagina).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{if(version!==this.version){this.busy.set(false);return;}this.resultado.set(v);this.actualizado.set(new Date());this.busy.set(false);},error:e=>{this.resultado.set(null);this.error.set(apiError(e));this.busy.set(false);}});}
- limpiar(){this.filtros={marca:'',modelo:'',color:'',chasis:'',ubicacionId:''};this.cambio();}
+ this.api.buscar(filtros,pagina).pipe(switchMap(primera=>{
+  if(Object.values(filtros).some(v=>v.trim())||primera.totalElementos<=primera.items.length)return of(primera);
+  const paginas=Math.ceil(primera.totalElementos/10);
+  return forkJoin(Array.from({length:paginas-1},(_,i)=>this.api.buscar(filtros,i+1))).pipe(map(resto=>({...primera,pagina:0,items:[...primera.items,...resto.flatMap(p=>p.items)]})));
+ }),takeUntilDestroyed(this.destroy)).subscribe({next:v=>{if(version!==this.version){this.busy.set(false);return;}this.resultado.set(v);this.actualizado.set(new Date());this.busy.set(false);},error:e=>{this.resultado.set(null);
+ const mensaje=apiError(e);
+ if(e.status===400&&!Object.values(filtros).some(v=>v.trim())&&mensaje==='Selecciona un filtro o escribe el chasis para buscar.'){
+  this.orientacion.set('Puedes buscar por chasis o utilizar los filtros para encontrar una moto.');
+ }else this.error.set(mensaje);
+ this.busy.set(false);}});}
+ limpiar(){this.filtros={marca:'',modelo:'',color:'',chasis:'',ubicacionId:''};this.cambio();this.buscar();}
  abrir(m:MotoComercial,solicitar=false){this.seleccion.set(m);this.solicitando.set(solicitar);this.errorDetalle.set('');this.requiereArmado=false;this.observacion='';}
  @HostListener('document:keydown.escape') cerrar(){if(!this.enviando())this.seleccion.set(null);}
  async copiarValor(valor:string,campo:string){try{await navigator.clipboard.writeText(valor);this.aviso.set(campo+' copiado.');setTimeout(()=>this.aviso.set(''),4500);}catch{this.errorDetalle.set('No se pudo copiar. Puedes seleccionar el valor.');}}
