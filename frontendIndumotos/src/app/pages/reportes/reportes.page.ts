@@ -1,12 +1,20 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
-  LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucidePackage, LucideStore,
-  LucideTable2, LucideTrendingUp, LucideWarehouse
+  LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucideFileDown, LucideGauge,
+  LucidePackage, LucideStore, LucideTable2, LucideTrendingUp
 } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
+import { AuthService } from '../../core/auth.service';
+import { InformeEncabezadoComponent, imprimirInforme } from './informe-pdf';
+import { RotacionStockComponent } from './rotacion-stock.component';
 
 export type Periodo = 'SEMANA' | 'MES' | 'ANIO';
+/** Pestañas de Reportes; la elegida queda en la dirección (?vista=rotacion). */
+export type VistaReporte = 'ventas' | 'rotacion';
 export interface ModeloVendido { marca: string; modelo: string; cantidad: number; importe: number; }
 export interface TiendaVentas { tienda: string; cantidad: number; importe: number; }
 export interface Punto { fecha: string; cantidad: number; }
@@ -36,16 +44,28 @@ export function topeEje(maximo: number): number {
   return [1, 2, 4, 6, 8, 10].map(f => f * base).find(v => v >= maximo) ?? maximo;
 }
 
-/** Análisis → Reportes: ventas por periodo, por tienda y por modelo, y stock actual. */
+/** Análisis → Reportes: pestaña Ventas (periodo, tienda y modelo) y pestaña Rotación y stock. */
 @Component({
   selector: 'app-reportes-page',
-  imports: [LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucidePackage, LucideStore,
-    LucideTable2, LucideTrendingUp, LucideWarehouse],
+  imports: [RouterLink, LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucideFileDown,
+    LucideGauge, LucidePackage, LucideStore, LucideTable2, LucideTrendingUp, InformeEncabezadoComponent, RotacionStockComponent],
   templateUrl: './reportes.page.html',
   styleUrl: './reportes.page.css'
 })
 export class ReportesPage {
   private readonly http = inject(HttpClient);
+  private readonly documento = inject(DOCUMENT);
+  private readonly auth = inject(AuthService);
+  readonly usuario = computed(() => this.auth.access()?.nombreUsuario ?? null);
+  /** Fecha y hora en que se generó el PDF (se fija al pulsar "Exportar PDF"). */
+  readonly generado = signal('');
+
+  readonly vista = signal<VistaReporte>('ventas');
+  private readonly rotacion = viewChild(RotacionStockComponent);
+  readonly tituloInforme = computed(() => this.vista() === 'rotacion' ? 'Rotación y stock mínimo' : 'Reporte de ventas');
+  readonly puedeExportar = computed(() => this.vista() === 'rotacion'
+    ? !!this.rotacion()?.reporte() && !this.rotacion()?.cargando()
+    : !!this.reporte() && !this.cargando());
 
   readonly periodos = PERIODOS;
   readonly ancho = signal(LIENZO.ancho);
@@ -89,7 +109,11 @@ export class ReportesPage {
     : new ResizeObserver(([e]) => this.ancho.set(Math.max(280, Math.round(e.contentRect.width))));
 
   constructor() {
-    this.cargar();
+    // Las ventas se piden solo al abrir su pestaña (y una vez); la rotación las pide su propio componente.
+    inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      this.vista.set(params.get('vista') === 'rotacion' ? 'rotacion' : 'ventas');
+      if (this.vista() === 'ventas' && !this.reporte() && !this.cargando()) this.cargar();
+    });
     effect(onCleanup => {
       const el = this.grafico()?.nativeElement;
       if (!el || !this.observador) return;
@@ -108,6 +132,28 @@ export class ReportesPage {
       next: r => { if (consulta === this.consulta) { this.reporte.set(r); this.cargando.set(false); } },
       error: e => { if (consulta === this.consulta) { this.error.set(apiError(e)); this.cargando.set(false); } }
     });
+  }
+
+  /** "Ventas de los últimos 30 días · del 30/10/2026 al 28/11/2026" para el encabezado del PDF. */
+  detalleInforme(): string {
+    if (this.vista() === 'rotacion') return this.rotacion()?.detalleInforme() ?? '';
+    const r = this.reporte(); if (!r) return '';
+    const nombre = PERIODOS.find(p => p.codigo === r.periodo)?.nombre ?? '';
+    return `Ventas de los últimos ${nombre} · del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)}`;
+  }
+
+  /** Abre "Guardar como PDF" del navegador con el diseño de informe. */
+  exportarPdf(): void {
+    if (!this.puedeExportar()) return;
+    const rotacion = this.vista() === 'rotacion' ? this.rotacion() : undefined;
+    const hasta = rotacion ? rotacion.reporte()!.hasta : this.reporte()!.hasta;
+    this.generado.set(new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeStyle: 'short' }).format(new Date()));
+    this.activa.set(null);
+    // El PDF lleva todos los modelos, no solo la página de 10 que se ve en pantalla.
+    rotacion?.mostrarTodo.set(true);
+    const nombre = rotacion ? `Rotacion y stock Indumotos ${hasta}` : `Reporte de ventas Indumotos ${hasta}`;
+    // Espera un ciclo para que el encabezado y las filas estén dibujados antes de imprimir.
+    setTimeout(() => imprimirInforme(this.documento, nombre, () => rotacion?.mostrarTodo.set(false)));
   }
 
   soles(v: number): string { return SOLES.format(v ?? 0); }

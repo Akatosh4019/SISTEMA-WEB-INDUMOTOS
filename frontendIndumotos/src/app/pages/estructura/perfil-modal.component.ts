@@ -10,7 +10,7 @@ import {
 import { apiError } from '../../core/api-error';
 import { reglasDeComposicion } from '../../core/clave';
 import { AuthService } from '../../core/auth.service';
-import { documentoEnmascarado, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
+import { documentoCompleto, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
 
 interface Perfil {
   nombreCompleto: string;
@@ -86,7 +86,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
 
   readonly reglas = computed(() => perfilDeRol(this.perfil()?.rolCodigo, this.perfil()?.tiendaNombre ?? null));
   readonly iniciales = computed(() => iniciales(this.perfil()?.nombreCompleto, this.perfil()?.nombreUsuario));
-  readonly documento = computed(() => documentoEnmascarado(this.perfil()?.documento));
+  readonly documento = computed(() => documentoCompleto(this.perfil()?.documento));
   readonly reglasClave = computed(() => {
     this.cambiosClave();
     return {

@@ -3,18 +3,18 @@
     <div class="brand-lockup"><app-logo class="brand-logo" /></div>
 
     <div class="brand-story">
-      <span class="eyebrow">Operación de inventario</span>
-      <h1>El control empieza<br>con <span class="hl">cada unidad.</span></h1>
-      <p>Registra y consulta la información de motocicletas desde un solo espacio de trabajo.</p>
+      <span class="eyebrow">Sistema de gestión</span>
+      <h1>Cada moto,<br><span class="hl">bajo control.</span></h1>
+      <p>Desde que llega al almacén hasta que se vende: registra, ubica y sigue cada motocicleta en un solo lugar.</p>
 
       <ul class="features">
-        <li><span><svg lucideTruck [size]="18"></svg></span> Llegadas y guías de remisión</li>
-        <li><span><svg lucidePackageCheck [size]="18"></svg></span> Fichas e inventario por chasis</li>
-        <li><span><svg lucideShieldCheck [size]="18"></svg></span> Acceso por roles y permisos</li>
+        <li><span><svg lucideTruck [size]="18"></svg></span> Llegadas, guías y fichas por chasis</li>
+        <li><span><svg lucidePackageCheck [size]="18"></svg></span> Inventario y traslados entre sedes</li>
+        <li><span><svg lucideChartColumn [size]="18"></svg></span> Ventas y reportes de rotación</li>
       </ul>
     </div>
 
-    <div class="brand-footer"><span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i></span> Gestión interna · Acceso para personal autorizado</div>
+    <div class="brand-footer"><span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i></span><span>Uso interno · Solo personal autorizado</span></div>
   </section>
 
   <section class="form-panel">
@@ -39,10 +39,7 @@
         </div>
         <small id="errorUsuario" class="field-error" role="alert">{{ errorUsuario() }}</small>
 
-        <div class="label-row">
-          <label for="clave">Contraseña</label>
-          <button type="button" class="link-button" (click)="ayudaClave.set(!ayudaClave())" [attr.aria-expanded]="ayudaClave()" aria-controls="ayudaClave">¿Olvidaste tu contraseña?</button>
-        </div>
+        <label for="clave">Contraseña</label>
         <div class="field" [class.invalid]="!!errorClave()">
           <svg lucideKeyRound [size]="18" class="field-icon"></svg>
           <input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" autocomplete="current-password"
@@ -63,15 +60,18 @@
         @if (error()) { <p class="form-error" role="alert"><svg lucideTriangleAlert [size]="17"></svg> {{ error() }}</p> }
 
         <button class="primary-button" type="submit" [disabled]="busy()">
-          <span>{{ busy() ? 'Ingresando…' : 'Ingresar al sistema' }}</span>
+          <span>{{ busy() ? 'Iniciando sesión…' : 'Iniciar sesión' }}</span>
           @if (busy()) { <svg lucideLoaderCircle [size]="20" class="spin"></svg> }
           @else { <svg lucideArrowRight [size]="20"></svg> }
         </button>
+
+        <!-- Acción secundaria debajo del botón principal, centrada, como en un acceso estándar. -->
+        <button type="button" class="link-button olvido" (click)="ayudaClave.set(true)" [attr.aria-expanded]="ayudaClave()" aria-controls="ayudaClave">¿Olvidaste tu contraseña?</button>
       </form>
       }
 
       <p class="help-text">¿Necesitas ayuda o no tienes una cuenta? Comunícate con Administración de Indumotos.</p>
     </div>
-    <div class="form-footer">© {{ anio }} Indumotos · Sistema de gestión · v{{ version }}</div>
+    <footer class="form-footer">© {{ anio }} Indumotos · Sistema de gestión · v{{ version }}</footer>
   </section>
 </main>

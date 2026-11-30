@@ -13,12 +13,13 @@ import {
   FiltrosMotos, MotoVenta, OpcionVenta, PaginaVentas, TAMANO_PAGINA, VentasApi, nombrePreparacion, paginasVisibles
 } from '../../core/ventas';
 import { FilterBarComponent, FilterChip } from '../../shared/filter-bar/filter-bar.component';
+import { OpcionBuscableComponent } from '../../shared/opcion-buscable.component';
 import { ModalComponent } from '../../shared/modal/modal.component';
 
 /** Ventas → Buscar motos: encontrar la unidad física y solicitarla a Facturación (no la reserva). */
 @Component({
   selector: 'app-buscar-motos-page',
-  imports: [FormsModule, RouterLink, FilterBarComponent, ModalComponent, LucideBike, LucideCheck, LucideChevronLeft,
+  imports: [OpcionBuscableComponent, FormsModule, RouterLink, FilterBarComponent, ModalComponent, LucideBike, LucideCheck, LucideChevronLeft,
     LucideChevronRight, LucideClipboardList, LucideInfo, LucideSearch, LucideSend],
   templateUrl: './buscar.page.html',
   styleUrl: './ventas.css'
