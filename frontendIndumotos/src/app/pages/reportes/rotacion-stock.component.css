@@ -30,8 +30,6 @@
 .falta { color: var(--im-danger); }
 .ok { color: var(--im-text-subtle); }
 
-.criterio { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--im-text-xs); color: var(--im-text-muted); line-height: 1.5; }
-.criterio svg { flex: none; margin-top: 2px; }
 
 .tienda { display: inline-flex; align-items: center; gap: 6px; color: var(--im-text-muted); }
 .tienda select { min-width: 190px; height: 34px; padding: 0 10px; border: 1px solid var(--im-border-strong); border-radius: var(--im-radius-md);

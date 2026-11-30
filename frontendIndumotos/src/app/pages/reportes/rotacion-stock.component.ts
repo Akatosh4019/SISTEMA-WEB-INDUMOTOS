@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LucideDownload, LucideGauge, LucideInfo, LucideStore, LucideTriangleAlert } from '@lucide/angular';
+import { LucideDownload, LucideGauge, LucideStore, LucideTriangleAlert } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
 import { Celda, descargarCsv } from '../../core/csv';
 import { POR_PAGINA as FILAS, PaginadorComponent, paginasVisibles } from '../../shared/paginador/paginador.component';
@@ -35,7 +35,7 @@ const DECIMAL = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
 /** Reportes → Rotación y stock mínimo: qué modelos se venden más, cuánto stock tienen y cuántos faltan. */
 @Component({
   selector: 'app-rotacion-stock',
-  imports: [FormsModule, PaginadorComponent, LucideDownload, LucideGauge, LucideInfo, LucideStore, LucideTriangleAlert],
+  imports: [FormsModule, PaginadorComponent, LucideDownload, LucideGauge, LucideStore, LucideTriangleAlert],
   templateUrl: './rotacion-stock.component.html',
   styleUrl: './rotacion-stock.component.css'
 })
@@ -119,7 +119,7 @@ export class RotacionStockComponent {
     const r = this.reporte(); if (!r) return;
     const filas: Celda[][] = [
       [`Rotación y stock mínimo · ${r.tienda ? r.tienda.nombre : 'Toda la empresa'} · ventas del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)} (${r.dias} días)`],
-      [r.criterio], [],
+      [],
       ['Marca', 'Modelo', 'Rotación', `Vendidas (${r.dias} días)`, 'Venta por mes', 'En tienda', 'En almacén', 'En camino',
         'Stock total', 'Mínimo sugerido', 'Faltan', 'Alerta', 'Falta en tiendas']
     ];
