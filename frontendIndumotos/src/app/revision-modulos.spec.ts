@@ -16,7 +16,9 @@ describe('Solicitudes en tabla', () => {
       { codigo: 'SOLICITUDES_CREAR', permitido: true }, { codigo: 'SOLICITUDES_ANULAR', permitido: true }] });
     const fixture = TestBed.createComponent(SolicitudesPage);
     fixture.detectChanges();
-    return { fixture, page: fixture.componentInstance, http: TestBed.inject(HttpTestingController) };
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/ensamblaje/reposiciones').flush([]);
+    return { fixture, page: fixture.componentInstance, http };
   }
   const pendiente = { id: 8, estado: 'PENDIENTE', solicitante: 'comercial', destinoId: 4, destinoNombre: 'Tienda Puruchuco',
     creadaEn: '2026-11-24T10:00:00Z', observacion: null, lineas: [{ id: 1, marca: 'Honda', modelo: 'CB 190R', color: 'Rojo', cantidad: 2 }] };

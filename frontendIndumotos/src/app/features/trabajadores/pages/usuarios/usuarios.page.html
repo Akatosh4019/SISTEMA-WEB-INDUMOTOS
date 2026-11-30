@@ -134,10 +134,10 @@
         <legend><span class="step">2</span> Contacto</legend>
         <div class="grid">
           <label class="im-field"><span><svg lucidePhone [size]="14"></svg> Teléfono</span>
-            <input class="im-input" id="telefonoNuevo" name="telefono" [(ngModel)]="form.telefono" maxlength="30" inputmode="tel" placeholder="987 654 321" [attr.aria-invalid]="!!err('telefono')" />
+            <input class="im-input" id="telefonoNuevo" name="telefono" [ngModel]="form.telefono" (ngModelChange)="form.telefono = formatearCelular($event)" maxlength="15" inputmode="tel" placeholder="987 654 321" [attr.aria-invalid]="!!err('telefono')" />
             @if (err('telefono'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
           <label class="im-field"><span><svg lucideMail [size]="14"></svg> Correo electrónico</span>
-            <input class="im-input" id="correoNuevo" name="correo" type="email" [(ngModel)]="form.correo" maxlength="160" placeholder="nombre@correo.com" autocomplete="off" [attr.aria-invalid]="!!err('correo')" />
+            <input class="im-input" id="correoNuevo" name="correo" type="email" [(ngModel)]="form.correo" maxlength="160" placeholder="nombre@correo.com (opcional)" autocomplete="off" [attr.aria-invalid]="!!err('correo')" />
             @if (err('correo'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
         </div>
         <small class="im-field-hint">Opcionales. Sirven para coordinar con el trabajador; no se usan para nada más.</small>
@@ -147,7 +147,8 @@
         <legend><span class="step">3</span> Acceso al sistema</legend>
         <div class="grid">
           <label class="im-field"><span>Nombre de usuario <span class="im-required" aria-hidden="true">*</span></span>
-            <input class="im-input" id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" autocomplete="off" [(ngModel)]="form.nombreUsuario" placeholder="Ej. jperez" [attr.aria-invalid]="!!err('nombreUsuario')" />
+            <input class="im-input" id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" autocomplete="off" [(ngModel)]="form.nombreUsuario" (blur)="comprobarUsuario()" placeholder="Ej. jperez" [attr.aria-invalid]="!!err('nombreUsuario')" />
+            @if (usuarioOcupado() === form.nombreUsuario.trim().toLowerCase()) { <small class="im-field-error">El nombre de usuario ya está en uso.</small> }
             @if (err('nombreUsuario'); as e) { <small class="im-field-error">{{ e }}</small> }
             @else { <small class="im-field-hint">Se sugiere con el DNI; puedes cambiarlo.</small> }</label>
           <label class="im-field"><span>Rol <span class="im-required" aria-hidden="true">*</span></span>
@@ -244,7 +245,7 @@
                   @for (t of tiposDocumento; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
                 </select></label>
               <label class="im-field"><span>Número de documento</span><input class="im-input" id="editarDocumento" name="editarDocumento" [(ngModel)]="datosForm.documento" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" /></label>
-              <label class="im-field"><span>Teléfono</span><input class="im-input" id="editarTelefono" name="editarTelefono" [(ngModel)]="datosForm.telefono" maxlength="16" inputmode="tel" placeholder="987 654 321" /></label>
+              <label class="im-field"><span>Teléfono</span><input class="im-input" id="editarTelefono" name="editarTelefono" [ngModel]="datosForm.telefono" (ngModelChange)="datosForm.telefono = formatearCelular($event)" maxlength="15" inputmode="tel" placeholder="987 654 321" /></label>
               <label class="im-field"><span>Correo electrónico</span><input class="im-input" id="editarCorreo" name="editarCorreo" type="email" email [(ngModel)]="datosForm.correo" maxlength="160" /></label>
             </div>
             <label class="im-field"><span>Usuario</span><input class="im-input" id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" />

@@ -1,0 +1,42 @@
+/* Buscar motos · situación de la unidad en el detalle. Solo tokens de src/tokens.css. */
+
+.moto-situation { margin: 28px 0 22px; }
+.moto-situation > h3 { margin: 0 0 14px; font-size: var(--im-text); }
+
+/* Resumen del estado: cada variante toma su color de estado del tema. */
+.state-summary {
+  --estado: var(--im-success); --estado-bg: var(--im-success-bg);
+  display: flex; align-items: flex-start; gap: var(--im-space-4); padding: 22px;
+  border: 1px solid var(--im-border); border-left: 4px solid var(--estado); border-radius: var(--im-radius-lg);
+  background: var(--estado-bg);
+}
+.state-box { --estado: var(--im-info); --estado-bg: var(--im-info-bg); }            /* en caja */
+.state-sold { --estado: var(--im-warning); --estado-bg: var(--im-warning-bg); }     /* vendida */
+.state-unavailable { --estado: var(--im-danger); --estado-bg: var(--im-danger-bg); }
+.state-icon {
+  display: grid; place-items: center; flex: 0 0 48px; width: 48px; height: 48px;
+  border-radius: var(--im-radius-md); color: var(--estado); background: color-mix(in srgb, var(--estado) 14%, transparent);
+}
+.state-icon svg { width: 29px; height: 29px; }
+.state-caption { font-size: 10px; font-weight: 750; letter-spacing: .13em; color: var(--im-text-muted); }
+.state-summary h4 { font-size: var(--im-text-xl); line-height: 1.2; margin: 5px 0 var(--im-space-2); font-weight: 750; }
+.state-summary p { margin: 0; max-width: 570px; font-size: 13px; line-height: 1.6; color: var(--im-ink); }
+
+.situation-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--im-space-3); margin-top: var(--im-space-3); }
+.situation-tile { display: flex; align-items: center; gap: var(--im-space-3); min-width: 0; padding: 17px; border: 1px solid var(--im-border); border-radius: var(--im-radius-md); }
+.situation-tile > div { display: grid; gap: 7px; min-width: 0; }
+.situation-tile span:not(.tile-icon) { font-size: 11px; color: var(--im-text-muted); }
+.situation-tile strong { font-size: var(--im-text-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.tile-icon { flex: 0 0 24px; color: var(--im-navy-700); }
+.tile-icon svg { display: block; width: 24px; height: 24px; }
+
+.state-reason { margin-top: var(--im-space-3); padding: 15px 18px; border-radius: var(--im-radius-md); background: var(--im-danger-bg); color: var(--im-danger); font-size: 13px; }
+.state-reason p { margin: 6px 0 0; line-height: 1.5; }
+
+@media (max-width: 600px) {
+  .state-summary { padding: 17px; gap: var(--im-space-3); }
+  .state-icon { flex-basis: 40px; width: 40px; height: 40px; }
+  .state-summary h4 { font-size: 21px; }
+  .situation-tiles { grid-template-columns: 1fr; }
+  .situation-tile { padding: 14px; }
+}

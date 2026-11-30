@@ -1,5 +1,4 @@
 <div class="reports-page">
-  <app-informe-encabezado [titulo]="tituloInforme()" [detalle]="detalleInforme()" [usuario]="usuario()" [generado]="generado()" />
   <header class="im-page-head">
     <div>
       <span class="im-eyebrow">Análisis</span>
@@ -14,11 +13,20 @@
           }
         </div>
       }
-      <button type="button" class="im-btn im-btn--primary im-btn--sm" (click)="exportarPdf()" [disabled]="!puedeExportar()"
-              title="Abre la ventana de impresión: elige «Guardar como PDF»">
-        <svg lucideFileDown [size]="15"></svg> Exportar PDF</button>
+      <div class="exportar" role="group" aria-label="Exportar la pestaña actual">
+        <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="exportar('xlsx')" [disabled]="!puedeExportar() || !!exportando()"
+                title="Descarga esta pestaña en Excel (.xlsx) con formato">
+          @if (exportando() === 'xlsx') { <svg lucideLoaderCircle [size]="15" class="girando"></svg> Generando… }
+          @else { <svg lucideFileSpreadsheet [size]="15"></svg> Exportar Excel }</button>
+        <button type="button" class="im-btn im-btn--primary im-btn--sm" (click)="exportar('pdf')" [disabled]="!puedeExportar() || !!exportando()"
+                title="Descarga esta pestaña en PDF, con el tema que estás usando">
+          @if (exportando() === 'pdf') { <svg lucideLoaderCircle [size]="15" class="girando"></svg> Generando… }
+          @else { <svg lucideFileDown [size]="15"></svg> Exportar PDF }</button>
+      </div>
     </div>
   </header>
+
+  @if (errorExportar()) { <p class="im-message im-message--error" role="alert">{{ errorExportar() }}</p> }
 
   <nav class="im-tabs" aria-label="Secciones de reportes">
     <a class="im-tab" routerLink="/app/reportes" [class.active]="vista() === 'ventas'" [attr.aria-current]="vista() === 'ventas' ? 'page' : null">
@@ -142,8 +150,30 @@
         </section>
       </div>
 
+      <!-- ===== Stock por sede ===== -->
+      <section class="im-panel">
+        <div class="im-panel-head">
+          <span class="im-panel-icon"><svg lucidePackage [size]="20"></svg></span>
+          <div><h2>Stock por sede</h2><p>Motos sin vender hoy en cada sede y las que van en camino hacia ella. No depende del periodo.</p></div>
+        </div>
+        @if (r.porSede?.length) {
+          <div class="im-table-wrap">
+            <table class="im-table">
+              <thead><tr><th>Sede</th><th>Tipo</th><th class="num">En la sede</th><th class="num">En camino hacia ella</th></tr></thead>
+              <tbody>
+                @for (s of r.porSede; track s.sede) {
+                  <tr><td><strong>{{ s.sede }}</strong></td><td>{{ tipoSede(s.tipo) }}</td><td class="num">{{ numero(s.enSede) }}</td><td class="num">{{ numero(s.llegando) }}</td></tr>
+                }
+              </tbody>
+              <tfoot><tr><th>Total</th><th></th><th class="num">{{ numero(totalSedes().enSede) }}</th><th class="num">{{ numero(totalSedes().llegando) }}</th></tr></tfoot>
+            </table>
+          </div>
+        } @else {
+          <div class="im-empty"><svg lucidePackage [size]="22"></svg><strong>Sin motos en stock</strong></div>
+        }
+      </section>
+
     </div>
   }
   }
-  <p class="informe-pie" aria-hidden="true">Documento de uso interno de Indumotos · Contiene información de ventas: no compartir fuera de Administración.</p>
 </div>

@@ -66,7 +66,10 @@ const ESTADOS: Record<string, string> = { PENDIENTE: 'Pendiente', EN_PREPARACION
         <section class="im-card"><div class="moto-head"><div><span class="eyebrow">SOLICITUD #{{s.id}}</span><h2>{{s.destinoNombre || 'Solicitud'}} <span class="im-badge">{{nombreEstado(s.estado)}}</span></h2><p class="muted">Solicitada por {{s.solicitante}}</p></div>
           <div class="actions">
             @if (access.can('SOLICITUDES_AVANZAR')) {
-              @if (s.estado === 'PENDIENTE') { <button type="button" class="im-btn" (click)="avanzar('EN_PREPARACION')">Iniciar preparación</button> }
+              @if (s.estado === 'PENDIENTE') {
+                @if (s.enviadaAlmacenEn) { <button type="button" class="im-btn" (click)="avanzar('EN_PREPARACION')">Iniciar preparación</button> }
+                @else { <span class="im-badge warn" title="Facturación revisa la reposición y la envía a Almacén">Esperando envío de Facturación</span> }
+              }
               @if (s.estado === 'EN_PREPARACION') { <button type="button" class="im-btn" (click)="avanzar('ATENDIDA')">Confirmar preparación</button> }
               @if (s.estado === 'PENDIENTE' || s.estado === 'EN_PREPARACION') { <button type="button" class="im-btn light" (click)="avanzar('RECHAZADA')">Rechazar</button> }
             }

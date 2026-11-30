@@ -36,7 +36,7 @@
               <td class="row-action"><button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="$event.stopPropagation(); abrirCaso(c)">Ver</button></td>
             </tr>
           } @empty {
-            <tr><td colspan="6" class="empty-cell"><div class="im-empty"><svg lucideScanSearch [size]="26"></svg><strong>No hay casos en este estado</strong><span>Cuando Facturación reporte una diferencia aparecerá aquí.</span></div></td></tr>
+            <tr><td colspan="6" class="empty-cell"><div class="im-empty"><svg lucideScanSearch [size]="26"></svg><strong>{{ vacio().titulo }}</strong><span>{{ vacio().detalle }}</span></div></td></tr>
           }
         </tbody>
       </table>

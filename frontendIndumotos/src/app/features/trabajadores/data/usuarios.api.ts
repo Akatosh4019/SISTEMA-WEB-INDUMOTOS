@@ -5,6 +5,11 @@ import { Aprobacion, DatosTrabajador, DetalleCuenta, EventoClave, EventoEstado, 
 /** Capa de datos de usuarios: única que habla con la API; la pantalla no usa HttpClient. */
 @Injectable({ providedIn: 'root' })
 export class UsuariosApi {
+  disponibilidad(nombreUsuario: string) {
+    return this.http.get<{ nombreUsuario: string; disponible: boolean }>('/api/v1/usuarios/disponibilidad', {
+      params: { nombreUsuario }
+    });
+  }
   private readonly http = inject(HttpClient);
 
   roles() { return this.http.get<RolAsignable[]>('/api/v1/usuarios/roles'); }

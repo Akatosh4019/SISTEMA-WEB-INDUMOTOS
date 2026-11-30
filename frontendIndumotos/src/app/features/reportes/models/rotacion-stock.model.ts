@@ -1,8 +1,7 @@
-/** Capa de modelos de rotacion-stock: contratos que intercambia con la API. */
 export type Rotacion = 'ALTA' | 'MEDIA' | 'BAJA' | 'SIN_VENTAS';
 export interface ModeloRotacion {
   marca: string; modelo: string; rotacion: Rotacion; vendidas: number; ventaMensual: number;
-  enAlmacen: number; enTienda: number; enCamino: number; stock: number; minimoSugerido: number; faltante: number;
+  enAlmacen: number; enTienda: number; enCamino: number; otrasSedes: number; stock: number; minimoSugerido: number; faltante: number;
   sinStockEnTienda: boolean;
   /** Tiendas donde falta un modelo de alta rotación (sin unidades ni envíos en camino). */
   tiendasSinStock: string[];

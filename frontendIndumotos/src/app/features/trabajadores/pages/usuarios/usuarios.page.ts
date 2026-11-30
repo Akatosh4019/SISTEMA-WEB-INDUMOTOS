@@ -100,6 +100,25 @@ export class UsuariosPage implements OnInit {
   readonly dniEncontrado = signal<PersonaDni | null>(null);
   readonly dniMensaje = signal('');
   /** Últimos valores puestos automáticamente: solo se reemplazan si la persona no los cambió a mano. */
+  readonly usuarioOcupado = signal<string | null>(null);
+
+  formatearCelular(valor: string): string {
+    const limpio = valor.trim().replace(/^\+51\s*/, '').replace(/\D/g, '').slice(0, 9);
+    return limpio.match(/.{1,3}/g)?.join(' ') ?? '';
+  }
+
+  comprobarUsuario(): void {
+    const nombre = this.form.nombreUsuario.trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,80}$/.test(nombre)) return;
+    this.api.disponibilidad(nombre).subscribe({
+      next: respuesta => {
+        if (this.form.nombreUsuario.trim().toLowerCase() === respuesta.nombreUsuario)
+          this.usuarioOcupado.set(respuesta.disponible ? null : respuesta.nombreUsuario);
+      },
+      error: () => this.usuarioOcupado.set(null)
+    });
+  }
+
   private autollenado = { nombreCompleto: '', nombreUsuario: '' };
   private readonly consultasDni = new Subject<string>();
 
@@ -294,7 +313,7 @@ export class UsuariosPage implements OnInit {
     else if (f.tipoDocumento === 'DNI' && !this.esDni(doc)) e['documento'] = 'El DNI debe tener 8 dígitos.';
     else if (!/^[A-Za-z0-9-]{5,20}$/.test(doc)) e['documento'] = 'Usa entre 5 y 20 letras, números o guiones.';
     if (!f.nombreCompleto.trim()) e['nombreCompleto'] = 'Escribe el nombre completo.';
-    if (f.telefono.trim() && !normalizarCelular(f.telefono)) e['telefono'] = 'Escribe un celular de 9 dígitos que empiece con 9.';
+    if (!normalizarCelular(f.telefono)) e['telefono'] = 'Escribe un celular de 9 dígitos que empiece con 9.';
     if (f.correo.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.correo.trim())) e['correo'] = 'Escribe un correo válido, por ejemplo nombre@correo.com.';
     const usuario = f.nombreUsuario.trim();
     if (!usuario) e['nombreUsuario'] = 'Escribe el nombre de usuario.';

@@ -96,6 +96,9 @@
   --im-fill-deepest: #0d2136;
   --im-on-fill: #ffffff;
   --im-on-accent: #123350;            /* texto sobre amarillo */
+  --im-fill-danger: #b5402b;          /* botones de acción destructiva (texto blanco) */
+  --im-fill-danger-hover: #9a3322;
+  --im-overlay: rgba(7, 19, 33, .7);  /* fondo detrás de los diálogos */
 
   /* Superficies especiales */
   --im-topbar-bg: rgba(255, 255, 255, .86);
@@ -164,6 +167,7 @@
   --im-fill-deepest: #08131f;
 
   --im-topbar-bg: rgba(19, 32, 49, .86);
+  --im-overlay: rgba(0, 0, 0, .65);
   --im-float-bg: rgba(23, 37, 54, .92);
   --im-float-bg-hover: #172536;
   --im-surface-success: #14261d;
