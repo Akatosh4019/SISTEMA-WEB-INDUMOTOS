@@ -1,19 +1,35 @@
 <div class="reports-page">
+  <app-informe-encabezado [titulo]="tituloInforme()" [detalle]="detalleInforme()" [usuario]="usuario()" [generado]="generado()" />
   <header class="im-page-head">
     <div>
       <span class="im-eyebrow">Análisis</span>
-      <h1>Reportes de ventas y stock</h1>
-      <p>Qué modelos se venden más y menos, cuánto vendió cada tienda y cuántas motos quedan por modelo. Se calcula con las ventas que registra Facturación.</p>
+      <h1>Reportes</h1>
+      <p>Ventas por periodo, tienda y modelo, y la rotación de cada modelo para saber qué reponer. Se calcula con las ventas que registra Facturación.</p>
     </div>
     <div class="im-page-actions">
-      <div class="im-segmented periods" role="group" aria-label="Periodo del reporte">
-        @for (p of periodos; track p.codigo) {
-          <button type="button" [class.active]="periodo() === p.codigo" [attr.aria-pressed]="periodo() === p.codigo" (click)="cambiar(p.codigo)">{{ p.nombre }}</button>
-        }
-      </div>
+      @if (vista() === 'ventas') {
+        <div class="im-segmented periods" role="group" aria-label="Periodo del reporte">
+          @for (p of periodos; track p.codigo) {
+            <button type="button" [class.active]="periodo() === p.codigo" [attr.aria-pressed]="periodo() === p.codigo" (click)="cambiar(p.codigo)">{{ p.nombre }}</button>
+          }
+        </div>
+      }
+      <button type="button" class="im-btn im-btn--primary im-btn--sm" (click)="exportarPdf()" [disabled]="!puedeExportar()"
+              title="Abre la ventana de impresión: elige «Guardar como PDF»">
+        <svg lucideFileDown [size]="15"></svg> Exportar PDF</button>
     </div>
   </header>
 
+  <nav class="im-tabs" aria-label="Secciones de reportes">
+    <a class="im-tab" routerLink="/app/reportes" [class.active]="vista() === 'ventas'" [attr.aria-current]="vista() === 'ventas' ? 'page' : null">
+      <svg lucideChartColumn [size]="17"></svg> Ventas</a>
+    <a class="im-tab" routerLink="/app/reportes" [queryParams]="{ vista: 'rotacion' }" [class.active]="vista() === 'rotacion'" [attr.aria-current]="vista() === 'rotacion' ? 'page' : null">
+      <svg lucideGauge [size]="17"></svg> Rotación y stock</a>
+  </nav>
+
+  @if (vista() === 'rotacion') {
+    <app-rotacion-stock />
+  } @else {
   @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
 
   @if (!reporte() && cargando()) {
@@ -126,27 +142,8 @@
         </section>
       </div>
 
-      <!-- ===== Stock ===== -->
-      <section class="im-panel">
-        <div class="im-panel-head">
-          <span class="im-panel-icon"><svg lucideWarehouse [size]="20"></svg></span>
-          <div><h2>Stock por modelo</h2><p>Motos sin vender, según su ubicación confirmada. No depende del periodo elegido.</p></div>
-        </div>
-        @if (r.stock.length) {
-          <div class="im-table-wrap">
-            <table class="im-table">
-              <thead><tr><th>Modelo</th><th class="num">En almacén</th><th class="num">En tienda</th><th class="num">En camino</th><th class="num">Total</th></tr></thead>
-              <tbody>
-                @for (s of r.stock; track s.marca + s.modelo) {
-                  <tr><td><strong>{{ s.marca }}</strong> {{ s.modelo }}</td><td class="num">{{ s.enAlmacen }}</td><td class="num">{{ s.enTienda }}</td><td class="num">{{ s.enCamino }}</td><td class="num"><strong>{{ s.total }}</strong></td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <div class="im-empty"><svg lucidePackage [size]="22"></svg><strong>No hay motos en stock</strong></div>
-        }
-      </section>
     </div>
   }
+  }
+  <p class="informe-pie" aria-hidden="true">Documento de uso interno de Indumotos · Contiene información de ventas: no compartir fuera de Administración.</p>
 </div>

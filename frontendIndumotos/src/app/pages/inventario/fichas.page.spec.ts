@@ -6,7 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { FichasPage } from './fichas.page';
 
 describe('FichasPage', () => {
-  it('lista guías para seleccionar y muestra el avance de sus fichas', () => {
+  it('lista guías para seleccionar y muestra el avance de sus fichas', async () => {
     TestBed.configureTestingModule({imports:[FichasPage],providers:[provideHttpClient(),provideHttpClientTesting(),
       provideRouter([]),{provide:AuthService,useValue:{can:(permiso:string) =>
         ['FICHAS_REGISTRAR','INVENTARIO_CONSULTAR'].includes(permiso)}}]});
@@ -14,6 +14,7 @@ describe('FichasPage', () => {
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http.expectOne('/api/v1/ubicaciones').flush([{id:3,nombre:'Almacén central',tipo:'ALMACEN'}]);
+    http.expectOne('/api/v1/referencias-motocicletas').flush({marcas:['RONCO'],modelos:['RZ 250'],colores:['VERDE']});
     http.expectOne('/api/v1/catalogo-motocicletas').flush([]);
     const guia = {id:7,numeroGuia:'TG01-38337',fechaLlegada:'2026-11-20T09:00:00Z',
       receptorUsuario:'almacen',cantidadDeclarada:19,cantidadRecibida:19};
@@ -36,6 +37,17 @@ describe('FichasPage', () => {
     expect(fixture.nativeElement.textContent).toContain('19 recibidas');
     expect(fixture.componentInstance.bloques().length).toBe(16);
     expect(fixture.nativeElement.textContent).toContain('Fichas registradas');
+    await fixture.whenStable();
+    const marcas = fixture.nativeElement.querySelectorAll('app-opcion-buscable')[0];
+    const entrada: HTMLInputElement = marcas.querySelector('input');
+    entrada.dispatchEvent(new FocusEvent('focus'));fixture.detectChanges();
+    expect(marcas.querySelectorAll('[role=option]')).toHaveLength(1);
+    entrada.value='ron';entrada.dispatchEvent(new Event('input'));fixture.detectChanges();
+    expect(marcas.querySelector('[role=option]').textContent).toContain('RONCO');
+    entrada.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));fixture.detectChanges();
+    expect(fixture.componentInstance.bloques()[0].marca).toBe('RONCO');
+    expect(fixture.componentInstance.bloques()[1].marca).toBe('');
+    http.expectNone(req=>req.method==='PUT');
     fixture.componentInstance.autocompletar();
     http.expectOne('/api/v1/llegadas/7/sugerencias-ocr').flush({fotosAnalizadas:2,sugerencias:[{
       pagina:1,marca:'RONCO',modelo:'RZ 250',color:'VERDE',chasisCompleto:'L2BB3322XVMD12128',
@@ -75,6 +87,7 @@ describe('FichasPage', () => {
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http.expectOne('/api/v1/ubicaciones').flush([{id:3,nombre:'Almacén central',tipo:'ALMACEN'}]);
+    http.expectOne('/api/v1/referencias-motocicletas').flush({marcas:['RONCO'],modelos:['RZ 250'],colores:['VERDE']});
     http.expectOne('/api/v1/catalogo-motocicletas').flush([]);
     const guia = {id:8,numeroGuia:'TG01-38359',fechaLlegada:'2026-11-20T09:00:00Z',
       receptorUsuario:'almacen',cantidadDeclarada:2,cantidadRecibida:2};

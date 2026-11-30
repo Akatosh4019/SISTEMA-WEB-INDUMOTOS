@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { Reporte, ReportesPage, topeEje } from './reportes.page';
 
 const reporte: Reporte = {
@@ -12,8 +14,9 @@ const reporte: Reporte = {
   stock: [{ marca: 'Honda', modelo: 'CB 190R', total: 5, enAlmacen: 3, enTienda: 1, enCamino: 1 }]
 };
 
-function crear() {
-  TestBed.configureTestingModule({ imports: [ReportesPage], providers: [provideHttpClient(), provideHttpClientTesting()] });
+function crear(vista?: string) {
+  TestBed.configureTestingModule({ imports: [ReportesPage], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+    { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap(vista ? { vista } : {})) } }] });
   const fixture = TestBed.createComponent(ReportesPage);
   const http = TestBed.inject(HttpTestingController);
   return { fixture, http, page: fixture.componentInstance };
@@ -48,6 +51,17 @@ describe('ReportesPage', () => {
     expect(page.precioPromedio()).toBe(0);
     page.verTabla.set(true); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('table')?.textContent).toContain('28 Nov');
+  });
+
+  it('la pestaña Rotación y stock no pide las ventas y muestra su propia tabla', () => {
+    const { fixture, http, page } = crear('rotacion');
+    fixture.detectChanges();
+    expect(page.vista()).toBe('rotacion');
+    expect(page.tituloInforme()).toBe('Rotación y stock mínimo');
+    http.expectNone(r => r.url === '/api/v1/reportes/ventas');
+    http.expectOne('/api/v1/reportes/rotacion?dias=90');
+    expect(fixture.nativeElement.querySelector('.im-tab.active')?.textContent).toContain('Rotación y stock');
+    http.verify();
   });
 
   it('usa topes de eje redondos y pares', () => {

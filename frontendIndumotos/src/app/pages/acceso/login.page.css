@@ -45,12 +45,13 @@
   background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .1); color: var(--acento-login);
 }
 
-.brand-footer { position: relative; z-index: 1; font-size: var(--im-text-xs); font-weight: 600; letter-spacing: .08em; color: var(--im-navy-300); }
+.brand-footer { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; font-size: var(--im-text-xs); font-weight: 600; letter-spacing: .08em; color: var(--im-navy-300); }
 
 /* ---------- Formulario ---------- */
-.form-panel { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: var(--im-space-10) var(--im-space-8); }
+/* El formulario queda centrado y el pie de derechos abajo, en el flujo (sin superponerse a la ayuda). */
+.form-panel { position: relative; display: flex; flex-direction: column; align-items: center; padding: var(--im-space-10) var(--im-space-8) var(--im-space-6); }
 .login-theme { position: absolute; top: var(--im-space-5); right: var(--im-space-5); }
-.form-wrap { width: min(100%, 420px); }
+.form-wrap { width: min(100%, 420px); margin: auto 0; }
 .mobile-brand { display: none; color: var(--im-ink); margin-bottom: var(--im-space-10); }
 
 .step-label { display: inline-flex; align-items: center; gap: var(--im-space-2); height: 28px; padding: 0 var(--im-space-3); border-radius: var(--im-radius-pill); background: var(--im-navy-50); color: var(--im-navy-700); font-size: var(--im-text-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -84,25 +85,35 @@ label { margin: 0 0 var(--im-space-2); font-size: var(--im-text-sm); font-weight
 
 .form-error { margin: 0 0 var(--im-space-3); padding: var(--im-space-3) var(--im-space-4); border-radius: var(--im-radius-sm); background: var(--im-danger-bg); color: var(--im-danger); font-size: var(--im-text-sm); }
 
+/* Botón principal: contenido centrado (texto + flecha juntos), degradado sutil de la marca,
+   brillo superior y sombra suave. Al pasar el cursor se eleva un poco y la flecha avanza. */
 .primary-button {
-  display: flex; justify-content: space-between; align-items: center; width: 100%; height: 54px; margin-top: var(--im-space-2);
-  padding: 0 var(--im-space-5); border: 0; border-radius: var(--im-radius-md);
-  background: var(--im-fill-primary); color: var(--im-on-fill); font: inherit; font-size: var(--im-text); font-weight: 700; cursor: pointer;
-  box-shadow: 0 10px 24px rgba(25, 61, 97, .22);
-  transition: background .18s, box-shadow .18s, transform .18s;
+  position: relative; display: inline-flex; justify-content: center; align-items: center; gap: 10px;
+  width: 100%; height: 52px; margin-top: var(--im-space-2); padding: 0 var(--im-space-5);
+  border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--im-fill-primary) 84%, #fff) 0%, var(--im-fill-primary) 100%);
+  color: var(--im-on-fill); font: inherit; font-size: var(--im-text); font-weight: 700; letter-spacing: .01em; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(15, 35, 60, .18), 0 8px 20px rgba(25, 61, 97, .22);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
-.primary-button svg { transition: transform .18s; }
-.primary-button:hover:not(:disabled) { background: var(--im-fill-primary-strong); box-shadow: 0 14px 30px rgba(25, 61, 97, .3); }
-.primary-button:hover:not(:disabled) svg { transform: translateX(3px); }
-.primary-button:active:not(:disabled) { transform: translateY(1px); }
-.primary-button:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
-.primary-button:focus-visible { outline: 3px solid var(--acento-login); outline-offset: 2px; }
+.primary-button svg { flex: none; transition: transform .2s ease; }
+.primary-button:hover:not(:disabled) {
+  filter: brightness(1.08); transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 2px 4px rgba(15, 35, 60, .18), 0 14px 28px rgba(25, 61, 97, .3);
+}
+.primary-button:hover:not(:disabled) svg:not(.spin) { transform: translateX(4px); }
+.primary-button:active:not(:disabled) { transform: translateY(0); filter: brightness(.97);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .18), 0 4px 10px rgba(25, 61, 97, .2); }
+.primary-button:disabled { opacity: .65; cursor: progress; transform: none; }
+.primary-button:focus-visible { outline: 3px solid var(--acento-login); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .primary-button, .primary-button svg { transition: none; } }
 
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.help-text { margin: var(--im-space-8) 0 0; padding-top: var(--im-space-5); border-top: 1px solid var(--im-border); color: var(--im-text-muted); font-size: var(--im-text-sm); line-height: 1.55; }
-.form-footer { position: absolute; bottom: var(--im-space-6); color: var(--im-text-subtle); font-size: var(--im-text-xs); }
+.help-text { margin: var(--im-space-8) 0 0; padding-top: var(--im-space-5); border-top: 1px solid var(--im-border); text-align: center;
+  color: var(--im-text-muted); font-size: var(--im-text-sm); line-height: 1.55; text-wrap: balance; }
+.form-footer { width: min(100%, 420px); margin-top: var(--im-space-8); text-align: center; color: var(--im-text-subtle); font-size: var(--im-text-xs); }
 
 @media (max-width: 860px) {
   .login-layout { display: block; }
@@ -110,7 +121,7 @@ label { margin: 0 0 var(--im-space-2); font-size: var(--im-text-sm); font-weight
   .form-panel { min-height: calc(100vh / var(--im-zoom)); padding: var(--im-space-8) var(--im-space-5); }
   .mobile-brand { display: flex; }
   .form-wrap h2 { font-size: var(--im-text-title); }
-  .form-footer { bottom: var(--im-space-4); }
+  .form-footer { margin-top: var(--im-space-6); }
 }
 
 .brand-logo { width: clamp(220px, 19vw, 300px); }
@@ -129,9 +140,8 @@ label { margin: 0 0 var(--im-space-2); font-size: var(--im-text-sm); font-weight
 .form-notice { margin: 0 0 var(--im-space-5); padding: var(--im-space-3) var(--im-space-4); border-radius: var(--im-radius-sm); background: var(--im-warning-bg); color: var(--im-warning); font-size: var(--im-text-sm); }
 
 /* ¿Olvidaste tu contraseña? */
-.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--im-space-3); }
-.label-row label { margin-bottom: var(--im-space-2); }
-.link-button { border: 0; background: none; padding: 0; font: inherit; font-size: var(--im-text-xs); font-weight: 700; color: var(--im-navy-700); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--acento-login); }
+.olvido { align-self: center; margin-top: var(--im-space-4); }
+.link-button { border: 0; background: none; padding: 4px 0; font: inherit; font-size: var(--im-text-sm); font-weight: 700; color: var(--im-navy-700); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--acento-login); }
 .link-button:hover { color: var(--im-navy-900); }
 .link-button:focus-visible { outline: 2px solid var(--im-navy-700); outline-offset: 2px; border-radius: 4px; }
 .help-box { position: relative; display: flex; gap: 10px; margin: 0 0 var(--im-space-3); padding: 12px 36px 12px 14px; border-radius: var(--im-radius-md); border: 1px solid var(--im-border); border-left: 4px solid var(--acento-login); background: var(--im-surface-soft, var(--im-card)); }
@@ -147,6 +157,6 @@ label { margin: 0 0 var(--im-space-2); font-size: var(--im-text-sm); font-weight
 .remember input { width: 16px; height: 16px; accent-color: var(--im-navy-700); }
 
 /* Barras del logo en el pie del panel */
-.brand-bars { display: inline-flex; gap: 4px; margin-right: 8px; vertical-align: middle; }
+.brand-bars { display: inline-flex; flex: none; gap: 4px; }
 .brand-bars i { display: block; width: 18px; height: 3px; border-radius: 2px; transform: skewX(-30deg); background: var(--acento-login); }
 .brand-bars i:nth-child(2) { width: 26px; background: var(--im-brand-blue, #2257a6); }

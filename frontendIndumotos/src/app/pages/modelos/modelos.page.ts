@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -11,6 +11,7 @@ import { apiError } from '../../core/api-error';
 import { MOTORIZACIONES, ModeloResumen, Motorizacion, TipoMoto, fichaCompleta, iconoTipo, nombreMotorizacion } from '../../core/catalogo';
 import { FilterBarComponent, FilterChip } from '../../shared/filter-bar/filter-bar.component';
 import { ModalComponent } from '../../shared/modal/modal.component';
+import { POR_PAGINA, PaginadorComponent } from '../../shared/paginador/paginador.component';
 import { ModeloEditorComponent } from './modelo-editor.component';
 import { TiposPanel } from './tipos.panel';
 
@@ -22,7 +23,7 @@ type Rapido = 'todas' | Motorizacion | 'pendientes';
 /** Administración → Modelos: marcas, modelos, colores, ficha técnica, fotos y tipos de moto. */
 @Component({
   selector: 'app-modelos-page',
-  imports: [FormsModule, RouterLink, FilterBarComponent, ModalComponent, ModeloEditorComponent, TiposPanel, LucideDynamicIcon,
+  imports: [FormsModule, RouterLink, FilterBarComponent, ModalComponent, ModeloEditorComponent, TiposPanel, PaginadorComponent, LucideDynamicIcon,
     LucideBike, LucideCircleCheck, LucideImages, LucideLayers, LucidePalette, LucidePencil, LucidePlus, LucideStar,
     LucideTags, LucideTriangleAlert],
   templateUrl: './modelos.page.html',
@@ -100,6 +101,16 @@ export class ModelosPage implements OnDestroy {
       (!estado || (estado === 'activos') === m.activo));
   });
 
+  /** Página actual de la tabla (10 modelos por página, como el resto del sistema). */
+  readonly pagina = signal(0);
+  readonly porPagina = POR_PAGINA;
+  readonly filasPagina = computed(() => {
+    const lista = this.filtrados();
+    const ultima = Math.max(0, Math.ceil(lista.length / POR_PAGINA) - 1);
+    const inicio = Math.min(this.pagina(), ultima) * POR_PAGINA;
+    return lista.slice(inicio, inicio + POR_PAGINA);
+  });
+
   readonly chips = computed<FilterChip[]>(() => {
     const chips: FilterChip[] = [];
     if (this.filtroTipo()) chips.push({ key: 'tipo', label: 'Tipo', value: this.tipoPorId().get(this.filtroTipo()!)?.nombre ?? '—' });
@@ -119,6 +130,11 @@ export class ModelosPage implements OnDestroy {
       const id = Number(p.get('id')); if (id) this.editando.set(id);
     });
     this.cargar(); this.cargarTipos();
+    // Al buscar o filtrar se vuelve a la primera página.
+    effect(() => {
+      this.busqueda(); this.rapido(); this.filtroTipo(); this.filtroMarca(); this.filtroEstado();
+      untracked(() => this.pagina.set(0));
+    });
   }
 
   ngOnDestroy(): void { Object.values(this.portadas()).forEach(u => URL.revokeObjectURL(u)); }

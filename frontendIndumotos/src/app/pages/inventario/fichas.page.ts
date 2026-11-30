@@ -1,3 +1,5 @@
+import { OpcionBuscableComponent } from '../../shared/opcion-buscable.component';
+import { ReferenciasMotocicletas, referenciasVacias } from '../../core/referencias-motocicletas';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
@@ -32,7 +34,7 @@ interface Sede { id: number; codigo: string; nombre: string; tipo: string }
 
 @Component({
   selector: 'app-fichas-page',
-  imports: [FormsModule, DatePipe, RouterLink, LucideArrowRight, LucideCheck, LucideChevronLeft, LucideChevronRight,
+  imports: [OpcionBuscableComponent, FormsModule, DatePipe, RouterLink, LucideArrowRight, LucideCheck, LucideChevronLeft, LucideChevronRight,
     LucideFileText, LucideMinus, LucidePlus, LucideScanSearch, LucideSearch, LucideSparkles, LucideTriangleAlert,
     LucideWarehouse, LucideX, LucideZoomIn],
   templateUrl: './fichas.page.html',
@@ -64,6 +66,7 @@ export class FichasPage implements OnInit, OnDestroy {
   readonly zoomFoto = signal(1);
   readonly opciones = signal<OpcionMotocicleta[]>([]);
   readonly marcas = signal<string[]>([]);
+  readonly referencias = signal(referenciasVacias());
   readonly almacenes = signal<Sede[]>([]);
   almacenId = 0;
   readonly catalogoError = signal('');
@@ -168,8 +171,9 @@ export class FichasPage implements OnInit, OnDestroy {
   }
 
   cargarCatalogo(): void {
+    this.http.get<ReferenciasMotocicletas>('/api/v1/referencias-motocicletas').subscribe({next:r=>{this.referencias.set(r);this.marcas.set(r.marcas);},error:e=>this.catalogoError.set(apiError(e))});
     this.http.get<OpcionMotocicleta[]>('/api/v1/catalogo-motocicletas').subscribe({
-      next: opciones => { this.opciones.set(opciones); this.marcas.set([...new Set(opciones.map(o => o.marca))]); },
+      next: opciones => { this.opciones.set(opciones); },
       error: err => this.catalogoError.set(apiError(err))
     });
   }
@@ -288,8 +292,8 @@ export class FichasPage implements OnInit, OnDestroy {
           usadas.add(sugerencia.chasisCompleto.toUpperCase());
           indice++;
           const marca = this.coincidencia(this.marcas(), sugerencia.marca);
-          const modelo = this.coincidencia(this.modelos(marca), sugerencia.modelo);
-          const color = this.coincidencia(this.colores(marca, modelo), sugerencia.color);
+          const modelo = this.coincidencia(this.referencias().modelos, sugerencia.modelo);
+          const color = this.coincidencia(this.referencias().colores, sugerencia.color);
           return {...bloque, marca:bloque.marca || marca, modelo:bloque.modelo || modelo,
             color:bloque.color || color, chasisCompleto:bloque.chasisCompleto || sugerencia.chasisCompleto,
             numeroMotor:bloque.numeroMotor || sugerencia.numeroMotor, dua:bloque.dua || sugerencia.dua,
@@ -307,7 +311,7 @@ export class FichasPage implements OnInit, OnDestroy {
     const normalizar = (valor: string) => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toUpperCase().replace(/[^A-Z0-9]/g, '');
     const lectura = normalizar(texto || '');
-    return opciones.find(opcion => lectura.includes(normalizar(opcion))) ?? '';
+    return [...opciones].sort((a,b)=>b.length-a.length).find(opcion => lectura.includes(normalizar(opcion))) ?? '';
   }
 
   guardarBloque(indice: number): void {
@@ -344,7 +348,7 @@ export class FichasPage implements OnInit, OnDestroy {
           const body = err.error as { errores?: Record<string, string> } | null;
           this.actualizarBloque(indice, {fieldErrors:body?.errores ?? {},
             error:body?.errores && Object.keys(body.errores).length
-              ? 'Corrige los campos marcados.' : 'Revisa el formato de la ficha.'});
+              ? 'Corrige los campos marcados.' : apiError(err)});
         } else this.actualizarBloque(indice, {error:apiError(err)});
         this.busy.set(false);
       }

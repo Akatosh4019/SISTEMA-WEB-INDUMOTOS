@@ -22,6 +22,7 @@ describe('InventarioPage', () => {
     http = TestBed.inject(HttpTestingController);
     page = fixture.componentInstance;
     fixture.detectChanges();
+    http.expectOne('/api/v1/comercial/opciones').flush([{marca:'RONCO',modelo:'RZ 250',color:'ROJO'}]);
     http.expectOne('/api/v1/motocicletas?pagina=0&tamano=10').flush({
       items: [], pagina: 0, tamano: 10, totalElementos: 0, totalPaginas: 0
     });

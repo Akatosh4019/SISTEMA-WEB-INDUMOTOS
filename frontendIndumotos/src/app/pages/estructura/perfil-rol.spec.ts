@@ -1,4 +1,4 @@
-import { documentoEnmascarado, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
+import { documentoCompleto, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
 
 describe('perfil-rol', () => {
   it('toma las iniciales del nombre, no del usuario', () => {
@@ -7,9 +7,10 @@ describe('perfil-rol', () => {
     expect(iniciales('', 'admin')).toBe('AD');
   });
 
-  it('enmascara el documento dejando los últimos 4 caracteres', () => {
-    expect(documentoEnmascarado('45871236')).toBe('••••1236');
-    expect(documentoEnmascarado(null)).toBeNull();
+  it('muestra el número de documento completo, sin el tipo', () => {
+    expect(documentoCompleto(' 45871236 ')).toBe('45871236');
+    expect(documentoCompleto(null)).toBeNull();
+    expect(documentoCompleto('')).toBeNull();
   });
 
   it('normaliza celulares peruanos igual que la API', () => {
