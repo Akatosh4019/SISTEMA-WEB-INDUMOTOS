@@ -1,0 +1,8 @@
+import { Component, effect, inject, input, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+@Component({selector:'app-foto-moto',template:`@if(url()){<img [src]="url()" [alt]="'Foto de referencia de '+nombre()" />}@else{<div class="sin-foto"><svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="14" cy="34" r="10"/><circle cx="50" cy="34" r="10"/><path d="m14 34 12-21h14l10 21M20 24h21M26 13l9 21H14m25-21-3-8h-8"/></svg><span>Foto del modelo pendiente</span></div>}`,
+ styles:[`:host{display:block;height:100%;min-height:160px;background:var(--im-surface-soft);border-radius:12px;overflow:hidden}img{display:block;width:100%;height:100%;min-height:160px;object-fit:contain;padding:12px;box-sizing:border-box}.sin-foto{min-height:160px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--im-muted);font-size:12px}.sin-foto svg{width:85px;fill:none;stroke:var(--im-navy-700);stroke-width:2;opacity:.6}`]})
+export class FotoMotoComponent {
+ readonly motoId=input.required<number>();readonly nombre=input('motocicleta');readonly url=signal('');private readonly http=inject(HttpClient);
+ constructor(){effect(onCleanup=>{const id=this.motoId();this.url.set('');let recurso='';const sub=this.http.get(`/api/v1/comercial/motos/${id}/imagen`,{responseType:'blob'}).subscribe({next:b=>{recurso=URL.createObjectURL(b);this.url.set(recurso);},error:()=>this.url.set('')});onCleanup(()=>{sub.unsubscribe();if(recurso)URL.revokeObjectURL(recurso);});});}
+}

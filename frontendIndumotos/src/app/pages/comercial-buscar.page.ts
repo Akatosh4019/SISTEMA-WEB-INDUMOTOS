@@ -1,3 +1,4 @@
+import { FotoMotoComponent } from '../shared/foto-moto.component';
 import { OpcionBuscableComponent } from '../shared/opcion-buscable.component';
 import { FocusDialogDirective } from '../core/focus-dialog.directive';
 import { DatePipe } from '@angular/common';
@@ -8,7 +9,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../core/auth.service';
 import { apiError } from '../core/api-error';
 import { ComercialService, MotoComercial, OpcionComercial, PaginaComercial, datosMoto, nombreEstado } from '../core/comercial.service';
-@Component({selector:'app-comercial-buscar',imports:[OpcionBuscableComponent,FormsModule,RouterLink,DatePipe,FocusDialogDirective],templateUrl:'./comercial-buscar.page.html',styleUrl:'./comercial.page.css'})
+@Component({selector:'app-comercial-buscar',imports:[FotoMotoComponent,OpcionBuscableComponent,FormsModule,RouterLink,DatePipe,FocusDialogDirective],templateUrl:'./comercial-buscar.page.html',styleUrl:'./comercial.page.css'})
 export class ComercialBuscarPage {
  readonly api=inject(ComercialService);readonly auth=inject(AuthService);private readonly destroy=inject(DestroyRef);
  readonly opciones=signal<OpcionComercial[]>([]);readonly resultado=signal<PaginaComercial<MotoComercial>|null>(null);
@@ -16,9 +17,10 @@ export class ComercialBuscarPage {
  readonly error=signal('');readonly errorDetalle=signal('');readonly aviso=signal('');readonly actualizado=signal<Date|null>(null);
  readonly nombre=nombreEstado;readonly texto=datosMoto;
  private version=0;private readonly route=inject(ActivatedRoute);solicitudOrigen:number|null=null;
- filtros={marca:'',modelo:'',color:'',chasis:''};requiereArmado=false;observacion='';
- constructor(){this.api.opciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.opciones.set(v),error:e=>this.error.set(apiError(e))});
- this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(q=>{if(!q.get('chasis'))return;this.filtros={marca:q.get('marca')||'',modelo:q.get('modelo')||'',color:q.get('color')||'',chasis:q.get('chasis')||''};const id=Number(q.get('solicitud'));this.solicitudOrigen=Number.isSafeInteger(id)&&id>0?id:null;this.buscar();});}
+ readonly filtrosAbiertos=signal(false);readonly ubicaciones=signal<{id:number;nombre:string}[]>([]);
+ filtros: {marca:string;modelo:string;color:string;chasis:string;ubicacionId?:string}={marca:'',modelo:'',color:'',chasis:'',ubicacionId:''};requiereArmado=false;observacion='';
+ constructor(){this.api.ubicaciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.ubicaciones.set(v),error:e=>this.error.set(apiError(e))});this.api.opciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.opciones.set(v),error:e=>this.error.set(apiError(e))});
+ this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(q=>{if(!q.get('chasis'))return;this.filtros={marca:q.get('marca')||'',modelo:q.get('modelo')||'',color:q.get('color')||'',chasis:q.get('chasis')||'',ubicacionId:''};const id=Number(q.get('solicitud'));this.solicitudOrigen=Number.isSafeInteger(id)&&id>0?id:null;this.buscar();});}
 
  cambiarMarca(valor:string){if(valor===this.filtros.marca)return;this.filtros.marca=valor;this.filtros.modelo='';this.filtros.color='';this.cambio();}
  cambiarModelo(valor:string){if(valor===this.filtros.modelo)return;this.filtros.modelo=valor;this.filtros.color='';this.cambio();}
@@ -30,7 +32,7 @@ export class ComercialBuscarPage {
  if(this.filtros.chasis.trim() && this.filtros.chasis.trim().length<4){this.error.set('Escribe el chasis completo o sus últimos cuatro caracteres.');return;}
  this.busy.set(true);const version=++this.version;const filtros=Object.fromEntries(Object.entries(this.filtros).map(([k,v])=>[k,v.trim()])) as typeof this.filtros;
  this.api.buscar(filtros,pagina).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{if(version!==this.version){this.busy.set(false);return;}this.resultado.set(v);this.actualizado.set(new Date());this.busy.set(false);},error:e=>{this.resultado.set(null);this.error.set(apiError(e));this.busy.set(false);}});}
- limpiar(){this.filtros={marca:'',modelo:'',color:'',chasis:''};this.cambio();}
+ limpiar(){this.filtros={marca:'',modelo:'',color:'',chasis:'',ubicacionId:''};this.cambio();}
  abrir(m:MotoComercial,solicitar=false){this.seleccion.set(m);this.solicitando.set(solicitar);this.errorDetalle.set('');this.requiereArmado=false;this.observacion='';}
  @HostListener('document:keydown.escape') cerrar(){if(!this.enviando())this.seleccion.set(null);}
  async copiarValor(valor:string,campo:string){try{await navigator.clipboard.writeText(valor);this.aviso.set(campo+' copiado.');setTimeout(()=>this.aviso.set(''),4500);}catch{this.errorDetalle.set('No se pudo copiar. Puedes seleccionar el valor.');}}
