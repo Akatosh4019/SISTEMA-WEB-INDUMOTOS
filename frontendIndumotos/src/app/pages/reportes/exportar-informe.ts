@@ -6,7 +6,8 @@ import type { Reporte } from './reportes.page';
 /**
  * Exportación de Reportes a PDF y Excel con el diseño de Indumotos.
  * Las librerías (jspdf, jspdf-autotable y exceljs) se cargan solo al exportar, así la página no pesa más.
- * El archivo se genera en el navegador y se descarga directo: no usa la ventana de impresión ni cambia el tema.
+ * El archivo se genera en el navegador y se descarga directo: no usa la ventana de impresión ni cambia la pantalla.
+ * El PDF sigue el tema que está usando la persona (claro u oscuro); el Excel siempre es claro, como una hoja de cálculo.
  */
 
 /** Datos comunes del encabezado de cada informe. */
@@ -16,6 +17,8 @@ export interface Contexto {
   detalle: string;
   usuario: string | null;
   generado: Date;
+  /** Tema de la pantalla al exportar: el PDF se genera con los mismos colores. */
+  tema?: 'light' | 'dark';
 }
 
 // ---------------------------------------------------------------- Colores de la marca (RGB y ARGB para Excel)
@@ -35,6 +38,33 @@ export const COLOR_ROTACION: Record<Rotacion, { nombre: string; fondo: [number, 
   BAJA: { nombre: 'Baja', fondo: [254, 243, 199], texto: [146, 92, 9] },
   SIN_VENTAS: { nombre: 'Sin ventas', fondo: [238, 241, 245], texto: [71, 85, 105] }
 };
+
+type Rgb = [number, number, number];
+/** Colores del PDF según el tema. La banda de la marca y el encabezado de las tablas son iguales en ambos. */
+interface Paleta {
+  fondo: Rgb | null; tarjeta: Rgb; borde: Rgb; texto: Rgb; gris: Rgb; titulo: Rgb; barra: Rgb;
+  fila: Rgb; filaAlterna: Rgb; rojo: Rgb; ambar: Rgb;
+  alerta: { fondo: Rgb; borde: Rgb; texto: Rgb };
+  rotacion: Record<Rotacion, { fondo: Rgb; texto: Rgb }>;
+}
+const CLARA: Paleta = {
+  fondo: null, tarjeta: FONDO_SUAVE, borde: BORDE, texto: TEXTO, gris: GRIS, titulo: MARINO, barra: MARINO,
+  fila: [255, 255, 255], filaAlterna: [250, 251, 253], rojo: [185, 28, 28], ambar: [146, 92, 9],
+  alerta: { fondo: [254, 243, 199], borde: [245, 200, 90], texto: [146, 92, 9] },
+  rotacion: { ALTA: COLOR_ROTACION.ALTA, MEDIA: COLOR_ROTACION.MEDIA, BAJA: COLOR_ROTACION.BAJA, SIN_VENTAS: COLOR_ROTACION.SIN_VENTAS }
+};
+const OSCURA: Paleta = {
+  fondo: [13, 22, 37], tarjeta: [22, 35, 56], borde: [45, 62, 88], texto: [226, 232, 240], gris: [148, 163, 184],
+  titulo: [147, 187, 245], barra: [96, 150, 230], fila: [17, 28, 46], filaAlterna: [22, 35, 56], rojo: [248, 113, 113],
+  ambar: [251, 191, 36],
+  alerta: { fondo: [66, 46, 10], borde: [161, 98, 7], texto: [253, 224, 71] },
+  rotacion: {
+    ALTA: { fondo: [20, 83, 45], texto: [134, 239, 172] }, MEDIA: { fondo: [30, 58, 138], texto: [191, 219, 254] },
+    BAJA: { fondo: [113, 63, 18], texto: [253, 224, 71] }, SIN_VENTAS: { fondo: [51, 65, 85], texto: [203, 213, 225] }
+  }
+};
+/** Paleta del PDF que se está generando (se elige al crear el documento). */
+let P: Paleta = CLARA;
 
 const argb = (c: [number, number, number]) => 'FF' + c.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
 const SOLES = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', minimumFractionDigits: 2 });
@@ -74,10 +104,23 @@ interface Lienzo { doc: jsPDF; tabla: AutoTable; ancho: number; alto: number; y:
 const MARGEN = 14;
 const INICIO = 36;
 
-async function nuevoPdf(orientacion: 'portrait' | 'landscape'): Promise<Lienzo> {
+/** Páginas que ya tienen el fondo del tema oscuro (se pinta una sola vez, antes del contenido). */
+const conFondo = new WeakMap<jsPDF, Set<number>>();
+function fondoPagina(doc: jsPDF): void {
+  if (!P.fondo) return;
+  const pagina = doc.getCurrentPageInfo().pageNumber, pintadas = conFondo.get(doc) ?? new Set<number>();
+  if (pintadas.has(pagina)) return;
+  pintadas.add(pagina); conFondo.set(doc, pintadas);
+  doc.setFillColor(...P.fondo);
+  doc.rect(0, 0, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight(), 'F');
+}
+
+async function nuevoPdf(orientacion: 'portrait' | 'landscape', tema: Contexto['tema']): Promise<Lienzo> {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  P = tema === 'dark' ? OSCURA : CLARA;
   const doc = new jsPDF({ orientation: orientacion, unit: 'mm', format: 'a4' });
   doc.setFont('helvetica', 'normal');
+  fondoPagina(doc);
   return { doc, tabla: autoTable as unknown as AutoTable, ancho: doc.internal.pageSize.getWidth(), alto: doc.internal.pageSize.getHeight(), y: INICIO };
 }
 
@@ -101,11 +144,11 @@ function marcoDePaginas(l: Lienzo, ctx: Contexto): void {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...DORADO);
     doc.text(ctx.detalle, ancho - MARGEN, 16.5, { align: 'right' });
     // Datos de generación
-    doc.setFontSize(8); doc.setTextColor(...GRIS);
+    doc.setFontSize(8); doc.setTextColor(...P.gris);
     doc.text(`Generado el ${generadoEl(ctx.generado)}${ctx.usuario ? ' · por ' + ctx.usuario : ''}`, MARGEN, 29.5);
     // Pie
-    doc.setDrawColor(...BORDE); doc.setLineWidth(0.3); doc.line(MARGEN, alto - 12, ancho - MARGEN, alto - 12);
-    doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+    doc.setDrawColor(...P.borde); doc.setLineWidth(0.3); doc.line(MARGEN, alto - 12, ancho - MARGEN, alto - 12);
+    doc.setFontSize(7.5); doc.setTextColor(...P.gris);
     doc.text('Documento de uso interno de Indumotos · Contiene información de ventas: no compartir fuera de Administración.', MARGEN, alto - 7.5);
     doc.setFont('helvetica', 'bold');
     doc.text(`Página ${i} de ${total}`, ancho - MARGEN, alto - 7.5, { align: 'right' });
@@ -114,16 +157,16 @@ function marcoDePaginas(l: Lienzo, ctx: Contexto): void {
 
 /** Salta de página si lo que sigue no entra. */
 function espacio(l: Lienzo, necesario: number): void {
-  if (l.y + necesario > l.alto - 18) { l.doc.addPage(); l.y = INICIO; }
+  if (l.y + necesario > l.alto - 18) { l.doc.addPage(); fondoPagina(l.doc); l.y = INICIO; }
 }
 
 function seccion(l: Lienzo, titulo: string, nota = ''): void {
   espacio(l, 22);
   const { doc } = l;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...MARINO);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...P.titulo);
   doc.text(titulo, MARGEN, l.y);
   doc.setFillColor(...DORADO); doc.rect(MARGEN, l.y + 1.6, 12, 0.9, 'F');
-  if (nota) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS); doc.text(nota, l.ancho - MARGEN, l.y, { align: 'right' }); }
+  if (nota) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...P.gris); doc.text(nota, l.ancho - MARGEN, l.y, { align: 'right' }); }
   l.y += 6;
 }
 
@@ -134,12 +177,12 @@ function tarjetas(l: Lienzo, datos: { etiqueta: string; valor: string; acento?: 
   espacio(l, alto + 6);
   datos.forEach((t, i) => {
     const x = MARGEN + i * (ancho + espacioEntre);
-    doc.setFillColor(...FONDO_SUAVE); doc.setDrawColor(...BORDE); doc.setLineWidth(0.3);
+    doc.setFillColor(...P.tarjeta); doc.setDrawColor(...P.borde); doc.setLineWidth(0.3);
     doc.roundedRect(x, l.y, ancho, alto, 2, 2, 'FD');
-    doc.setFillColor(...(t.acento ?? MARINO)); doc.rect(x, l.y + 3, 1.2, alto - 6, 'F');
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+    doc.setFillColor(...(t.acento ?? P.titulo)); doc.rect(x, l.y + 3, 1.2, alto - 6, 'F');
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...P.gris);
     doc.text(t.etiqueta.toUpperCase(), x + 5, l.y + 6.5, { charSpace: 0.2 });
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...TEXTO);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...P.texto);
     doc.text(t.valor, x + 5, l.y + 14.5);
   });
   l.y += alto + 8;
@@ -152,7 +195,7 @@ function grafico(l: Lienzo, puntos: { etiqueta: string; valor: number }[]): void
   espacio(l, alto + 12);
   const maximo = Math.max(4, ...puntos.map(p => p.valor));
   const tope = [1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 500, 1000].find(v => v >= maximo) ?? maximo;
-  doc.setDrawColor(...BORDE); doc.setLineWidth(0.2); doc.setFontSize(7); doc.setTextColor(...GRIS); doc.setFont('helvetica', 'normal');
+  doc.setDrawColor(...P.borde); doc.setLineWidth(0.2); doc.setFontSize(7); doc.setTextColor(...P.gris); doc.setFont('helvetica', 'normal');
   for (const marca of [0, tope / 2, tope]) {
     const y = base - (marca / tope) * alto;
     doc.line(izq, y, der, y);
@@ -164,22 +207,22 @@ function grafico(l: Lienzo, puntos: { etiqueta: string; valor: number }[]): void
     const cx = izq + banda * i + banda / 2;
     if (p.valor > 0) {
       const h = Math.max(0.8, (p.valor / tope) * alto);
-      doc.setFillColor(...MARINO); doc.roundedRect(cx - anchoBarra / 2, base - h, anchoBarra, h, 0.6, 0.6, 'F');
-      if (puntos.length <= 16) { doc.setTextColor(...TEXTO); doc.setFont('helvetica', 'bold'); doc.text(String(p.valor), cx, base - h - 1.5, { align: 'center' }); doc.setFont('helvetica', 'normal'); }
+      doc.setFillColor(...P.barra); doc.roundedRect(cx - anchoBarra / 2, base - h, anchoBarra, h, 0.6, 0.6, 'F');
+      if (puntos.length <= 16) { doc.setTextColor(...P.texto); doc.setFont('helvetica', 'bold'); doc.text(String(p.valor), cx, base - h - 1.5, { align: 'center' }); doc.setFont('helvetica', 'normal'); }
     }
-    if (i % cada === 0) { doc.setTextColor(...GRIS); doc.text(p.etiqueta, cx, base + 4.5, { align: 'center' }); }
+    if (i % cada === 0) { doc.setTextColor(...P.gris); doc.text(p.etiqueta, cx, base + 4.5, { align: 'center' }); }
   });
   l.y = base + 12;
 }
 
-const ESTILO_TABLA = {
+const estiloTabla = () => ({
   theme: 'grid',
-  styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.2, textColor: TEXTO, lineColor: BORDE, lineWidth: 0.15, valign: 'middle' },
+  styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.2, textColor: P.texto, fillColor: P.fila, lineColor: P.borde, lineWidth: 0.15, valign: 'middle' },
   headStyles: { fillColor: MARINO, textColor: [255, 255, 255], fontStyle: 'bold', lineColor: MARINO },
-  footStyles: { fillColor: FONDO_SUAVE, textColor: TEXTO, fontStyle: 'bold' },
-  alternateRowStyles: { fillColor: [250, 251, 253] },
+  footStyles: { fillColor: P.tarjeta, textColor: P.texto, fontStyle: 'bold' },
+  alternateRowStyles: { fillColor: P.filaAlterna },
   margin: { left: MARGEN, right: MARGEN, top: INICIO, bottom: 18 }
-};
+});
 
 function tabla(l: Lienzo, opciones: Record<string, unknown>): void {
   espacio(l, 24);
@@ -191,7 +234,8 @@ function tabla(l: Lienzo, opciones: Record<string, unknown>): void {
     if ((d.section === 'head' || d.section === 'foot') && alineacion) d.cell.styles['halign'] = alineacion;
     propio?.(d);
   };
-  l.tabla(l.doc, { ...ESTILO_TABLA, startY: l.y, ...opciones, didParseCell });
+  // Las páginas nuevas que agrega la tabla reciben el fondo del tema antes de dibujar sus filas.
+  l.tabla(l.doc, { ...estiloTabla(), startY: l.y, ...opciones, didParseCell, willDrawPage: () => fondoPagina(l.doc) });
   l.y = ((l.doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY) + 9;
 }
 
@@ -199,7 +243,7 @@ const DERECHA = { halign: 'right' };
 
 /** PDF de la pestaña Ventas. */
 export async function pdfVentas(r: Reporte, ctx: Contexto): Promise<jsPDF> {
-  const l = await nuevoPdf('portrait');
+  const l = await nuevoPdf('portrait', ctx.tema);
   const promedio = r.unidadesVendidas ? r.importeTotal / r.unidadesVendidas : 0;
   const stock = r.stock.reduce((s, x) => s + x.total, 0);
   tarjetas(l, [
@@ -211,7 +255,7 @@ export async function pdfVentas(r: Reporte, ctx: Contexto): Promise<jsPDF> {
   const porMes = r.periodo === 'ANIO';
   seccion(l, `Motos vendidas ${porMes ? 'por mes' : 'por día'}`);
   if (r.unidadesVendidas) grafico(l, r.serie.map(p => ({ etiqueta: etiquetaPunto(p.fecha, porMes), valor: p.cantidad })));
-  else { l.doc.setFontSize(9); l.doc.setTextColor(...GRIS); l.doc.text('No hubo ventas en este periodo.', MARGEN, l.y + 2); l.y += 10; }
+  else { l.doc.setFontSize(9); l.doc.setTextColor(...P.gris); l.doc.text('No hubo ventas en este periodo.', MARGEN, l.y + 2); l.y += 10; }
 
   seccion(l, 'Ventas por tienda');
   tabla(l, {
@@ -262,23 +306,23 @@ function encabezadosRotacion(dias: number, empresa: boolean): string[] {
 
 /** PDF de la pestaña Rotación y stock (todas las filas del filtro elegido, no solo la página visible). */
 export async function pdfRotacion(r: ReporteRotacion, modelos: ModeloRotacion[], ctx: Contexto): Promise<jsPDF> {
-  const l = await nuevoPdf('landscape');
+  const l = await nuevoPdf('landscape', ctx.tema);
   const s = r.resumen;
   tarjetas(l, [
-    { etiqueta: 'Alta rotación', valor: ENTERO.format(s.alta), acento: COLOR_ROTACION.ALTA.texto },
-    { etiqueta: 'Media rotación', valor: ENTERO.format(s.media), acento: COLOR_ROTACION.MEDIA.texto },
-    { etiqueta: 'Baja rotación', valor: ENTERO.format(s.baja), acento: COLOR_ROTACION.BAJA.texto },
-    { etiqueta: 'Sin ventas', valor: ENTERO.format(s.sinVentas), acento: COLOR_ROTACION.SIN_VENTAS.texto },
-    { etiqueta: 'Por reponer', valor: ENTERO.format(s.conFaltante), acento: [185, 28, 28] }
+    { etiqueta: 'Alta rotación', valor: ENTERO.format(s.alta), acento: P.rotacion.ALTA.texto },
+    { etiqueta: 'Media rotación', valor: ENTERO.format(s.media), acento: P.rotacion.MEDIA.texto },
+    { etiqueta: 'Baja rotación', valor: ENTERO.format(s.baja), acento: P.rotacion.BAJA.texto },
+    { etiqueta: 'Sin ventas', valor: ENTERO.format(s.sinVentas), acento: P.rotacion.SIN_VENTAS.texto },
+    { etiqueta: 'Por reponer', valor: ENTERO.format(s.conFaltante), acento: P.rojo }
   ]);
   if (s.alertasTienda) {
     const { doc } = l;
     const texto = r.tienda
       ? `${s.alertasTienda} ${s.alertasTienda === 1 ? 'modelo de alta rotación no tiene' : 'modelos de alta rotación no tienen'} motos en ${r.tienda.nombre} ni envíos en camino.`
       : `${s.alertasTienda} ${s.alertasTienda === 1 ? 'modelo de alta rotación falta' : 'modelos de alta rotación faltan'} en alguna tienda. Conviene trasladar unidades desde almacén o pedirlas.`;
-    doc.setFillColor(254, 243, 199); doc.setDrawColor(245, 200, 90); doc.setLineWidth(0.3);
+    doc.setFillColor(...P.alerta.fondo); doc.setDrawColor(...P.alerta.borde); doc.setLineWidth(0.3);
     doc.roundedRect(MARGEN, l.y, l.ancho - MARGEN * 2, 10, 1.5, 1.5, 'FD');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(146, 92, 9);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...P.alerta.texto);
     doc.text('Atención: ' + texto, MARGEN + 4, l.y + 6.3);
     l.y += 16;
   }
@@ -295,15 +339,15 @@ export async function pdfRotacion(r: ReporteRotacion, modelos: ModeloRotacion[],
     didParseCell: (d: { section: string; column: { index: number }; row: { index: number }; cell: { styles: Record<string, unknown> } }) => {
       if (d.section !== 'body' || !modelos[d.row.index]) return;
       const m = modelos[d.row.index];
-      if (d.column.index === 2) { const c = COLOR_ROTACION[m.rotacion]; d.cell.styles['fillColor'] = c.fondo; d.cell.styles['textColor'] = c.texto; }
-      if (d.column.index === 10 && m.faltante > 0) { d.cell.styles['textColor'] = [185, 28, 28]; d.cell.styles['fontStyle'] = 'bold'; }
-      if (d.column.index === 5 && m.sinStockEnTienda) { d.cell.styles['textColor'] = [146, 92, 9]; d.cell.styles['fontStyle'] = 'bold'; }
-      if (d.column.index === 11 && m.tiendasSinStock?.length) d.cell.styles['textColor'] = [146, 92, 9];
+      if (d.column.index === 2) { const c = P.rotacion[m.rotacion]; d.cell.styles['fillColor'] = c.fondo; d.cell.styles['textColor'] = c.texto; }
+      if (d.column.index === 10 && m.faltante > 0) { d.cell.styles['textColor'] = P.rojo; d.cell.styles['fontStyle'] = 'bold'; }
+      if (d.column.index === 5 && m.sinStockEnTienda) { d.cell.styles['textColor'] = P.ambar; d.cell.styles['fontStyle'] = 'bold'; }
+      if (d.column.index === 11 && m.tiendasSinStock?.length) d.cell.styles['textColor'] = P.ambar;
     }
   });
   const { doc } = l;
   espacio(l, 12);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...P.gris);
   doc.text('Mínimo: lo que se vende en un mes. Faltan: mínimo menos el stock disponible.', MARGEN, l.y);
   marcoDePaginas(l, ctx);
   return l.doc;

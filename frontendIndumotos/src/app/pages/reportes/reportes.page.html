@@ -15,13 +15,13 @@
       }
       <div class="exportar" role="group" aria-label="Exportar la pestaña actual">
         <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="exportar('xlsx')" [disabled]="!puedeExportar() || !!exportando()"
-                title="Descargar en Excel con formato">
+                title="Descarga esta pestaña en Excel (.xlsx) con formato">
           @if (exportando() === 'xlsx') { <svg lucideLoaderCircle [size]="15" class="girando"></svg> Generando… }
-          @else { <svg lucideFileSpreadsheet [size]="15"></svg> Excel }</button>
+          @else { <svg lucideFileSpreadsheet [size]="15"></svg> Exportar Excel }</button>
         <button type="button" class="im-btn im-btn--primary im-btn--sm" (click)="exportar('pdf')" [disabled]="!puedeExportar() || !!exportando()"
-                title="Descargar el informe en PDF">
+                title="Descarga esta pestaña en PDF, con el tema que estás usando">
           @if (exportando() === 'pdf') { <svg lucideLoaderCircle [size]="15" class="girando"></svg> Generando… }
-          @else { <svg lucideFileDown [size]="15"></svg> PDF }</button>
+          @else { <svg lucideFileDown [size]="15"></svg> Exportar PDF }</button>
       </div>
     </div>
   </header>

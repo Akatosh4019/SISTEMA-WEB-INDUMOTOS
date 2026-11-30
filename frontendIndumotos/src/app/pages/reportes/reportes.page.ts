@@ -149,7 +149,9 @@ export class ReportesPage {
   async exportar(tipo: 'pdf' | 'xlsx'): Promise<void> {
     if (!this.puedeExportar() || this.exportando()) return;
     this.exportando.set(tipo); this.errorExportar.set('');
-    const ctx: Contexto = { titulo: this.tituloInforme(), detalle: this.detalleInforme(), usuario: this.usuario(), generado: new Date() };
+    // El PDF se genera con el mismo tema que la pantalla (claro u oscuro), sin cambiarla.
+    const tema = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const ctx: Contexto = { titulo: this.tituloInforme(), detalle: this.detalleInforme(), usuario: this.usuario(), generado: new Date(), tema };
     try {
       const rotacion = this.vista() === 'rotacion' ? this.rotacion() : undefined;
       if (rotacion) {

@@ -49,6 +49,17 @@ describe('Exportar Reportes', () => {
     expect(contenido).toContain('Atenci\xf3n: 1 modelo de alta rotaci\xf3n falta en alguna tienda');
   });
 
+  it('el PDF sigue el tema oscuro: fondo oscuro en todas las páginas y la marca igual', async () => {
+    const oscuro = await pdfRotacion(rotacion, modelos, { ...ctx, titulo: 'Rotación y stock mínimo', tema: 'dark' });
+    const claro = await pdfRotacion(rotacion, modelos, { ...ctx, titulo: 'Rotación y stock mínimo', tema: 'light' });
+    const contenido = texto(oscuro);
+    // Fondo de página del tema oscuro (13, 22, 37) en cada página; el claro no lo tiene.
+    const fondo = /0\.05 0\.09 0\.15 rg/g;
+    expect((contenido.match(fondo) ?? []).length).toBeGreaterThanOrEqual(oscuro.getNumberOfPages());
+    expect(texto(claro).match(fondo)).toBeNull();
+    expect(contenido).toContain('INDUMOTOS');
+  });
+
   it('el Excel de rotación tiene título, encabezado azul, colores por nivel, filtro y encabezado fijo', async () => {
     const libro = await excelRotacion(rotacion, modelos, { ...ctx, titulo: 'Rotación y stock mínimo' });
     const hoja = libro.getWorksheet('Rotación y stock')!;
