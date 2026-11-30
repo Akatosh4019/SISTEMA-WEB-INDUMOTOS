@@ -241,6 +241,10 @@ function tabla(l: Lienzo, opciones: Record<string, unknown>): void {
 
 const DERECHA = { halign: 'right' };
 
+const TIPOS_SEDE: Record<string, string> = { ALMACEN: 'Almacén', TIENDA: 'Tienda', TALLER: 'Taller', DESPACHO: 'Despacho' };
+/** Nombre legible del tipo de sede. */
+export function tipoSede(tipo: string): string { return TIPOS_SEDE[tipo] ?? (tipo === '-' ? '—' : tipo.charAt(0) + tipo.slice(1).toLowerCase()); }
+
 /** PDF de la pestaña Ventas. */
 export async function pdfVentas(r: Reporte, ctx: Contexto): Promise<jsPDF> {
   const l = await nuevoPdf('portrait', ctx.tema);
@@ -279,11 +283,20 @@ export async function pdfVentas(r: Reporte, ctx: Contexto): Promise<jsPDF> {
     columnStyles: { 0: { cellWidth: 10, halign: 'center' }, 3: DERECHA, 4: DERECHA }
   });
 
-  seccion(l, 'Stock actual por modelo', 'No depende del periodo');
+  seccion(l, 'Stock por sede', 'Motos sin vender hoy; no depende del periodo');
+  const porSede = r.porSede ?? [];
   tabla(l, {
-    head: [['Marca', 'Modelo', 'En almacén', 'En tienda', 'En camino', 'Total']],
-    body: r.stock.map(s => [s.marca, s.modelo, s.enAlmacen, s.enTienda, s.enCamino, s.total]),
-    columnStyles: { 2: DERECHA, 3: DERECHA, 4: DERECHA, 5: { halign: 'right', fontStyle: 'bold' } }
+    head: [['Sede', 'Tipo', 'En la sede', 'En camino hacia ella']],
+    body: porSede.length ? porSede.map(s => [s.sede, tipoSede(s.tipo), ENTERO.format(s.enSede), ENTERO.format(s.llegando)]) : [['Sin motos en stock', '', '', '']],
+    foot: porSede.length ? [['Total', '', ENTERO.format(porSede.reduce((t, s) => t + s.enSede, 0)), ENTERO.format(porSede.reduce((t, s) => t + s.llegando, 0))]] : undefined,
+    columnStyles: { 2: DERECHA, 3: DERECHA }
+  });
+
+  seccion(l, 'Stock actual por modelo', 'No depende del periodo · Otras sedes: taller, despacho u otra');
+  tabla(l, {
+    head: [['Marca', 'Modelo', 'En almacén', 'En tienda', 'En camino', 'Otras sedes', 'Total']],
+    body: r.stock.map(s => [s.marca, s.modelo, s.enAlmacen, s.enTienda, s.enCamino, s.otrasSedes ?? 0, s.total]),
+    columnStyles: { 2: DERECHA, 3: DERECHA, 4: DERECHA, 5: DERECHA, 6: { halign: 'right', fontStyle: 'bold' } }
   });
   marcoDePaginas(l, ctx);
   return l.doc;
@@ -293,15 +306,19 @@ export async function pdfVentas(r: Reporte, ctx: Contexto): Promise<jsPDF> {
 export function filasRotacion(modelos: ModeloRotacion[], empresa: boolean): (string | number)[][] {
   return modelos.map(m => {
     const fila: (string | number)[] = [m.marca, m.modelo, COLOR_ROTACION[m.rotacion].nombre, m.vendidas, Number(m.ventaMensual),
-      m.enTienda, m.enAlmacen, m.enCamino, m.stock, m.minimoSugerido, m.faltante];
+      m.enTienda, m.enAlmacen, m.enCamino];
+    // «Otras sedes» (taller, despacho) solo en el reporte de toda la empresa, igual que en pantalla.
+    if (empresa) fila.push(m.otrasSedes ?? 0);
+    fila.push(m.stock, m.minimoSugerido, m.faltante);
     if (empresa) fila.push((m.tiendasSinStock ?? []).join(', '));
     return fila;
   });
 }
 
 function encabezadosRotacion(dias: number, empresa: boolean): string[] {
-  const base = ['Marca', 'Modelo', 'Rotación', `Vendidas (${dias} d)`, 'Venta/mes', 'En tienda', 'Almacén', 'En camino', 'Stock', 'Mínimo', 'Faltan'];
-  return empresa ? [...base, 'Falta en tiendas'] : base;
+  const inicio = ['Marca', 'Modelo', 'Rotación', `Vendidas (${dias} d)`, 'Venta/mes', 'En tienda', 'Almacén', 'En camino'];
+  const fin = ['Stock', 'Mínimo', 'Faltan'];
+  return empresa ? [...inicio, 'Otras sedes', ...fin, 'Falta en tiendas'] : [...inicio, ...fin];
 }
 
 /** PDF de la pestaña Rotación y stock (todas las filas del filtro elegido, no solo la página visible). */
@@ -327,6 +344,7 @@ export async function pdfRotacion(r: ReporteRotacion, modelos: ModeloRotacion[],
     l.y += 16;
   }
   const empresa = !r.tienda;
+  const o = empresa ? 1 : 0; // columna «Otras sedes»
   seccion(l, 'Rotación por modelo', `${modelos.length} ${modelos.length === 1 ? 'modelo' : 'modelos'}`);
   const filas = filasRotacion(modelos, empresa).map(f => f.map((v, i) => i === 4 ? new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 }).format(Number(v)) : v));
   tabla(l, {
@@ -334,15 +352,16 @@ export async function pdfRotacion(r: ReporteRotacion, modelos: ModeloRotacion[],
     body: filas.length ? filas : [['Ningún modelo en este filtro']],
     columnStyles: {
       2: { halign: 'center', fontStyle: 'bold' }, 3: DERECHA, 4: DERECHA, 5: DERECHA, 6: DERECHA, 7: DERECHA,
-      8: { halign: 'right', fontStyle: 'bold' }, 9: DERECHA, 10: DERECHA
+      ...(empresa ? { 8: DERECHA } : {}),
+      [8 + o]: { halign: 'right', fontStyle: 'bold' }, [9 + o]: DERECHA, [10 + o]: DERECHA
     },
     didParseCell: (d: { section: string; column: { index: number }; row: { index: number }; cell: { styles: Record<string, unknown> } }) => {
       if (d.section !== 'body' || !modelos[d.row.index]) return;
       const m = modelos[d.row.index];
       if (d.column.index === 2) { const c = P.rotacion[m.rotacion]; d.cell.styles['fillColor'] = c.fondo; d.cell.styles['textColor'] = c.texto; }
-      if (d.column.index === 10 && m.faltante > 0) { d.cell.styles['textColor'] = P.rojo; d.cell.styles['fontStyle'] = 'bold'; }
+      if (d.column.index === 10 + o && m.faltante > 0) { d.cell.styles['textColor'] = P.rojo; d.cell.styles['fontStyle'] = 'bold'; }
       if (d.column.index === 5 && m.sinStockEnTienda) { d.cell.styles['textColor'] = P.ambar; d.cell.styles['fontStyle'] = 'bold'; }
-      if (d.column.index === 11 && m.tiendasSinStock?.length) d.cell.styles['textColor'] = P.ambar;
+      if (d.column.index === 11 + o && m.tiendasSinStock?.length) d.cell.styles['textColor'] = P.ambar;
     }
   });
   const { doc } = l;
@@ -476,9 +495,16 @@ export async function excelVentas(r: Reporte, ctx: Contexto): Promise<Workbook> 
     [...r.masVendidos.map(m => ['Más vendidos', m.marca, m.modelo, m.cantidad, m.importe]), ...r.menosVendidos.map(m => ['Menos vendidos', m.marca, m.modelo, m.cantidad, m.importe])]);
 
   const stock = libro.addWorksheet('Stock por modelo');
-  fila = tituloHoja(stock, 6, ctx, 'Stock actual por modelo');
-  tablaHoja(stock, fila, [{ titulo: 'Marca', ancho: 18 }, { titulo: 'Modelo', ancho: 26 }, { titulo: 'En almacén', ancho: 13, formato: FORMATO_ENTERO }, { titulo: 'En tienda', ancho: 13, formato: FORMATO_ENTERO }, { titulo: 'En camino', ancho: 13, formato: FORMATO_ENTERO }, { titulo: 'Total', ancho: 11, formato: FORMATO_ENTERO }],
-    r.stock.map(s => [s.marca, s.modelo, s.enAlmacen, s.enTienda, s.enCamino, s.total]));
+  fila = tituloHoja(stock, 7, ctx, 'Stock actual por modelo');
+  tablaHoja(stock, fila, [{ titulo: 'Marca', ancho: 18 }, { titulo: 'Modelo', ancho: 26 }, { titulo: 'En almacén', ancho: 13, formato: FORMATO_ENTERO }, { titulo: 'En tienda', ancho: 13, formato: FORMATO_ENTERO }, { titulo: 'En camino', ancho: 13, formato: FORMATO_ENTERO }, { titulo: 'Otras sedes', ancho: 13, formato: FORMATO_ENTERO }, { titulo: 'Total', ancho: 11, formato: FORMATO_ENTERO }],
+    r.stock.map(s => [s.marca, s.modelo, s.enAlmacen, s.enTienda, s.enCamino, s.otrasSedes ?? 0, s.total]));
+
+  const sedes = libro.addWorksheet('Stock por sede');
+  const porSede = r.porSede ?? [];
+  fila = tituloHoja(sedes, 4, ctx, 'Stock por sede (motos sin vender)');
+  tablaHoja(sedes, fila, [{ titulo: 'Sede', ancho: 32 }, { titulo: 'Tipo', ancho: 14 }, { titulo: 'En la sede', ancho: 13, formato: FORMATO_ENTERO }, { titulo: 'En camino hacia ella', ancho: 20, formato: FORMATO_ENTERO }],
+    porSede.map(s => [s.sede, tipoSede(s.tipo), s.enSede, s.llegando]),
+    ['Total', '', porSede.reduce((t, s) => t + s.enSede, 0), porSede.reduce((t, s) => t + s.llegando, 0)]);
   return libro;
 }
 
@@ -489,10 +515,11 @@ export async function excelRotacion(r: ReporteRotacion, modelos: ModeloRotacion[
   const hoja = libro.addWorksheet('Rotación y stock', { properties: { tabColor: { argb: argb(DORADO) } } });
   const titulos = encabezadosRotacion(r.dias, empresa);
   const fila = tituloHoja(hoja, titulos.length, ctx, ctx.titulo);
-  const anchos = [16, 24, 12, 15, 12, 11, 11, 11, 10, 10, 10, 34];
+  const o = empresa ? 1 : 0; // columna «Otras sedes»
+  const anchos = empresa ? [16, 24, 12, 15, 12, 11, 11, 11, 12, 10, 10, 10, 34] : [16, 24, 12, 15, 12, 11, 11, 11, 10, 10, 10];
   const columnas: Columna[] = titulos.map((titulo, i) => ({
     titulo, ancho: anchos[i], centro: i === 2,
-    formato: i >= 3 && i <= 10 ? (i === 4 ? '#,##0.0' : FORMATO_ENTERO) : undefined
+    formato: i >= 3 && i <= 10 + o ? (i === 4 ? '#,##0.0' : FORMATO_ENTERO) : undefined
   }));
   tablaHoja(hoja, fila, columnas, filasRotacion(modelos, empresa));
   modelos.forEach((m, i) => {
@@ -501,9 +528,9 @@ export async function excelRotacion(r: ReporteRotacion, modelos: ModeloRotacion[
     const celda: Cell = f.getCell(3);
     celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(nivel.fondo) } };
     celda.font = { name: 'Calibri', size: 11, bold: true, color: { argb: argb(nivel.texto) } };
-    if (m.faltante > 0) f.getCell(11).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFB91C1C' } };
+    if (m.faltante > 0) f.getCell(11 + o).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFB91C1C' } };
     if (m.sinStockEnTienda) f.getCell(6).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF925C09' } };
-    f.getCell(9).font = { name: 'Calibri', size: 11, bold: true, color: { argb: argb(TEXTO) } };
+    f.getCell(9 + o).font = { name: 'Calibri', size: 11, bold: true, color: { argb: argb(TEXTO) } };
   });
   const nota = hoja.getRow(fila + modelos.length + 2).getCell(1);
   nota.value = 'Mínimo: lo que se vende en un mes. Faltan: mínimo menos el stock disponible.';

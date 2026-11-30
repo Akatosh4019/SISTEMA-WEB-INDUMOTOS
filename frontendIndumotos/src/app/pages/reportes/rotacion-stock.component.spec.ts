@@ -8,11 +8,11 @@ const reporte: ReporteRotacion = {
   tienda: null, tiendas: [{ id: 2, nombre: 'Tienda Puruchuco' }, { id: 5, nombre: 'Tienda norte' }],
   resumen: { alta: 1, media: 1, baja: 0, sinVentas: 1, alertasTienda: 1, conFaltante: 1 },
   modelos: [
-    { marca: 'Honda', modelo: 'CB 190R', rotacion: 'ALTA', vendidas: 9, ventaMensual: 3, enAlmacen: 2, enTienda: 0, enCamino: 0, stock: 2,
+    { marca: 'Honda', modelo: 'CB 190R', rotacion: 'ALTA', vendidas: 9, ventaMensual: 3, enAlmacen: 2, enTienda: 0, enCamino: 0, otrasSedes: 0, stock: 2,
       minimoSugerido: 3, faltante: 1, sinStockEnTienda: true, tiendasSinStock: ['Tienda Puruchuco', 'Tienda norte'] },
-    { marca: 'Bajaj', modelo: 'Pulsar NS 200', rotacion: 'MEDIA', vendidas: 3, ventaMensual: 1, enAlmacen: 1, enTienda: 2, enCamino: 0, stock: 3,
+    { marca: 'Bajaj', modelo: 'Pulsar NS 200', rotacion: 'MEDIA', vendidas: 3, ventaMensual: 1, enAlmacen: 1, enTienda: 2, enCamino: 0, otrasSedes: 0, stock: 3,
       minimoSugerido: 1, faltante: 0, sinStockEnTienda: false, tiendasSinStock: [] },
-    { marca: 'Ronco', modelo: 'Thor 150', rotacion: 'SIN_VENTAS', vendidas: 0, ventaMensual: 0, enAlmacen: 4, enTienda: 0, enCamino: 0, stock: 4,
+    { marca: 'Ronco', modelo: 'Thor 150', rotacion: 'SIN_VENTAS', vendidas: 0, ventaMensual: 0, enAlmacen: 4, enTienda: 0, enCamino: 0, otrasSedes: 0, stock: 4,
       minimoSugerido: 0, faltante: 0, sinStockEnTienda: false, tiendasSinStock: [] }
   ]
 };

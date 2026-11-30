@@ -53,3 +53,4 @@
 .girando { animation: girar .8s linear infinite; }
 @keyframes girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .girando { animation: none; } }
+.im-table tfoot th { border-top: 2px solid var(--im-border); }

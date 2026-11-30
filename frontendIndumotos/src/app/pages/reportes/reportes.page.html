@@ -150,6 +150,29 @@
         </section>
       </div>
 
+      <!-- ===== Stock por sede ===== -->
+      <section class="im-panel">
+        <div class="im-panel-head">
+          <span class="im-panel-icon"><svg lucidePackage [size]="20"></svg></span>
+          <div><h2>Stock por sede</h2><p>Motos sin vender hoy en cada sede y las que van en camino hacia ella. No depende del periodo.</p></div>
+        </div>
+        @if (r.porSede?.length) {
+          <div class="im-table-wrap">
+            <table class="im-table">
+              <thead><tr><th>Sede</th><th>Tipo</th><th class="num">En la sede</th><th class="num">En camino hacia ella</th></tr></thead>
+              <tbody>
+                @for (s of r.porSede; track s.sede) {
+                  <tr><td><strong>{{ s.sede }}</strong></td><td>{{ tipoSede(s.tipo) }}</td><td class="num">{{ numero(s.enSede) }}</td><td class="num">{{ numero(s.llegando) }}</td></tr>
+                }
+              </tbody>
+              <tfoot><tr><th>Total</th><th></th><th class="num">{{ numero(totalSedes().enSede) }}</th><th class="num">{{ numero(totalSedes().llegando) }}</th></tr></tfoot>
+            </table>
+          </div>
+        } @else {
+          <div class="im-empty"><svg lucidePackage [size]="22"></svg><strong>Sin motos en stock</strong></div>
+        }
+      </section>
+
     </div>
   }
   }

@@ -8,7 +8,7 @@ import {
 } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
-import { Contexto, descargarExcel, descargarPdf, excelRotacion, excelVentas, nombreArchivo, pdfRotacion, pdfVentas } from './exportar-informe';
+import { Contexto, descargarExcel, descargarPdf, excelRotacion, excelVentas, nombreArchivo, pdfRotacion, pdfVentas, tipoSede } from './exportar-informe';
 import { RotacionStockComponent } from './rotacion-stock.component';
 
 export type Periodo = 'SEMANA' | 'MES' | 'ANIO';
@@ -17,10 +17,13 @@ export type VistaReporte = 'ventas' | 'rotacion';
 export interface ModeloVendido { marca: string; modelo: string; cantidad: number; importe: number; }
 export interface TiendaVentas { tienda: string; cantidad: number; importe: number; }
 export interface Punto { fecha: string; cantidad: number; }
-export interface StockModelo { marca: string; modelo: string; total: number; enAlmacen: number; enTienda: number; enCamino: number; }
+/** otrasSedes: taller, despacho u otra sede (o sin ubicación confirmada), para que las columnas sumen el total. */
+export interface StockModelo { marca: string; modelo: string; total: number; enAlmacen: number; enTienda: number; enCamino: number; otrasSedes: number; }
+/** Motos sin vender en cada sede y las que van en camino hacia ella. tipo: ALMACEN, TIENDA, TALLER, DESPACHO o '-'. */
+export interface StockSede { sede: string; tipo: string; enSede: number; llegando: number; }
 export interface Reporte {
   periodo: Periodo; desde: string; hasta: string; unidadesVendidas: number; importeTotal: number;
-  masVendidos: ModeloVendido[]; menosVendidos: ModeloVendido[]; porTienda: TiendaVentas[]; serie: Punto[]; stock: StockModelo[];
+  masVendidos: ModeloVendido[]; menosVendidos: ModeloVendido[]; porTienda: TiendaVentas[]; serie: Punto[]; stock: StockModelo[]; porSede?: StockSede[];
 }
 
 /** Una barra del gráfico, ya posicionada en el lienzo SVG. */
@@ -81,6 +84,8 @@ export class ReportesPage {
 
   readonly precioPromedio = computed(() => { const r = this.reporte(); return r && r.unidadesVendidas ? r.importeTotal / r.unidadesVendidas : 0; });
   readonly stockTotal = computed(() => (this.reporte()?.stock ?? []).reduce((s, x) => s + x.total, 0));
+  readonly totalSedes = computed(() => (this.reporte()?.porSede ?? []).reduce((t, s) => ({ enSede: t.enSede + s.enSede, llegando: t.llegando + s.llegando }), { enSede: 0, llegando: 0 }));
+  readonly tipoSede = tipoSede;
   readonly tope = computed(() => topeEje(Math.max(0, ...(this.reporte()?.serie ?? []).map(p => p.cantidad))));
   readonly marcasEje = computed(() => { const t = this.tope(); return [0, t / 2, t]; });
 
