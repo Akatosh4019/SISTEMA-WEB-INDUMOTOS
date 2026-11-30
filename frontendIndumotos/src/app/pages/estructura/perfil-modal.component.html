@@ -44,12 +44,12 @@
                   <div>
                     <h3 id="pf-b-personal">Información personal</h3>
                     <p>{{ reglas().editaTodo ? 'Puedes actualizarla con «Editar datos».'
-                      : 'Tú actualizas tu teléfono. El nombre, el documento y el correo los corrige Administración.' }}</p>
+                      : 'Tú actualizas tu teléfono. El nombre, el DNI y el correo los corrige Administración.' }}</p>
                   </div>
                 </header>
                 <dl class="pf-lista">
                   <div class="pf-fila"><dt>Nombre completo</dt><dd>{{ p.nombreCompleto }}</dd></div>
-                  <div class="pf-fila"><dt>Documento</dt>
+                  <div class="pf-fila"><dt>DNI</dt>
                     <dd>@if (documento(); as d) { {{ d }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
                   <div class="pf-fila"><dt>Teléfono</dt>
                     <dd>@if (p.telefono) { +51 {{ p.telefono }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
@@ -144,7 +144,7 @@
               } @else {
                 <dl class="pf-lista pf-bloqueado">
                   <div class="pf-fila"><dt>Nombre completo</dt><dd>{{ p.nombreCompleto }}</dd><span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
-                  <div class="pf-fila"><dt>Documento</dt>
+                  <div class="pf-fila"><dt>DNI</dt>
                     <dd>@if (documento(); as d) { {{ d }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd>
                     <span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
                   <div class="pf-fila"><dt>Correo</dt>

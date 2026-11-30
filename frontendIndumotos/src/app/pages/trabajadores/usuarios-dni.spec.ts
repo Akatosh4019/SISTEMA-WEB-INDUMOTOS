@@ -310,3 +310,52 @@ describe('Nuevo trabajador: avisos mientras se llena', () => {
     expect(page.created()).toBeNull();
   });
 });
+
+describe('Ficha: editar datos del trabajador', () => {
+  const datos = { nombreCompleto: 'Miguel Rojas', nombreUsuario: 'miguel', tipoDocumento: 'DNI', documento: '75711318',
+    telefono: '987 654 321', correo: 'miguel@indumotos.test', creadoPor: 'admin', debeCambiarClave: false };
+  function editar() {
+    const r = crear();
+    r.page.cerrarNuevo();
+    r.page.seleccionId.set(2); r.page.datos.set(datos as never);
+    r.page.abrirEdicion(2);
+    return r;
+  }
+
+  it('muestra cada error debajo de su campo y no guarda', () => {
+    const { page, http } = editar();
+    page.datosForm.nombreCompleto = ' '; page.datosForm.telefono = '987 65'; page.datosForm.correo = 'miguel@hotmail.com';
+    page.guardarDatos(2);
+    expect(page.errDato('nombreCompleto')).toBe('Escribe el nombre completo.');
+    expect(page.errDato('telefono')).toBe('Faltan 4 dígitos: el celular debe tener 9 dígitos.');
+    expect(page.errDato('correo')).toContain('Gmail');
+    expect(page.errorDetalle()).toBe('');
+    http.expectNone(r => r.method === 'PUT');
+    page.datosForm.telefono = '987 654 321'; page.quitarErrorDato('telefono');
+    expect(page.errDato('telefono')).toBe('');
+  });
+
+  it('conserva el correo ya registrado aunque no sea de Gmail y guarda', () => {
+    const { page, http } = editar();
+    page.datosForm.nombreCompleto = 'Miguel Rojas Díaz';
+    page.guardarDatos(2);
+    const req = http.expectOne(r => r.method === 'PUT' && r.url === '/api/v1/usuarios/2/datos');
+    expect(req.request.body).toMatchObject({ correo: 'miguel@indumotos.test', telefono: '987 654 321' });
+  });
+
+  it('pide confirmar antes de descartar cambios; sin cambios cancela directo', () => {
+    const { page } = editar();
+    page.cancelarEdicion();
+    expect(page.editandoDatos()).toBe(false);
+    page.abrirEdicion(2); page.datosForm.correo = 'miguel.rojas@gmail.com';
+    page.cancelarEdicion();
+    expect(page.editandoDatos()).toBe(true);
+    expect(page.confirmandoCancelar()).toBe(true);
+    page.confirmandoCancelar.set(false);
+    page.cerrarDetalle(); // Esc tampoco descarta sin confirmar
+    expect(page.seleccionId()).toBe(2);
+    expect(page.confirmandoCancelar()).toBe(true);
+    page.descartarEdicion();
+    expect(page.editandoDatos()).toBe(false);
+  });
+});

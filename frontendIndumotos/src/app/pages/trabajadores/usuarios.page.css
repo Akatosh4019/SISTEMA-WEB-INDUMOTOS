@@ -86,7 +86,7 @@
 .edit-worker { margin: 0 8px var(--im-space-4) 0; }
 .worker-edit { display: grid; gap: var(--im-space-3); padding: var(--im-space-4); border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-surface-soft); margin-bottom: var(--im-space-4); }
 .worker-edit h3 { margin: 0; font-size: var(--im-text); }
-.form-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.form-actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .section-title { display: flex; align-items: center; gap: 6px; font-size: 15px; margin: var(--im-space-5) 0 var(--im-space-3); color: var(--im-navy-900); }
 .section-title:first-child { margin-top: 0; }
 .permission-grid { list-style: none; margin: 0 0 var(--im-space-4); padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

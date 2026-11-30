@@ -165,6 +165,10 @@ export class UsuariosPage implements OnInit {
   readonly editandoDatos = signal(false);
   readonly guardandoDatos = signal(false);
   datosForm = { nombreCompleto: '', nombreUsuario: '', tipoDocumento: 'DNI' as TipoDocumento, documento: '', telefono: '', correo: '' };
+  /** Datos al abrir "Editar datos": sirven para saber si hay cambios sin guardar. */
+  private datosOriginales: typeof this.datosForm | null = null;
+  readonly erroresEdicion = signal<Record<string, string>>({});
+  readonly confirmandoCancelar = signal(false);
   /** Todas las sedes activas de la empresa (almacenes, tiendas y talleres). */
   readonly sedesEmpresa = signal<Tienda[]>([]);
   readonly tiendas = computed(() => this.sedesEmpresa().filter(t => t.tipo === 'TIENDA'));
@@ -551,7 +555,11 @@ export class UsuariosPage implements OnInit {
     });
   }
   @HostListener('document:keydown.escape') cerrarDetalle(): void {
-    this.cerrarNuevo(); this.seleccionId.set(null); this.detalle.set(null); this.datos.set(null);
+    if (this.nuevoAbierto()) { this.cerrarNuevo(); return; }
+    // Con cambios sin guardar en "Editar datos", primero se pide confirmar.
+    if (this.editandoDatos() && this.hayCambiosDatos() && !this.confirmandoCancelar()) { this.confirmandoCancelar.set(true); return; }
+    this.editandoDatos.set(false); this.confirmandoCancelar.set(false); this.erroresEdicion.set({});
+    this.seleccionId.set(null); this.detalle.set(null); this.datos.set(null);
     this.historial.set([]); this.confirmando.set(false);
   }
 
@@ -561,6 +569,8 @@ export class UsuariosPage implements OnInit {
       this.datosForm = { nombreCompleto: x.nombreCompleto, nombreUsuario: x.nombreUsuario,
         tipoDocumento: (x.tipoDocumento as TipoDocumento) ?? 'DNI', documento: x.documento ?? '',
         telefono: celularConEspacios(x.telefono), correo: x.correo ?? '' };
+      this.datosOriginales = { ...this.datosForm };
+      this.erroresEdicion.set({}); this.confirmandoCancelar.set(false);
       this.editandoDatos.set(true);
     };
     if (d) { llenar(d); return; }
@@ -570,20 +580,53 @@ export class UsuariosPage implements OnInit {
       error: err => this.errorDetalle.set(apiError(err))
     });
   }
+  /** Errores de "Editar datos", campo por campo y en el orden en que aparecen (mismas reglas que la API). */
+  erroresDatos(): Record<string, string> {
+    const f = this.datosForm, e: Record<string, string> = {};
+    if (!f.nombreCompleto.trim()) e['nombreCompleto'] = 'Escribe el nombre completo.';
+    const doc = f.documento.trim();
+    if (doc && f.tipoDocumento === 'DNI' && !this.esDni(doc)) e['documento'] = 'El DNI debe tener 8 dígitos.';
+    else if (doc && !/^[A-Za-z0-9-]{5,20}$/.test(doc)) e['documento'] = 'Usa entre 5 y 20 letras, números o guiones.';
+    const celular = errorCelular(f.telefono, 'Escribe el celular del trabajador.');
+    if (celular) e['telefono'] = celular;
+    // El correo es obligatorio; uno nuevo debe ser de Gmail (el ya registrado se conserva, igual que en la API).
+    const correo = f.correo.trim().toLowerCase();
+    if (!correo) e['correo'] = 'Escribe el correo del trabajador.';
+    else if (correo !== (this.datos()?.correo ?? '').toLowerCase() && !esCorreoGmail(correo)) e['correo'] = MENSAJE_GMAIL;
+    const usuario = f.nombreUsuario.trim();
+    if (!usuario) e['nombreUsuario'] = 'Escribe el nombre de usuario.';
+    else if (!/^[A-Za-z0-9._-]{3,80}$/.test(usuario)) e['nombreUsuario'] = 'Mínimo 3 caracteres: letras, números, punto, guion o guion bajo.';
+    return e;
+  }
+  errDato(campo: string): string { return this.erroresEdicion()[campo] ?? ''; }
+  /** Al corregir un campo se quita su error. */
+  quitarErrorDato(campo: string): void {
+    if (this.erroresEdicion()[campo]) this.erroresEdicion.update(e => { const { [campo]: _, ...resto } = e; return resto; });
+    this.confirmandoCancelar.set(false);
+  }
+  hayCambiosDatos(): boolean {
+    const o = this.datosOriginales, f = this.datosForm;
+    return !!o && (Object.keys(f) as (keyof typeof f)[]).some(k => (f[k] ?? '').toString().trim() !== (o[k] ?? '').toString().trim());
+  }
+  /** Cancelar "Editar datos": si hay cambios sin guardar, primero se pide confirmar. */
+  cancelarEdicion(): void {
+    if (this.guardandoDatos()) return;
+    if (this.hayCambiosDatos() && !this.confirmandoCancelar()) { this.confirmandoCancelar.set(true); return; }
+    this.descartarEdicion();
+  }
+  descartarEdicion(): void {
+    this.editandoDatos.set(false); this.confirmandoCancelar.set(false); this.erroresEdicion.set({}); this.errorDetalle.set('');
+  }
   guardarDatos(id: number): void {
     if (this.guardandoDatos()) return;
-    if (this.datosForm.tipoDocumento === 'DNI' && this.datosForm.documento.trim() && !this.esDni(this.datosForm.documento)) {
-      this.errorDetalle.set('El DNI debe tener 8 dígitos.'); return;
-    }
-    const celular = errorCelular(this.datosForm.telefono, 'Escribe el celular del trabajador.');
-    if (celular) {
-      this.errorDetalle.set(celular); return;
-    }
-    // El correo es obligatorio; uno nuevo debe ser de Gmail (el ya registrado se conserva, igual que en la API).
-    const correo = this.datosForm.correo.trim().toLowerCase();
-    if (!correo) { this.errorDetalle.set('El correo es obligatorio.'); return; }
-    if (correo !== (this.datos()?.correo ?? '').toLowerCase() && !esCorreoGmail(correo)) {
-      this.errorDetalle.set(MENSAJE_GMAIL); return;
+    this.confirmandoCancelar.set(false);
+    const errores = this.erroresDatos();
+    this.erroresEdicion.set(errores);
+    if (Object.keys(errores).length) {
+      const ids: Record<string, string> = { nombreCompleto: 'editarNombre', documento: 'editarDocumento', telefono: 'editarTelefono',
+        correo: 'editarCorreo', nombreUsuario: 'editarUsuario' };
+      document.getElementById(ids[Object.keys(errores)[0]] ?? '')?.focus();
+      return;
     }
     this.guardandoDatos.set(true); this.errorDetalle.set('');
     const tipoDocumento = this.datosForm.documento.trim() ? this.datosForm.tipoDocumento : null;

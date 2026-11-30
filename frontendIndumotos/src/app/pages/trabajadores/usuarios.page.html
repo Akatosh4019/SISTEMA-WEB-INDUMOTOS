@@ -267,7 +267,7 @@
         @if (!editandoDatos()) {
           <dl class="facts">
             <div><dt><svg lucideIdCard [size]="14"></svg> {{ nombreTipo(datos()?.tipoDocumento) }}</dt><dd>{{ datos()?.documento || 'Sin registrar' }}</dd></div>
-            <div><dt><svg lucidePhone [size]="14"></svg> Teléfono</dt><dd>{{ datos()?.telefono || 'Sin registrar' }}</dd></div>
+            <div><dt><svg lucidePhone [size]="14"></svg> Teléfono</dt><dd>@if (datos()?.telefono; as tel) { +51 {{ tel }} } @else { Sin registrar }</dd></div>
             <div><dt><svg lucideMail [size]="14"></svg> Correo</dt><dd>{{ datos()?.correo || 'Sin registrar' }}</dd></div>
             <div><dt><svg lucideUserRound [size]="14"></svg> Usuario</dt><dd>&#64;{{ cuenta.nombreUsuario }}</dd></div>
             <div><dt><svg lucideShieldCheck [size]="14"></svg> Rol</dt><dd>{{ cuenta.rolNombre || nombreRol(cuenta.rolCodigo) }}</dd></div>
@@ -281,27 +281,52 @@
             <button type="button" class="im-btn im-btn--secondary edit-worker" (click)="abrirEdicion(cuenta.id)" [disabled]="guardandoDatos()"><svg lucidePencil [size]="15"></svg> Editar datos</button>
           }
         } @else {
-          <form class="worker-edit" (ngSubmit)="guardarDatos(cuenta.id)" #editor="ngForm">
+          <form class="worker-edit" (ngSubmit)="guardarDatos(cuenta.id)" novalidate>
             <h3>Datos del trabajador y acceso</h3>
-            <label class="im-field"><span>Nombre completo</span><input class="im-input" id="editarNombre" name="editarNombre" [(ngModel)]="datosForm.nombreCompleto" required maxlength="180" /></label>
+            <p class="im-field-hint obligatorios">Los campos con <span class="im-required">*</span> son obligatorios.</p>
+            <label class="im-field"><span>Nombre completo <span class="im-required" aria-hidden="true">*</span></span>
+              <input class="im-input" id="editarNombre" name="editarNombre" [(ngModel)]="datosForm.nombreCompleto" (ngModelChange)="quitarErrorDato('nombreCompleto')"
+                     required maxlength="180" [attr.aria-invalid]="!!errDato('nombreCompleto')" />
+              @if (errDato('nombreCompleto'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }</label>
             <div class="grid">
               <label class="im-field"><span>Tipo de documento</span>
-                <select class="im-input" name="editarTipo" [(ngModel)]="datosForm.tipoDocumento">
+                <select class="im-input" name="editarTipo" [(ngModel)]="datosForm.tipoDocumento" (ngModelChange)="quitarErrorDato('documento')">
                   @for (t of tiposDocumento; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
                 </select></label>
-              <label class="im-field"><span>Número de documento</span><input class="im-input" id="editarDocumento" name="editarDocumento" [(ngModel)]="datosForm.documento" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" /></label>
+              <label class="im-field"><span>Número de documento</span>
+                <input class="im-input" id="editarDocumento" name="editarDocumento" [(ngModel)]="datosForm.documento" (ngModelChange)="quitarErrorDato('documento')"
+                       [attr.maxlength]="datosForm.tipoDocumento === 'DNI' ? 8 : 20" [attr.inputmode]="datosForm.tipoDocumento === 'DNI' ? 'numeric' : null"
+                       [attr.aria-invalid]="!!errDato('documento')" />
+                @if (errDato('documento'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }</label>
               <label class="im-field"><span>Teléfono <span class="im-required" aria-hidden="true">*</span></span>
-                <div class="celular"><span class="celular-prefijo" aria-hidden="true">+51</span>
-                  <input class="im-input" id="editarTelefono" name="editarTelefono" [ngModel]="datosForm.telefono" (input)="datosForm.telefono = formatearCelular(editarTelefono)"
-                         #editarTelefono required pattern="9[0-9]{2} [0-9]{3} [0-9]{3}" inputmode="numeric" placeholder="987 654 321" aria-label="Celular, 9 dígitos después del +51" /></div>
-                <small class="im-field-hint">Ingrese 9 dígitos.</small></label>
-              <label class="im-field"><span>Correo electrónico <span class="im-required" aria-hidden="true">*</span></span><input class="im-input" id="editarCorreo" name="editarCorreo" type="email" email required [(ngModel)]="datosForm.correo" maxlength="160" placeholder="nombre@gmail.com" /></label>
+                <div class="celular" [class.invalido]="!!errDato('telefono')"><span class="celular-prefijo" aria-hidden="true">+51</span>
+                  <input class="im-input" id="editarTelefono" name="editarTelefono" [ngModel]="datosForm.telefono"
+                         (input)="datosForm.telefono = formatearCelular(editarTelefono); quitarErrorDato('telefono')"
+                         #editarTelefono required inputmode="numeric" placeholder="987 654 321" aria-label="Celular, 9 dígitos después del +51"
+                         [attr.aria-invalid]="!!errDato('telefono')" /></div>
+                @if (errDato('telefono'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }
+                @else { <small class="im-field-hint">Ingrese 9 dígitos.</small> }</label>
+              <label class="im-field"><span>Correo electrónico <span class="im-required" aria-hidden="true">*</span></span>
+                <input class="im-input" id="editarCorreo" name="editarCorreo" type="email" required [(ngModel)]="datosForm.correo" (ngModelChange)="quitarErrorDato('correo')"
+                       (blur)="datosForm.correo = datosForm.correo.trim().toLowerCase()" maxlength="160" placeholder="nombre@gmail.com" [attr.aria-invalid]="!!errDato('correo')" />
+                @if (errDato('correo'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }
+                @else { <small class="im-field-hint">Si lo cambias, debe ser una cuenta de Gmail.</small> }</label>
             </div>
-            <label class="im-field"><span>Usuario</span><input class="im-input" id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" />
-              <small class="im-field-hint">Si cambias el usuario, sus sesiones abiertas se cerrarán.</small></label>
+            <label class="im-field"><span>Usuario <span class="im-required" aria-hidden="true">*</span></span>
+              <input class="im-input" id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" (ngModelChange)="quitarErrorDato('nombreUsuario')"
+                     required minlength="3" maxlength="80" [attr.aria-invalid]="!!errDato('nombreUsuario')" />
+              @if (errDato('nombreUsuario'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }
+              @else { <small class="im-field-hint">Si cambias el usuario, sus sesiones abiertas se cerrarán.</small> }</label>
             <div class="form-actions">
-              <button type="button" class="im-btn im-btn--secondary" (click)="editandoDatos.set(false)" [disabled]="guardandoDatos()">Cancelar</button>
-              <button type="submit" class="im-btn im-btn--primary" [disabled]="guardandoDatos() || !editor.valid">{{ guardandoDatos() ? 'Guardando…' : 'Guardar cambios' }}</button>
+              @if (confirmandoCancelar()) {
+                <p class="salida-aviso" role="alertdialog" aria-labelledby="cancelarTexto"><svg lucideTriangleAlert [size]="16"></svg>
+                  <span id="cancelarTexto">¿Descartar los cambios? No se guardarán.</span></p>
+                <button type="button" class="im-btn im-btn--secondary" (click)="confirmandoCancelar.set(false)">Seguir editando</button>
+                <button type="button" class="im-btn im-btn--danger" (click)="descartarEdicion()">Descartar</button>
+              } @else {
+                <button type="button" class="im-btn im-btn--secondary" (click)="cancelarEdicion()" [disabled]="guardandoDatos()">Cancelar</button>
+                <button type="submit" class="im-btn im-btn--primary" [disabled]="guardandoDatos()">{{ guardandoDatos() ? 'Guardando…' : 'Guardar cambios' }}</button>
+              }
             </div>
           </form>
         }
