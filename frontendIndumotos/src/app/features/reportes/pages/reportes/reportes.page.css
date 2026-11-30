@@ -46,3 +46,11 @@
 @media (max-width: 560px) {
   .im-table th:nth-child(2), .im-table td:nth-child(2), .im-table th:nth-child(4), .im-table td:nth-child(4) { display: none; }
 }
+
+/* Exportar */
+.exportar { display: inline-flex; gap: var(--im-space-2); }
+.exportar .im-btn { min-width: 138px; justify-content: center; }
+.girando { animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .girando { animation: none; } }
+.im-table tfoot th { border-top: 2px solid var(--im-border); }

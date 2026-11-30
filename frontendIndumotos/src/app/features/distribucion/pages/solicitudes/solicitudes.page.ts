@@ -2,10 +2,11 @@ import { DatePipe } from '@angular/common';
 import { HttpParams } from '@angular/common/http';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { SolicitudesApi } from '../../data/solicitudes.api';
-import { Linea, OpcionMotocicleta, Solicitud, Evento, Edicion, Sede } from '../../models/solicitudes.model';
+import { Linea, OpcionMotocicleta, Solicitud, Evento, Edicion, Sede, EnvioReposicion } from '../../models/solicitudes.model';
 
 
 const ESTADOS: Record<string, string> = { PENDIENTE: 'Pendiente', EN_PREPARACION: 'En preparación', ATENDIDA: 'Atendida',
@@ -14,10 +15,10 @@ const POR_PAGINA = 10;
 
 @Component({
   selector: 'app-solicitudes',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RouterLink],
   template: `<div class="im-page">
-    <header class="page-heading"><div><span class="eyebrow">OPERACIÓN COMERCIAL</span><h1>Solicitudes</h1>
-      <p>Comercial pide modelos, colores y cantidades para su tienda. Almacén prepara las unidades y registra la salida; la tienda confirma la recepción en Seguimiento.</p></div>
+    <header class="page-heading"><div><span class="eyebrow">OPERACIÓN COMERCIAL</span><h1>Reposición de tienda</h1>
+      <p>Comercial solicita unidades para su tienda. Facturación coordina el ensamblaje o envía la reposición a Almacén. La tienda confirma la recepción en Seguimiento.</p></div>
       @if (access.can('SOLICITUDES_CREAR')) { <button type="button" class="im-btn" (click)="abrirFormulario(null)">+ Nueva solicitud</button> }</header>
     @if (confirmacion()) { <p class="im-alert ok" role="status">{{confirmacion()}}</p> }
     @if (error() && !formAbierto() && !anulando()) { <p class="im-alert error" role="alert">{{error()}}</p> }
@@ -33,7 +34,11 @@ const POR_PAGINA = 10;
         <tbody>
           @for (s of solicitudes(); track s.id) {
             <tr><td><strong>#{{s.id}}</strong></td><td><span class="muted">{{s.creadaEn | date:'dd/MM/yyyy HH:mm'}}</span></td><td>{{s.destinoNombre}}</td><td>{{s.solicitante}}</td>
-              <td>{{resumenLineas(s)}}</td>
+              <td>{{resumenLineas(s)}}
+                @if (s.estado === 'PENDIENTE' || s.estado === 'EN_PREPARACION') {
+                  <br><small>{{envio(s.id) ? 'Enviada a Almacén' : 'Pendiente de Facturación'}}</small>
+                }
+              </td>
               <td><span class="im-badge" [class.warn]="s.estado === 'PENDIENTE' || s.estado === 'EN_PREPARACION'" [class.ok]="s.estado === 'ATENDIDA'" [class.bad]="s.estado === 'RECHAZADA' || s.estado === 'ANULADA'">{{nombreEstado(s.estado)}}</span></td>
               <td><div class="actions"><button type="button" class="im-btn small light" (click)="ver(s)">Ver</button>
                 @if (puedeEditar(s)) { <button type="button" class="im-btn small light" (click)="abrirFormulario(s)">Editar</button> }
@@ -76,6 +81,20 @@ const POR_PAGINA = 10;
           @for (l of d.lineas; track $index) { <tr><td>{{l.marca}}</td><td>{{l.modelo}}</td><td>{{l.color}}</td><td class="num">{{l.cantidad}}</td></tr> }
         </tbody></table></div>
         @if (d.observacion) { <p class="obs"><strong>Observación:</strong> {{d.observacion}}</p> }
+        @if (coordina() && (d.estado === 'PENDIENTE' || d.estado === 'EN_PREPARACION')) {
+          <section class="im-card">
+            <h3>Coordinar la reposición</h3>
+            @for (linea of d.lineas; track $index) {
+              <p><a class="im-btn light" routerLink="/app/ventas/ensamblaje"
+                [queryParams]="{ reposicion: d.id, marca: linea.marca, modelo: linea.modelo, color: linea.color }">
+                Buscar {{linea.marca}} {{linea.modelo}} para ensamblaje
+              </a></p>
+            }
+            <button type="button" class="im-btn" (click)="enviarAlmacen(d.id)" [disabled]="guardando() || !!envio(d.id)">
+              {{envio(d.id) ? 'Ya enviada a Almacén' : 'Enviar reposición a Almacén'}}
+            </button>
+          </section>
+        }
         <h3>Historial de estados</h3>
         <ol class="im-timeline">
           @for (e of eventos(); track e.id) { <li [class.ok]="e.estado === 'ATENDIDA'" [class.bad]="e.estado === 'RECHAZADA' || e.estado === 'ANULADA'" [class.warn]="e.estado === 'EN_PREPARACION'">
@@ -141,7 +160,42 @@ export class SolicitudesPage implements OnInit, OnDestroy {
   private consulta = 0;
   private opcionesCargadas = false;
 
-  ngOnInit(): void { this.cargar(); }
+  readonly envios = signal<EnvioReposicion[]>([]);
+
+  coordina(): boolean {
+    return this.access.can('VENTA_ATENDER');
+  }
+
+  envio(id: number): string | null | undefined {
+    return this.envios().find(envio => envio.id === id)?.enviadaEn;
+  }
+
+  private cargarEnvios(): void {
+    if (['VENTA_ATENDER', 'SOLICITUDES_AVANZAR', 'SOLICITUDES_CREAR'].some(p => this.access.can(p))) {
+      this.api.envios().subscribe({ next: envios => this.envios.set(envios), error: error => this.error.set(apiError(error)) });
+    }
+  }
+
+  enviarAlmacen(id: number): void {
+    if (this.guardando()) return;
+    this.guardando.set(true);
+    this.api.enviarAlmacen(id).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.confirmacion.set('Reposición #' + id + ' enviada a Almacén.');
+        this.cargarEnvios();
+      },
+      error: error => {
+        this.guardando.set(false);
+        this.error.set(apiError(error));
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    this.cargar();
+    this.cargarEnvios();
+  }
   ngOnDestroy(): void { clearTimeout(this.temporizadorBorrador); }
 
   /** Guarda la nueva solicitud como borrador del usuario (no aplica al editar una existente). */

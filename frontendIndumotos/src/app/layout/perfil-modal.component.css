@@ -29,7 +29,6 @@
 
 /* Cuerpo: secciones de datos */
 .pf-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--im-space-4) var(--im-space-6); }
-.pf-seccion { margin: 0 0 6px; font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--im-text-subtle); }
 .pf-lista { margin: 0 0 var(--im-space-3); padding: 0 14px; border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-surface-soft); }
 .pf-fila { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: var(--im-space-3);
   min-height: 40px; padding: 6px 0; border-bottom: 1px solid var(--im-border); font-size: var(--im-text-sm); }
@@ -37,7 +36,6 @@
 .pf-fila dt { font-size: 13px; color: var(--im-text-muted); }
 .pf-fila dd { min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .pf-vacio, .pf-fila dd.pf-vacio { font-weight: 500; color: var(--im-text-subtle); }
-.pf-puntos { letter-spacing: .12em; }
 .pf-candado { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--im-text-subtle); white-space: nowrap; }
 
 /* Formularios (editar datos y contraseña) en la misma ventana */

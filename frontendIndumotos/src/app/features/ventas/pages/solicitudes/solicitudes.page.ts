@@ -1,173 +1,60 @@
+import { FotoMotoComponent } from '../../components/foto-moto/foto-moto.component';
+import { FocusDialogDirective } from '../../../../shared/directives/focus-dialog.directive';
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable, interval } from 'rxjs';
-import {
-  LucideCheck, LucideChevronLeft, LucideChevronRight, LucideClipboardList, LucideInbox, LucideInfo, LucideSearch, LucideUser
-} from '@lucide/angular';
-import { apiError } from '../../../../core/http/api-error';
+import { RouterLink } from '@angular/router';
+import { interval } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ESTADOS_SOLICITUD, EventoVenta, PREPARACION, PaginaVentas, SolicitudVenta, TAMANO_PAGINA, esActiva, nombreEstadoSolicitud, nombrePreparacion, tonoEstadoSolicitud } from '../../models/ventas.model';
-import { VentasApi } from '../../data/ventas.api';
-import { paginasVisibles } from '../../../../shared/utils/paginacion';
-import { FilterBarComponent, FilterChip } from '../../../../shared/components/filter-bar/filter-bar.component';
-import { ModalComponent } from '../../../../shared/components/modal/modal.component';
-
-type Vista = 'mis' | 'equipo';
-type Accion = 'CANCELAR' | 'ATENDER' | 'RECHAZAR' | 'ACEPTAR_CANCELACION' | 'CONTINUAR' | 'PREPARACION' | 'VENTA';
-
-const ACCIONES: Record<Accion, { nombre: string; ayuda: string; peligro?: boolean }> = {
-  CANCELAR: { nombre: 'Cancelar solicitud', ayuda: 'Si ya está en atención, se pide la cancelación al equipo.', peligro: true },
-  ATENDER: { nombre: 'Atender', ayuda: 'La solicitud pasa a "En atención" y quedas como responsable.' },
-  RECHAZAR: { nombre: 'Rechazar', ayuda: 'El vendedor verá el motivo del rechazo.', peligro: true },
-  ACEPTAR_CANCELACION: { nombre: 'Aceptar cancelación', ayuda: 'La solicitud queda cancelada.' },
-  CONTINUAR: { nombre: 'Continuar atención', ayuda: 'Se rechaza el pedido de cancelación y la atención sigue.' },
-  PREPARACION: { nombre: 'Registrar preparación', ayuda: 'Indica la etapa en que está la moto.' },
-  VENTA: { nombre: 'Registrar venta', ayuda: 'Pago y comprobante son externos. Las demás solicitudes de esta moto se rechazarán.' }
-};
-
-/** Ventas → Solicitudes de venta: las propias y la bandeja del equipo (según sus tiendas o sedes). */
-@Component({
-  selector: 'app-solicitudes-venta-page',
-  imports: [DatePipe, FormsModule, RouterLink, FilterBarComponent, ModalComponent, LucideCheck, LucideChevronLeft,
-    LucideChevronRight, LucideClipboardList, LucideInbox, LucideInfo, LucideSearch, LucideUser],
-  templateUrl: './solicitudes.page.html',
-  styleUrl: '../../ventas.css'
-})
+import { apiError } from '../../../../core/http/api-error';
+import { ComercialService, SolicitudVenta, PaginaComercial, EventoVenta, datosMoto, nombreEstado } from '../../data/comercial.api';
+@Component({selector:'app-comercial-solicitudes',imports:[FotoMotoComponent,FormsModule,RouterLink,DatePipe,FocusDialogDirective],templateUrl:'./solicitudes.page.html',styleUrl:'../../comercial.page.css'})
 export class SolicitudesVentaPage {
-  private readonly api = inject(VentasApi);
-  private readonly destroy = inject(DestroyRef);
-  readonly auth = inject(AuthService);
-
-  readonly icono = LucideClipboardList;
-  readonly estados = Object.entries(ESTADOS_SOLICITUD).map(([valor, e]) => ({ valor, nombre: e.nombre }));
-  readonly preparacion = PREPARACION;
-  readonly acciones = ACCIONES;
-  readonly nombreEstado = nombreEstadoSolicitud;
-  readonly tonoEstado = tonoEstadoSolicitud;
-  readonly nombrePreparacion = nombrePreparacion;
-  readonly paginasVisibles = paginasVisibles;
-
-  readonly puedeSolicitar = this.auth.can('VENTA_SOLICITAR');
-  readonly puedeEquipo = this.auth.can('VENTA_ATENDER') || this.auth.can('PREPARACION_ACTUALIZAR');
-
-  readonly vista = signal<Vista>('mis');
-  readonly estado = signal('');
-  readonly resultado = signal<PaginaVentas<SolicitudVenta> | null>(null);
-  readonly cargando = signal(false);
-  readonly error = signal('');
-  readonly aviso = signal('');
-
-  // Detalle
-  readonly detalle = signal<SolicitudVenta | null>(null);
-  readonly eventos = signal<EventoVenta[]>([]);
-  readonly accion = signal<Accion | null>(null);
-  readonly guardando = signal(false);
-  readonly errorModal = signal('');
-  readonly tiendas = signal<{ id: number; nombre: string }[]>([]);
-  motivo = '';
-  etapa = 'EN_ESPERA';
-  venta = { tiendaId: null as number | null, referenciaPago: '', comprobante: '', importe: null as number | null };
-
-  readonly totalPaginas = computed(() => Math.ceil((this.resultado()?.totalElementos ?? 0) / TAMANO_PAGINA));
-  readonly chips = computed<FilterChip[]>(() => this.estado() ? [{ key: 'estado', label: 'Estado', value: nombreEstadoSolicitud(this.estado()) }] : []);
-  readonly resumen = computed(() => {
-    const total = this.resultado()?.totalElementos;
-    return total === undefined ? '' : `${total} ${total === 1 ? 'solicitud' : 'solicitudes'}`;
-  });
-
-  constructor() {
-    const route = inject(ActivatedRoute);
-    route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(p => {
-      const pedida = p.get('vista') === 'equipo' ? 'equipo' : 'mis';
-      this.vista.set(pedida === 'equipo' && this.puedeEquipo ? 'equipo' : this.puedeSolicitar ? 'mis' : 'equipo');
-      this.cargar(0);
-    });
-    // La bandeja se actualiza sola mientras no haya un detalle abierto.
-    interval(15000).pipe(takeUntilDestroyed()).subscribe(() => { if (!this.detalle()) this.cargar(this.resultado()?.pagina ?? 0, true); });
-    if (this.auth.can('VENTAS_REGISTRAR') && this.auth.access()?.rolCodigo === 'ADMIN')
-      this.api.tiendas().pipe(takeUntilDestroyed())
-        .subscribe({ next: u => this.tiendas.set(u.filter(x => x.tipo === 'TIENDA')), error: () => {} });
-  }
-
-  cargar(pagina: number, silencioso = false): void {
-    if (!silencioso) { this.cargando.set(true); this.error.set(''); }
-    this.api.listar(this.vista(), this.estado(), pagina).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: r => { this.resultado.set(r); this.cargando.set(false); },
-      error: e => { this.cargando.set(false); if (!silencioso) this.error.set(apiError(e)); }
-    });
-  }
-
-  elegirEstado(valor: string): void { this.estado.set(valor); this.cargar(0); }
-
-  // ---------- Detalle ----------
-
-  abrir(s: SolicitudVenta): void {
-    this.detalle.set(s); this.eventos.set([]); this.accion.set(null); this.errorModal.set('');
-    this.api.detalle(s.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: d => { if (this.detalle()?.id === s.id) this.detalle.set(d); }, error: e => this.errorModal.set(apiError(e))
-    });
-    this.api.historial(s.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: e => this.eventos.set(e), error: () => {} });
-  }
-
-  cerrar(): void { if (!this.guardando()) { this.detalle.set(null); this.accion.set(null); } }
-
-  esMia(s: SolicitudVenta): boolean { return s.solicitante === this.auth.access()?.nombreUsuario; }
-
-  /** Acciones que esta cuenta puede hacer sobre la solicitud, según su estado y sus permisos (el backend vuelve a validar). */
-  disponibles(s: SolicitudVenta): Accion[] {
-    const lista: Accion[] = [];
-    if (this.esMia(s) && (s.estado === 'PENDIENTE' || s.estado === 'EN_ATENCION')) lista.push('CANCELAR');
-    if (this.auth.can('VENTA_ATENDER')) {
-      if (s.estado === 'PENDIENTE') lista.push('ATENDER', 'RECHAZAR');
-      if (s.estado === 'EN_ATENCION') lista.push('RECHAZAR');
-      if (s.estado === 'CANCELACION_SOLICITADA') lista.push('ACEPTAR_CANCELACION', 'CONTINUAR');
-    }
-    if (s.estado === 'EN_ATENCION' && this.auth.can('PREPARACION_ACTUALIZAR')) lista.push('PREPARACION');
-    if (s.estado === 'EN_ATENCION' && this.auth.can('VENTA_ATENDER') && this.auth.can('VENTAS_REGISTRAR')) lista.push('VENTA');
-    return lista;
-  }
-
-  elegirAccion(a: Accion): void {
-    this.accion.set(a); this.errorModal.set(''); this.motivo = ''; this.etapa = 'EN_ESPERA';
-    this.venta = { tiendaId: null, referenciaPago: '', comprobante: '', importe: null };
-  }
-
-  confirmar(): void {
-    const s = this.detalle(), a = this.accion();
-    if (!s || !a || this.guardando()) return;
-    const motivo = this.motivo.trim();
-    let peticion: Observable<SolicitudVenta>;
-    if (a === 'VENTA') {
-      const v = this.venta;
-      if (!v.referenciaPago.trim() || !v.comprobante.trim() || !v.importe || v.importe <= 0) {
-        this.errorModal.set('Completa la referencia de pago, el comprobante y un importe mayor a cero.'); return;
-      }
-      peticion = this.api.vender(s.id, { tiendaId: v.tiendaId, referenciaPago: v.referenciaPago.trim(), comprobante: v.comprobante.trim(), importe: v.importe });
-    } else {
-      if (!motivo) { this.errorModal.set('Escribe el motivo antes de confirmar.'); return; }
-      peticion = a === 'CANCELAR' ? this.api.cancelar(s.id, motivo)
-        : a === 'PREPARACION' ? this.api.preparar(s.id, this.etapa, motivo)
-        : this.api.atender(s.id, a, motivo);
-    }
-    this.guardando.set(true); this.errorModal.set('');
-    peticion.pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: actualizada => {
-        this.guardando.set(false);
-        this.aviso.set(`Solicitud #${actualizada.id}: ${nombreEstadoSolicitud(actualizada.estado).toLowerCase()}.`);
-        this.abrir(actualizada);
-        this.cargar(this.resultado()?.pagina ?? 0, true);
-      },
-      error: e => { this.guardando.set(false); this.errorModal.set(apiError(e)); }
-    });
-  }
-
-  activa(s: SolicitudVenta): boolean { return esActiva(s.estado); }
-
-  /** Un evento es un cambio de estado de la solicitud o una etapa de preparación de la moto. */
-  nombreEvento(codigo: string): string {
-    return codigo in ESTADOS_SOLICITUD ? nombreEstadoSolicitud(codigo) : nombrePreparacion(codigo);
-  }
+ readonly api=inject(ComercialService);readonly auth=inject(AuthService);private readonly destroy=inject(DestroyRef);
+ readonly resultado=signal<PaginaComercial<SolicitudVenta>|null>(null);readonly detalle=signal<SolicitudVenta|null>(null);readonly eventos=signal<EventoVenta[]>([]);
+ readonly busy=signal(false);readonly guardando=signal(false);readonly error=signal('');readonly errorDetalle=signal('');readonly aviso=signal('');readonly actualizado=signal<Date|null>(null);
+ readonly nombre=nombreEstado;
+ readonly operacion=signal<SolicitudVenta|null>(null);modoOperacion:'EDITAR'|'ANULAR'='EDITAR';edicionArmado=false;edicionObservacion='';edicionMotivo='';readonly errorOperacion=signal('');
+ vista='mis';estado='';accion='';motivo='';
+ /** Decisiones de Facturación sobre la solicitud; la venta se registra en Registro de ventas. */
+ readonly acciones:Record<string,{nombre:string;ayuda:string;peligro:boolean}>={
+  RECHAZAR:{nombre:'Rechazar solicitud',ayuda:'La moto sigue disponible para otros vendedores. El vendedor verá el motivo.',peligro:true},
+  ACEPTAR_CANCELACION:{nombre:'Aceptar anulación',ayuda:'La solicitud queda cancelada a pedido del vendedor.',peligro:true},
+  CONTINUAR:{nombre:'Continuar atención',ayuda:'Se descarta el pedido de anulación y la atención sigue.',peligro:false},
+  CANCELAR:{nombre:'Anular solicitud',ayuda:'',peligro:true}};
+ constructor(){if(this.equipo())this.vista='equipo';this.cargar();interval(15000).pipe(takeUntilDestroyed(this.destroy)).subscribe(()=>{if(!this.guardando()&&!this.detalle()&&!this.operacion())this.cargar(this.resultado()?.pagina??0,true);});}
+ equipo(){return this.auth.can('VENTA_ATENDER');}
+ cargar(pagina=0,silencioso=false){if(this.busy())return;this.busy.set(true);if(!silencioso)this.error.set('');this.api.listar(this.vista,this.estado,pagina).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{this.resultado.set(v);this.busy.set(false);this.actualizado.set(new Date());},error:e=>{this.busy.set(false);this.error.set(apiError(e));}});}
+ abrir(s:SolicitudVenta){this.detalle.set(s);this.accion='';this.errorDetalle.set('');this.eventos.set([]);
+ const peticion=this.auth.can('VENTA_ATENDER')?this.api.vista(s.id):this.api.detalle(s.id);
+ peticion.pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{if(this.detalle()?.id!==s.id)return;this.detalle.set(v);this.cargar(this.resultado()?.pagina??0);this.api.historial(s.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:e=>{if(this.detalle()?.id===s.id)this.eventos.set(e);},error:e=>this.errorDetalle.set(apiError(e))});},error:e=>this.errorDetalle.set(apiError(e))});}
+ @HostListener('document:keydown.escape') cerrar(){if(!this.guardando()){if(this.operacion())this.operacion.set(null);else{this.detalle.set(null);this.accion='';}}}
+ puedeEditar(s:SolicitudVenta){return this.esMia(s)&&this.auth.can('VENTA_SOLICITAR')&&s.estado==='PENDIENTE';}
+ puedeAnular(s:SolicitudVenta){return this.esMia(s)&&this.auth.can('VENTA_SOLICITAR')&&['PENDIENTE','EN_ATENCION'].includes(s.estado);}
+ iniciarOperacion(s:SolicitudVenta,modo:'EDITAR'|'ANULAR'){
+  if(this.guardando() || (modo==='EDITAR'?!this.puedeEditar(s):!this.puedeAnular(s)))return;
+  this.modoOperacion=modo;this.operacion.set(s);this.edicionArmado=s.requiereArmado;this.edicionObservacion=s.observacion||'';this.edicionMotivo='';this.errorOperacion.set('');
+ }
+ cerrarOperacion(){if(!this.guardando())this.operacion.set(null);}
+ guardarOperacion(){const s=this.operacion();if(!s||this.guardando())return;
+  if(!this.edicionMotivo.trim()){this.errorOperacion.set('Escribe el motivo para conservar el historial.');return;}
+  this.guardando.set(true);this.errorOperacion.set('');
+  const peticion=this.modoOperacion==='EDITAR'?this.api.editar(s.id,{requiereArmado:this.edicionArmado,observacion:this.edicionObservacion.trim(),motivo:this.edicionMotivo.trim(),actualizadaEn:s.actualizadaEn}):this.api.cambiar(s.id,'cancelacion',{motivo:this.edicionMotivo.trim()});
+  peticion.pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{this.guardando.set(false);this.operacion.set(null);if(this.detalle()?.id===v.id)this.abrir(v);this.aviso.set(this.modoOperacion==='EDITAR'?'Solicitud corregida. Se conservó el historial.':v.estado==='CANCELACION_SOLICITADA'?'Se envió el pedido de anulación a Facturación.':'Solicitud anulada. Se conservó el historial.');this.cargar(this.resultado()?.pagina??0);},error:e=>{this.guardando.set(false);this.errorOperacion.set(apiError(e));}});
+ }
+ prepararAccion(a:string){this.accion=a;this.motivo='';this.errorDetalle.set('');}
+ accionesFacturacion(s:SolicitudVenta):string[]{if(!this.auth.can('VENTA_ATENDER'))return [];
+  if(s.estado==='CANCELACION_SOLICITADA')return ['ACEPTAR_CANCELACION','CONTINUAR'];
+  return ['PENDIENTE','EN_ATENCION'].includes(s.estado)?['RECHAZAR']:[];}
+ puedeRegistrarVenta(s:SolicitudVenta){return this.auth.can('VENTA_ATENDER')&&this.auth.can('VENTAS_REGISTRAR')&&s.estado==='EN_ATENCION';}
+ esMia(s:SolicitudVenta){return s.solicitante===this.auth.access()?.nombreUsuario;}
+ activa(s:SolicitudVenta){return ['PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA'].includes(s.estado);}
+ async copiar(s:SolicitudVenta){try{await navigator.clipboard.writeText(datosMoto(s.moto));this.aviso.set('Datos copiados.');}catch{this.errorDetalle.set('No se pudo copiar. Selecciona los datos del detalle.');}}
+ confirmar(){const s=this.detalle();if(!s||this.guardando())return;
+ if(!this.acciones[this.accion])return;
+ if(!this.motivo.trim()){this.errorDetalle.set('Escribe un motivo antes de confirmar.');return;}
+ const ruta=this.accion==='CANCELAR'?'cancelacion':'atencion';
+ const datos=this.accion==='CANCELAR'?{motivo:this.motivo.trim()}:{accion:this.accion,motivo:this.motivo.trim()};
+ this.guardando.set(true);this.api.cambiar(s.id,ruta,datos).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{this.guardando.set(false);this.abrir(v);this.aviso.set('Cambio guardado. Se conservó el historial.');this.cargar(this.resultado()?.pagina??0);},error:e=>{this.guardando.set(false);this.errorDetalle.set(apiError(e));}});}
 }

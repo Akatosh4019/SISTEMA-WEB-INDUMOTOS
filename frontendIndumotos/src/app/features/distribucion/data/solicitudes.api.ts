@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Edicion, Evento, Linea, OpcionMotocicleta, Sede, Solicitud } from '../models/solicitudes.model';
+import { Edicion, EnvioReposicion, Evento, Linea, OpcionMotocicleta, Sede, Solicitud } from '../models/solicitudes.model';
 
 /** Capa de datos de solicitudes: única que habla con la API; la pantalla no usa HttpClient. */
 @Injectable({ providedIn: 'root' })
@@ -17,5 +17,7 @@ export class SolicitudesApi {
   ediciones(id: number) { return this.http.get<Edicion[]>(`/api/v1/solicitudes/${id}/ediciones`); }
   anular(id: number, motivo: string) { return this.http.post(`/api/v1/solicitudes/${id}/anulacion`, { motivo }); }
   opciones() { return this.http.get<OpcionMotocicleta[]>('/api/v1/solicitudes/opciones-motocicleta'); }
+  envios() { return this.http.get<EnvioReposicion[]>('/api/v1/ensamblaje/reposiciones'); }
+  enviarAlmacen(id: number) { return this.http.post<void>(`/api/v1/ensamblaje/reposiciones/${id}/enviar`, {}); }
   sedes() { return this.http.get<Sede[]>('/api/v1/ubicaciones'); }
 }

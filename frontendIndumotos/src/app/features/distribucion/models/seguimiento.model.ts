@@ -1,6 +1,6 @@
 /** Capa de modelos de seguimiento: contratos que intercambia con la API. */
 export interface Linea { id: number; marca: string; modelo: string; color: string; cantidad: number }
-export interface Solicitud { id: number; estado: string; lineas: Linea[]; solicitante: string; destinoNombre?: string }
+export interface Solicitud { id: number; estado: string; lineas: Linea[]; solicitante: string; destinoNombre?: string; enviadaAlmacenEn?: string | null }
 export interface Evento { id: number; estado: string; fecha: string; registrador: string; motivo: string | null }
 export interface Unidad { asociacionId: number; chasis: string }
 export interface Candidata { motocicletaId: number; chasis: string; modelo: string; color: string }

@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { ReportesPage, topeEje } from './reportes.page';
 import { Reporte } from '../../models/reportes.model';
+import { ReportesPage, topeEje } from './reportes.page';
 
 const reporte: Reporte = {
   periodo: 'MES', desde: '2026-10-30', hasta: '2026-11-28', unidadesVendidas: 4, importeTotal: 40000,
@@ -12,7 +12,9 @@ const reporte: Reporte = {
   menosVendidos: [{ marca: 'Bajaj', modelo: 'Pulsar N 250', cantidad: 0, importe: 0 }],
   porTienda: [{ tienda: 'Tienda norte', cantidad: 3, importe: 30000 }, { tienda: 'Tienda sur', cantidad: 1, importe: 10000 }],
   serie: [{ fecha: '2026-11-27', cantidad: 1 }, { fecha: '2026-11-28', cantidad: 3 }],
-  stock: [{ marca: 'Honda', modelo: 'CB 190R', total: 5, enAlmacen: 3, enTienda: 1, enCamino: 1 }]
+  stock: [{ marca: 'Honda', modelo: 'CB 190R', total: 5, enAlmacen: 2, enTienda: 1, enCamino: 1, otrasSedes: 1 }],
+  porSede: [{ sede: 'Almacén Puruchuco', tipo: 'ALMACEN', enSede: 2, llegando: 0 }, { sede: 'Tienda norte', tipo: 'TIENDA', enSede: 1, llegando: 1 },
+    { sede: 'Taller Puruchuco', tipo: 'TALLER', enSede: 1, llegando: 0 }]
 };
 
 function crear(vista?: string) {
@@ -62,6 +64,17 @@ describe('ReportesPage', () => {
     http.expectNone(r => r.url === '/api/v1/reportes/ventas');
     http.expectOne('/api/v1/reportes/rotacion?dias=90');
     expect(fixture.nativeElement.querySelector('.im-tab.active')?.textContent).toContain('Rotación y stock');
+    http.verify();
+  });
+
+  it('muestra el stock por sede con su total', () => {
+    const { fixture, http, page } = crear();
+    http.expectOne('/api/v1/reportes/ventas?periodo=MES').flush(reporte);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Stock por sede');
+    expect(el.textContent).toContain('Taller Puruchuco');
+    expect(page.totalSedes()).toEqual({ enSede: 4, llegando: 1 });
     http.verify();
   });
 

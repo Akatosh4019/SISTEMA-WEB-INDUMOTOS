@@ -120,4 +120,29 @@ describe('SeguimientoPage', () => {
     expect(page.puedeMover({...base,enCamino:null,vendida:true})).toBe(false);
     expect(page.puedeMover({...base,enCamino:{origen:'A',destino:'B',desde:''},vendida:false})).toBe(false);
   });
+
+  it('Almacén solo inicia la preparación cuando Facturación ya envió la reposición', () => {
+    TestBed.configureTestingModule({imports:[SeguimientoPage],providers:[provideHttpClient(),provideHttpClientTesting()]});
+    TestBed.inject(AuthService).access.set({usuarioId:1,nombreUsuario:'moises',rolCodigo:'ALMACEN',permisos:[
+      {codigo:'SOLICITUDES_CONSULTAR',permitido:true},{codigo:'SOLICITUDES_AVANZAR',permitido:true}]});
+    const fixture=TestBed.createComponent(SeguimientoPage);
+    const page=fixture.componentInstance;
+    const http=TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/solicitudes?pagina=0&tamano=20').flush([]);
+    const abrir=(enviadaAlmacenEn: string | null) => {
+      page.solicitudId=30;
+      page.consultar();
+      http.expectOne('/api/v1/solicitudes/30').flush({id:30,estado:'PENDIENTE',solicitante:'sixto',lineas:[],enviadaAlmacenEn});
+      http.expectOne('/api/v1/solicitudes/30/seguimiento').flush([]);
+      http.expectOne('/api/v1/solicitudes/30/envios').flush([]);
+      fixture.detectChanges();
+      return fixture.nativeElement.textContent as string;
+    };
+    let texto=abrir(null);
+    expect(texto).toContain('Esperando envío de Facturación');
+    expect(texto).not.toContain('Iniciar preparación');
+    texto=abrir('2026-11-30T10:00:00Z');
+    expect(texto).toContain('Iniciar preparación');
+    http.verify();
+  });
 });

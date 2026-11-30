@@ -7,3 +7,9 @@ export interface Evento { id: number; estado: string; fecha: string; registrador
 export interface Edicion { id: number; editor: string; fecha: string; destinoAnterior: string;
   observacionAnterior: string | null; lineasAnteriores: string }
 export interface Sede { id: number; codigo: string; nombre: string; tipo: string }
+
+export interface EnvioReposicion {
+  id: number;
+  enviadaEn: string | null;
+  coordinador: string | null;
+}

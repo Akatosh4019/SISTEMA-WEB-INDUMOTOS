@@ -1,130 +1,67 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { Subject, debounceTime } from 'rxjs';
-import {
-  LucideBike, LucideCheck, LucideChevronLeft, LucideChevronRight, LucideClipboardList, LucideInfo, LucideSearch, LucideSend
-} from '@lucide/angular';
-import { apiError } from '../../../../core/http/api-error';
-import { AuthService } from '../../../../core/auth/auth.service';
-import { estadoMoto } from '../../../../core/models/estados-moto.model';
-import { FiltrosMotos, MotoVenta, OpcionVenta, PaginaVentas, TAMANO_PAGINA, nombrePreparacion } from '../../models/ventas.model';
-import { VentasApi } from '../../data/ventas.api';
-import { paginasVisibles } from '../../../../shared/utils/paginacion';
-import { FilterBarComponent, FilterChip } from '../../../../shared/components/filter-bar/filter-bar.component';
+import { forkJoin, map, of, switchMap } from 'rxjs';
+import { FotoMotoComponent } from '../../components/foto-moto/foto-moto.component';
 import { OpcionBuscableComponent } from '../../../../shared/components/opcion-buscable/opcion-buscable.component';
-import { ModalComponent } from '../../../../shared/components/modal/modal.component';
-
-/** Ventas → Buscar motos: encontrar la unidad física y solicitarla a Facturación (no la reserva). */
-@Component({
-  selector: 'app-buscar-motos-page',
-  imports: [OpcionBuscableComponent, FormsModule, RouterLink, FilterBarComponent, ModalComponent, LucideBike, LucideCheck, LucideChevronLeft,
-    LucideChevronRight, LucideClipboardList, LucideInfo, LucideSearch, LucideSend],
-  templateUrl: './buscar.page.html',
-  styleUrl: '../../ventas.css'
-})
+import { FocusDialogDirective } from '../../../../shared/directives/focus-dialog.directive';
+import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { apiError } from '../../../../core/http/api-error';
+import { ComercialService, MotoComercial, OpcionComercial, PaginaComercial, datosMoto, nombreEstado } from '../../data/comercial.api';
+@Component({selector:'app-comercial-buscar',imports:[FotoMotoComponent,OpcionBuscableComponent,FormsModule,RouterLink,DatePipe,FocusDialogDirective],templateUrl:'./buscar.page.html',styleUrls:['../../comercial.page.css','./buscar.page.css']})
 export class BuscarMotosPage {
-  private readonly api = inject(VentasApi);
-  private readonly destroy = inject(DestroyRef);
-  readonly auth = inject(AuthService);
+ readonly api=inject(ComercialService);readonly auth=inject(AuthService);private readonly destroy=inject(DestroyRef);
+ readonly opciones=signal<OpcionComercial[]>([]);readonly resultado=signal<PaginaComercial<MotoComercial>|null>(null);
+ readonly seleccion=signal<MotoComercial|null>(null);readonly solicitando=signal(false);readonly busy=signal(false);readonly enviando=signal(false);
+ readonly orientacion=signal('');readonly error=signal('');readonly errorDetalle=signal('');readonly aviso=signal('');readonly actualizado=signal<Date|null>(null);
+ readonly nombre=nombreEstado;readonly texto=datosMoto;
+ private version=0;private readonly route=inject(ActivatedRoute);solicitudOrigen:number|null=null;
+ readonly filtrosAbiertos=signal(false);readonly ubicaciones=signal<{id:number;nombre:string}[]>([]);
+ filtros: {marca:string;modelo:string;color:string;chasis:string;ubicacionId?:string}={marca:'',modelo:'',color:'',chasis:'',ubicacionId:''};requiereArmado=false;observacion='';
+ constructor(){this.api.ubicaciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.ubicaciones.set(v),error:e=>this.error.set(apiError(e))});this.api.opciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.opciones.set(v),error:e=>this.error.set(apiError(e))});
+ this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(q=>{if(!q.get('chasis')){this.buscar();return;}this.filtros={marca:q.get('marca')||'',modelo:q.get('modelo')||'',color:q.get('color')||'',chasis:q.get('chasis')||'',ubicacionId:''};const id=Number(q.get('solicitud'));this.solicitudOrigen=Number.isSafeInteger(id)&&id>0?id:null;this.buscar();});}
 
-  readonly iconoMoto = LucideBike;
-  readonly nombrePreparacion = nombrePreparacion;
-  readonly paginasVisibles = paginasVisibles;
+ estadoVisible(m:MotoComercial){
+  if(m.disponibilidad!=='DISPONIBLE')return nombreEstado(m.disponibilidad);
+  return ({EN_CAJA:'En almacén',EN_ESPERA:'En espera',EN_ENSAMBLAJE:'Armando'} as Record<string,string>)[m.preparacion]||'Disponible';
+ }
+ condicion(m:MotoComercial){return ({EN_CAJA:'En caja',ARMADA:'Armada',EN_ESPERA:'En espera',EN_ENSAMBLAJE:'Armando',SIN_CONFIRMAR:'Por confirmar'} as Record<string,string>)[m.preparacion]||'Por confirmar';}
+ resumenEstado(m:MotoComercial){
+  if(m.disponibilidad==='VENDIDA')return 'Tiene una venta confirmada. Consulta su ubicación y avance de ensamblaje.';
+  if(m.disponibilidad!=='DISPONIBLE')return 'Esta unidad no está disponible para una nueva venta.';
+  return ({EN_CAJA:'En caja y disponible para venta. Necesita ensamblaje antes de entregarla armada.',ARMADA:'Armada y disponible para venta.',EN_ESPERA:'El pedido de ensamblaje está en espera.',EN_ENSAMBLAJE:'Se está realizando el ensamblaje de esta moto.'} as Record<string,string>)[m.preparacion]||'Disponible para venta. Falta confirmar si está en caja o armada.';
+ }
+ muestraBloqueo(m:MotoComercial){return !['DISPONIBLE','VENDIDA'].includes(m.disponibilidad)&&!!m.motivo&&m.motivo!=='Sin bloqueo registrado';}
 
-  readonly opciones = signal<OpcionVenta[]>([]);
-  readonly filtros = signal<FiltrosMotos>({ marca: '', modelo: '', color: '', chasis: '' });
-  readonly resultado = signal<PaginaVentas<MotoVenta> | null>(null);
-  readonly cargando = signal(false);
-  readonly error = signal('');
-  readonly aviso = signal('');
+ inventarioCompleto(){return !Object.values(this.filtros).some(v=>v.trim());}
+ cambiarMarca(valor:string){if(valor===this.filtros.marca)return;this.filtros.marca=valor;this.filtros.modelo='';this.filtros.color='';this.cambio();}
+ cambiarModelo(valor:string){if(valor===this.filtros.modelo)return;this.filtros.modelo=valor;this.filtros.color='';this.cambio();}
+ marcas(){return [...new Set(this.opciones().map(o=>o.marca))];}
+ modelos(){return [...new Set(this.opciones().filter(o=>!this.filtros.marca || o.marca===this.filtros.marca).map(o=>o.modelo))];}
+ colores(){return [...new Set(this.opciones().filter(o=>(!this.filtros.marca||o.marca===this.filtros.marca)&&(!this.filtros.modelo||o.modelo===this.filtros.modelo)).map(o=>o.color))];}
+ cambio(){this.version++;this.resultado.set(null);this.error.set('');this.orientacion.set('');this.aviso.set('');}
+ buscar(pagina=0){if(this.busy())return;this.error.set('');this.orientacion.set('');
+ if(this.filtros.chasis.trim() && this.filtros.chasis.trim().length<4){this.error.set('Escribe el chasis completo o sus últimos cuatro caracteres.');return;}
+ this.busy.set(true);const version=++this.version;const filtros=Object.fromEntries(Object.entries(this.filtros).map(([k,v])=>[k,v.trim()])) as typeof this.filtros;
+ this.api.buscar(filtros,pagina).pipe(switchMap(primera=>{
+  if(Object.values(filtros).some(v=>v.trim())||primera.totalElementos<=primera.items.length)return of(primera);
+  const paginas=Math.ceil(primera.totalElementos/10);
+  return forkJoin(Array.from({length:paginas-1},(_,i)=>this.api.buscar(filtros,i+1))).pipe(map(resto=>({...primera,pagina:0,items:[...primera.items,...resto.flatMap(p=>p.items)]})));
+ }),takeUntilDestroyed(this.destroy)).subscribe({next:v=>{if(version!==this.version){this.busy.set(false);return;}this.resultado.set(v);this.actualizado.set(new Date());this.busy.set(false);},error:e=>{this.resultado.set(null);
+ const mensaje=apiError(e);
+ if(e.status===400&&!Object.values(filtros).some(v=>v.trim())&&mensaje==='Selecciona un filtro o escribe el chasis para buscar.'){
+  this.orientacion.set('Puedes buscar por chasis o utilizar los filtros para encontrar una moto.');
+ }else this.error.set(mensaje);
+ this.busy.set(false);}});}
+ limpiar(){this.filtros={marca:'',modelo:'',color:'',chasis:'',ubicacionId:''};this.cambio();this.buscar();}
+ abrir(m:MotoComercial,solicitar=false){this.seleccion.set(m);this.solicitando.set(solicitar);this.errorDetalle.set('');this.requiereArmado=false;this.observacion='';}
+ @HostListener('document:keydown.escape') cerrar(){if(!this.enviando())this.seleccion.set(null);}
+ async copiarValor(valor:string,campo:string){try{await navigator.clipboard.writeText(valor);this.aviso.set(campo+' copiado.');setTimeout(()=>this.aviso.set(''),4500);}catch{this.errorDetalle.set('No se pudo copiar. Puedes seleccionar el valor.');}}
+ datos(m:MotoComercial){return [{campo:'Marca',valor:m.marca},{campo:'Modelo',valor:m.modelo},{campo:'Color',valor:m.color},{campo:'Chasis completo',valor:m.chasis},{campo:'Número de motor',valor:m.numeroMotor},{campo:'DUA',valor:m.dua},{campo:'Ítem',valor:m.itemDua}];}
+ motivoEnsamblaje(m:MotoComercial){if(m.armadoPendiente)return 'Esta moto ya tiene un pedido de armado activo.';if(!['DISPONIBLE','VENDIDA'].includes(m.disponibilidad))return 'No se puede iniciar: '+nombreEstado(m.disponibilidad).toLowerCase()+'.';return ({ARMADA:'Esta moto ya está armada.',EN_ESPERA:'Esta moto ya está esperando preparación.',EN_ENSAMBLAJE:'Esta moto ya se encuentra en ensamblaje.',SIN_CONFIRMAR:'Primero confirma si la moto está en caja o armada.'} as Record<string,string>)[m.preparacion]||'';}
 
-  // Detalle y solicitud
-  readonly seleccion = signal<MotoVenta | null>(null);
-  readonly enviando = signal(false);
-  readonly errorModal = signal('');
-  requiereArmado = false;
-  observacion = '';
-
-  private readonly cambios = new Subject<void>();
-  private consulta = 0;
-
-  readonly marcas = computed(() => [...new Set(this.opciones().map(o => o.marca))].sort());
-  readonly modelos = computed(() => [...new Set(this.opciones().filter(o => o.marca === this.filtros().marca).map(o => o.modelo))].sort());
-  readonly colores = computed(() => [...new Set(this.opciones()
-    .filter(o => o.marca === this.filtros().marca && (!this.filtros().modelo || o.modelo === this.filtros().modelo)).map(o => o.color))].sort());
-  readonly chips = computed<FilterChip[]>(() => {
-    const f = this.filtros(), chips: FilterChip[] = [];
-    if (f.marca) chips.push({ key: 'marca', label: 'Marca', value: f.marca });
-    if (f.modelo) chips.push({ key: 'modelo', label: 'Modelo', value: f.modelo });
-    if (f.color) chips.push({ key: 'color', label: 'Color', value: f.color });
-    return chips;
-  });
-  readonly sinFiltros = computed(() => { const f = this.filtros(); return !f.marca && !f.modelo && !f.color && !f.chasis.trim(); });
-  readonly pista = computed(() => { const c = this.filtros().chasis.trim(); return c && c.length < 4 ? 'Escribe el chasis completo o sus últimos 4 caracteres.' : ''; });
-  readonly totalPaginas = computed(() => Math.ceil((this.resultado()?.totalElementos ?? 0) / TAMANO_PAGINA));
-  readonly resumen = computed(() => {
-    const total = this.resultado()?.totalElementos;
-    return total === undefined || this.sinFiltros() ? '' : `${total} ${total === 1 ? 'moto' : 'motos'}`;
-  });
-
-  constructor() {
-    this.api.opciones().pipe(takeUntilDestroyed()).subscribe({ next: o => this.opciones.set(o), error: () => {} });
-    this.cambios.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(() => this.buscar(0));
-  }
-
-  // ---------- Filtros ----------
-
-  buscarChasis(valor: string): void { this.filtros.update(f => ({ ...f, chasis: valor })); this.cambios.next(); }
-  elegirMarca(marca: string): void { this.filtros.update(f => ({ ...f, marca, modelo: '', color: '' })); this.buscar(0); }
-  elegirModelo(modelo: string): void { this.filtros.update(f => ({ ...f, modelo, color: '' })); this.buscar(0); }
-  elegirColor(color: string): void { this.filtros.update(f => ({ ...f, color })); this.buscar(0); }
-
-  quitarFiltro(key: string): void {
-    if (key === 'marca') this.elegirMarca('');
-    else if (key === 'modelo') this.elegirModelo('');
-    else if (key === 'color') this.elegirColor('');
-  }
-
-  limpiar(): void { this.filtros.set({ marca: '', modelo: '', color: '', chasis: '' }); this.buscar(0); }
-
-  /** La API exige al menos un filtro; con el chasis, al menos 4 caracteres. */
-  buscar(pagina: number): void {
-    const consulta = ++this.consulta;
-    this.error.set('');
-    if (this.sinFiltros() || this.pista()) { this.resultado.set(null); this.cargando.set(false); return; }
-    const f = this.filtros();
-    this.cargando.set(true);
-    this.api.buscar({ ...f, chasis: f.chasis.trim() }, pagina).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: r => { if (consulta === this.consulta) { this.resultado.set(r); this.cargando.set(false); } },
-      error: e => { if (consulta === this.consulta) { this.error.set(apiError(e)); this.cargando.set(false); } }
-    });
-  }
-
-  // ---------- Presentación ----------
-
-  estado(m: MotoVenta) { return estadoMoto(m.disponibilidad); }
-  puedeSolicitar(m: MotoVenta): boolean { return this.auth.can('VENTA_SOLICITAR') && m.puedeSolicitar && !m.solicitudPropiaActiva; }
-
-  // ---------- Detalle y solicitud ----------
-
-  abrir(m: MotoVenta): void {
-    this.seleccion.set(m); this.errorModal.set(''); this.requiereArmado = false; this.observacion = '';
-  }
-
-  cerrar(): void { if (!this.enviando()) this.seleccion.set(null); }
-
-  solicitar(): void {
-    const m = this.seleccion(); if (!m || this.enviando()) return;
-    this.enviando.set(true); this.errorModal.set('');
-    this.api.crear(m.id, this.requiereArmado, this.observacion.trim()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: s => {
-        this.enviando.set(false); this.seleccion.set(null);
-        this.aviso.set(`Solicitud #${s.id} enviada a Facturación para ${m.marca} ${m.modelo}.`);
-        this.buscar(this.resultado()?.pagina ?? 0);
-      },
-      error: e => { this.enviando.set(false); this.errorModal.set(apiError(e)); }
-    });
-  }
+ enviar(){const m=this.seleccion();if(!m||!m.puedeSolicitar||m.solicitudPropiaActiva||this.enviando())return;this.enviando.set(true);this.errorDetalle.set('');
+ this.api.crear(m.id,this.requiereArmado,this.observacion.trim()).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:s=>{this.enviando.set(false);this.seleccion.set(null);this.aviso.set(`Solicitud #${s.id} enviada. Puedes seguirla en Mis solicitudes.`);this.buscar(this.resultado()?.pagina??0);},error:e=>{this.enviando.set(false);this.errorDetalle.set(apiError(e));this.buscar(this.resultado()?.pagina??0);}});}
 }

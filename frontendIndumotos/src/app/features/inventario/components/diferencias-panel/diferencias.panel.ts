@@ -67,6 +67,8 @@ export class DiferenciasPanel implements OnInit {
     this.cargando.set(true); this.error.set('');
     this.api.listar(this.filtro, pagina).subscribe({
       next: v => {
+        const ultima = Math.max(0, Math.ceil(v.totalElementos / TAMANO) - 1);
+        if (!v.items.length && pagina > ultima) { this.cargar(ultima); return; }
         this.casos.set(v); this.pagina.set(pagina); this.cargando.set(false);
         if (this.filtro === 'PENDIENTE') this.pendientes.emit(v.totalElementos);
       },
@@ -92,8 +94,46 @@ export class DiferenciasPanel implements OnInit {
     if (!c || this.busy() || !this.valorCorregido.trim() || !this.fuente.trim() || !this.resolucion.trim()) return;
     this.busy.set(true); this.errorCaso.set('');
     this.api.resolver(c.id, { valorCorregido: this.valorCorregido.trim(), fuente: this.fuente.trim(), resolucion: this.resolucion.trim() }).subscribe({
-      next: () => { this.busy.set(false); this.caso.set(null); this.cargar(this.pagina()); },
+      next: () => { this.busy.set(false); this.caso.set(null); this.cargar(this.pagina());
+        if (this.filtro !== 'PENDIENTE') this.actualizarPendientes(); },
       error: e => { this.busy.set(false); this.errorCaso.set(apiError(e)); }
     });
   }
+  /** Actualiza el contador de la pestaña aunque la lista visible sea "Resueltas" o "Todas". */
+  private actualizarPendientes(): void {
+    this.api.listar('PENDIENTE', 0).subscribe({
+      next: v => this.pendientes.emit(v.totalElementos),
+      error: () => {}
+    });
+  }
+
+  /**
+   * Administración e Inventarios ven todos los casos; los demás (Facturación) solo los que reportaron.
+   * Es la misma regla que aplica la API (DiferenciasService.puedeVerTodos).
+   */
+  veTodos(): boolean {
+    const rol = this.auth.access?.()?.rolCodigo;
+    return rol === 'ADMIN' || rol === 'INVENTARIOS';
+  }
+
+  /** Mensaje de lista vacía según el filtro elegido y lo que puede ver la persona. */
+  vacio(): { titulo: string; detalle: string } {
+    const todos = this.veTodos();
+    if (this.filtro === 'RESUELTA') return {
+      titulo: 'Aún no hay casos resueltos',
+      detalle: todos ? 'Cuando Inventarios resuelva una diferencia quedará aquí con su fuente y el valor corregido.'
+        : 'Cuando Inventarios resuelva una diferencia que reportaste, la verás aquí con su resolución.'
+    };
+    if (this.filtro === 'TODAS') return {
+      titulo: 'No hay diferencias registradas',
+      detalle: todos ? 'Cuando Facturación reporte una diferencia de datos aparecerá aquí.'
+        : 'Aún no has reportado diferencias. Puedes hacerlo desde la ficha de una moto.'
+    };
+    return {
+      titulo: 'No hay diferencias pendientes',
+      detalle: todos ? 'Cuando Facturación reporte una diferencia de datos aparecerá aquí para revisarla.'
+        : 'Las diferencias que reportes aparecerán aquí hasta que Inventarios las resuelva.'
+    };
+  }
+
 }

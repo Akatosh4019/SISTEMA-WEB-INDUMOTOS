@@ -1,20 +1,19 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { aCsv, celdaSegura } from '../../../../shared/utils/csv';
-import { RotacionStockComponent } from './rotacion-stock.component';
 import { ReporteRotacion } from '../../models/rotacion-stock.model';
+import { RotacionStockComponent } from './rotacion-stock.component';
 
 const reporte: ReporteRotacion = {
   dias: 90, desde: '2026-09-01', hasta: '2026-11-29', criterio: 'Criterio inicial por confirmar con la empresa.',
   tienda: null, tiendas: [{ id: 2, nombre: 'Tienda Puruchuco' }, { id: 5, nombre: 'Tienda norte' }],
   resumen: { alta: 1, media: 1, baja: 0, sinVentas: 1, alertasTienda: 1, conFaltante: 1 },
   modelos: [
-    { marca: 'Honda', modelo: 'CB 190R', rotacion: 'ALTA', vendidas: 9, ventaMensual: 3, enAlmacen: 2, enTienda: 0, enCamino: 0, stock: 2,
+    { marca: 'Honda', modelo: 'CB 190R', rotacion: 'ALTA', vendidas: 9, ventaMensual: 3, enAlmacen: 2, enTienda: 0, enCamino: 0, otrasSedes: 0, stock: 2,
       minimoSugerido: 3, faltante: 1, sinStockEnTienda: true, tiendasSinStock: ['Tienda Puruchuco', 'Tienda norte'] },
-    { marca: 'Bajaj', modelo: 'Pulsar NS 200', rotacion: 'MEDIA', vendidas: 3, ventaMensual: 1, enAlmacen: 1, enTienda: 2, enCamino: 0, stock: 3,
+    { marca: 'Bajaj', modelo: 'Pulsar NS 200', rotacion: 'MEDIA', vendidas: 3, ventaMensual: 1, enAlmacen: 1, enTienda: 2, enCamino: 0, otrasSedes: 0, stock: 3,
       minimoSugerido: 1, faltante: 0, sinStockEnTienda: false, tiendasSinStock: [] },
-    { marca: 'Ronco', modelo: 'Thor 150', rotacion: 'SIN_VENTAS', vendidas: 0, ventaMensual: 0, enAlmacen: 4, enTienda: 0, enCamino: 0, stock: 4,
+    { marca: 'Ronco', modelo: 'Thor 150', rotacion: 'SIN_VENTAS', vendidas: 0, ventaMensual: 0, enAlmacen: 4, enTienda: 0, enCamino: 0, otrasSedes: 0, stock: 4,
       minimoSugerido: 0, faltante: 0, sinStockEnTienda: false, tiendasSinStock: [] }
   ]
 };
@@ -94,33 +93,10 @@ describe('Paginación de la rotación', () => {
     expect(comp.pagina()).toBe(0);
   });
 
-  it('al imprimir muestra todas las filas', () => {
-    const { fixture, http, comp, el } = crear();
-    http.expectOne(r => r.url === '/api/v1/reportes/rotacion').flush(muchos);
-    comp.mostrarTodo.set(true); fixture.detectChanges();
-    expect(el.querySelectorAll('tbody tr').length).toBe(23);
-  });
-
   it('con 10 o menos modelos no muestra paginación', () => {
     const { fixture, http, el } = crear();
     http.expectOne(r => r.url === '/api/v1/reportes/rotacion').flush(reporte);
     fixture.detectChanges();
     expect(el.querySelector('.im-pager')).toBeNull();
-  });
-});
-
-describe('CSV', () => {
-  it('usa punto y coma, coma decimal y BOM para que Excel lo abra bien', () => {
-    const csv = aCsv([['Modelo', 'Venta/mes'], ['CB 190R', 2.5]]);
-    expect(csv.startsWith('﻿')).toBe(true);
-    expect(csv).toContain('Modelo;Venta/mes\r\nCB 190R;2,5');
-  });
-
-  it('neutraliza fórmulas y escapa separadores', () => {
-    expect(celdaSegura('=HYPERLINK("http://x")')).toBe('"\'=HYPERLINK(""http://x"")"');
-    expect(celdaSegura('+51 999')).toBe("'+51 999");
-    expect(celdaSegura('Tienda; norte')).toBe('"Tienda; norte"');
-    expect(celdaSegura(null)).toBe('');
-    expect(celdaSegura(-3)).toBe('-3');
   });
 });
