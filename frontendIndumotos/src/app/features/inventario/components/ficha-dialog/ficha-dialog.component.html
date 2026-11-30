@@ -38,13 +38,29 @@
             <section class="im-section">
               <h3 class="im-section-title"><span><svg lucideWrench [size]="16"></svg> Características</span>
                 @if (c.actualizadoPor) { <small>{{ c.actualizadoPor }} · {{ c.actualizadoEn | date:'dd/MM/yyyy, HH:mm' }}</small> }</h3>
+              @if (resumenCatalogo()) { <p class="im-field-hint"><strong>Ficha técnica del modelo (catálogo):</strong> {{ resumenCatalogo() }}</p> }
+              @if (c.aviso) { <p class="im-message im-message--error" role="alert">{{ c.aviso }}</p> }
               <dl class="im-dl">
                 <div><dt>Año</dt><dd [class.muted]="c.datos.anio === null">{{ c.datos.anio ?? 'Sin registrar' }}</dd></div>
-                <div><dt>Cilindrada</dt><dd [class.muted]="c.datos.cilindrada === null">{{ c.datos.cilindrada !== null ? c.datos.cilindrada + ' cc' : 'Sin registrar' }}</dd></div>
-                <div><dt>Transmisión</dt><dd [class.muted]="!c.datos.transmision">{{ c.datos.transmision || 'Sin registrar' }}</dd></div>
-                <div><dt>Combustible</dt><dd [class.muted]="!c.datos.combustible">{{ c.datos.combustible || 'Sin registrar' }}</dd></div>
+                <div><dt>Cilindrada</dt><dd [class.muted]="!cilindradaVisible(c)">{{ cilindradaVisible(c) || 'Sin registrar' }}</dd></div>
+                <div><dt>Transmisión</dt><dd [class.muted]="!(c.datos.transmision || c.catalogo.transmisionTipo)">{{ c.datos.transmision || c.catalogo.transmisionTipo || 'Sin registrar' }}</dd></div>
+                <div><dt>Combustible</dt><dd [class.muted]="!(c.datos.combustible || c.catalogo.motorizacion === 'ELECTRICA')">{{ c.datos.combustible || (c.catalogo.motorizacion === 'ELECTRICA' ? 'Eléctrica' : 'Sin registrar') }}</dd></div>
                 <div><dt>Descripción</dt><dd [class.muted]="!c.datos.descripcion">{{ c.datos.descripcion || 'Sin registrar' }}</dd></div>
               </dl>
+              @if (c.actualizadoPor) {
+                <button type="button" class="im-link" (click)="alternarHistorialCarac()">{{ verHistorialCarac() ? 'Ocultar historial' : 'Ver historial de cambios' }}</button>
+                @if (verHistorialCarac()) {
+                  @if (historialCarac(); as cambios) {
+                    <ol class="timeline">
+                      @for (h of cambios; track $index) {
+                        <li><span class="tl-dot"></span>
+                          <div><strong>{{ resumenCambio(h) }}</strong><span>{{ h.actor }} · {{ h.fecha | date:'dd/MM/yyyy, HH:mm' }}</span>
+                            @if (h.datos.descripcion) { <p>{{ h.datos.descripcion }}</p> }</div></li>
+                      }
+                    </ol>
+                  } @else { <p class="im-field-hint" role="status">Cargando historial…</p> }
+                }
+              }
             </section>
           }
         } @else if (unidad(); as u) {
@@ -147,17 +163,25 @@
       @case ('caracteristicas') {
         <form class="action-panel" (ngSubmit)="guardarCaracteristicas()">
           <h3 class="im-section-title"><span><svg lucideWrench [size]="16"></svg> Editar características</span><small>Todos los datos son opcionales</small></h3>
+          @if (resumenCatalogo()) { <p class="im-field-hint">Lo que define el catálogo del modelo ({{ resumenCatalogo() }}) no se puede cambiar aquí.</p> }
           <div class="fields">
-            <label class="im-field"><span>Año</span><input class="im-input" name="anio" inputmode="numeric" maxlength="4" placeholder="Ej. 2026" [(ngModel)]="carac.anio" (ngModelChange)="errorCarac = ''" /></label>
-            <label class="im-field"><span>Cilindrada (cc)</span><input class="im-input" name="cilindrada" inputmode="numeric" maxlength="4" placeholder="Ej. 150" [(ngModel)]="carac.cilindrada" (ngModelChange)="errorCarac = ''" /></label>
+            <label class="im-field"><span>Año</span><input class="im-input" name="anio" inputmode="numeric" maxlength="4" [placeholder]="'Ej. ' + (anioMaximo - 1)" [(ngModel)]="carac.anio" (ngModelChange)="errorCarac = ''" />
+              <small class="im-field-hint">Entre 1900 y {{ anioMaximo }}.</small></label>
+            <label class="im-field"><span>Cilindrada (cc)</span><input class="im-input" name="cilindrada" inputmode="numeric" maxlength="4" placeholder="Ej. 150"
+                [ngModel]="tieneCilindrada() ? carac.cilindrada : ''" (ngModelChange)="carac.cilindrada = $event; errorCarac = ''" [disabled]="!tieneCilindrada() || cilindradaFija() !== null" />
+              @if (!tieneCilindrada()) { <small class="im-field-hint">Las motos eléctricas no tienen cilindrada.</small> }
+              @else if (cilindradaFija() !== null) { <small class="im-field-hint">Definida por el catálogo del modelo.</small> }</label>
             <label class="im-field"><span>Transmisión</span>
-              <select class="im-input" name="transmision" [(ngModel)]="carac.transmision">
+              <select class="im-input" name="transmision" [(ngModel)]="carac.transmision" [disabled]="transmisionFija() !== null">
                 <option value="">Sin registrar</option>@for (t of transmisiones; track t) { <option [value]="t">{{ t }}</option> }
-              </select></label>
+              </select>
+              @if (transmisionFija()) { <small class="im-field-hint">Según el catálogo: {{ catalogo()?.transmision }}.</small> }</label>
             <label class="im-field"><span>Combustible</span>
-              <select class="im-input" name="combustible" [(ngModel)]="carac.combustible">
-                <option value="">Sin registrar</option>@for (t of combustibles; track t) { <option [value]="t">{{ t }}</option> }
-              </select></label>
+              <select class="im-input" name="combustible" [(ngModel)]="carac.combustible" [disabled]="combustibleFijo() !== null">
+                <option value="">Sin registrar</option>@for (t of combustibles(); track t) { <option [value]="t">{{ t }}</option> }
+              </select>
+              @if (combustibleFijo()) { <small class="im-field-hint">El catálogo indica que el modelo es eléctrico.</small> }
+              @else if (catalogo()?.motorizacion === 'COMBUSTION') { <small class="im-field-hint">El catálogo indica motor a combustión.</small> }</label>
             <label class="im-field"><span>Descripción</span><textarea class="im-input" name="descripcion" rows="3" maxlength="2000" [(ngModel)]="carac.descripcion"></textarea></label>
           </div>
           @if (errorCarac) { <p class="im-message im-message--error" role="alert">{{ errorCarac }}</p> }

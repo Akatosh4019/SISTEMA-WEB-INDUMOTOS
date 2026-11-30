@@ -70,7 +70,8 @@ describe('InventarioPage', () => {
       chasisCompleto:'DEMO-A-0042',numeroMotor:'MOTOR-1',dua:'DUA-1',itemDua:'1',creadorUsuario:'inventarios',creadoEn:'2026-11-19T09:00:00Z'});
     http.expectOne('/api/v1/llegadas/2').flush({id:2,numeroGuia:'TG01-38337'});
     http.expectOne('/api/v1/motocicletas/8/ficha-ampliada').flush({datos:{anio:null,cilindrada:null,transmision:null,
-      combustible:null,descripcion:null,version:0},actualizadoPor:null,actualizadoEn:null});
+      combustible:null,descripcion:null,version:0},catalogo:{motorizacion:null,cilindrada:null,transmision:null,transmisionTipo:null},
+      actualizadoPor:null,actualizadoEn:null,aviso:null});
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')?.textContent).toContain('DEMO-A-0042');
     expect(fixture.nativeElement.querySelector('[role="dialog"]')?.textContent).toContain('TG01-38337');

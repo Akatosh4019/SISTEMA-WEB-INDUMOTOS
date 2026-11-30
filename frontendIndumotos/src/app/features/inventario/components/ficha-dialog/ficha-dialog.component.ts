@@ -12,7 +12,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { CAMPOS_FICHA, estadoMoto } from '../../../../core/models/estados-moto.model';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { FichaDialogApi } from '../../data/ficha-dialog.api';
-import { Ficha, Guia, Unidad, Evento, Opcion, Accion, Caracteristicas, COMBUSTIBLES, TRANSMISIONES } from '../../models/ficha-dialog.model';
+import { Ficha, Guia, Unidad, Evento, Opcion, Accion, Caracteristicas, CambioCaracteristicas, COMBUSTIBLES, TRANSMISIONES } from '../../models/ficha-dialog.model';
 
 
 /**
@@ -53,7 +53,24 @@ export class FichaDialogComponent {
   readonly cargando = signal(true);
   readonly caracteristicas = signal<Caracteristicas | null>(null);
   readonly transmisiones = TRANSMISIONES;
-  readonly combustibles = COMBUSTIBLES;
+  readonly historialCarac = signal<CambioCaracteristicas[] | null>(null);
+  readonly verHistorialCarac = signal(false);
+  /** Año máximo: el siguiente al actual (un modelo puede salir con el año que viene). */
+  readonly anioMaximo = new Date().getFullYear() + 1;
+  readonly catalogo = computed(() => this.caracteristicas()?.catalogo ?? null);
+  readonly resumenCatalogo = computed(() => {
+    const c = this.catalogo(); if (!c) return '';
+    return [c.motorizacion === 'ELECTRICA' ? 'Eléctrica' : c.motorizacion === 'COMBUSTION' ? 'Combustión' : null,
+      c.cilindrada !== null ? `${c.cilindrada} cc` : null, c.transmision].filter(Boolean).join(' · ');
+  });
+  /** Combustibles posibles según la motorización del modelo. */
+  readonly combustibles = computed(() => {
+    const m = this.catalogo()?.motorizacion;
+    return m === 'ELECTRICA' ? ['Eléctrica'] : m === 'COMBUSTION' ? COMBUSTIBLES.filter(c => c !== 'Eléctrica') : COMBUSTIBLES;
+  });
+  readonly cilindradaFija = computed(() => this.catalogo()?.cilindrada ?? null);
+  readonly transmisionFija = computed(() => this.catalogo()?.transmisionTipo ?? null);
+  readonly combustibleFijo = computed(() => this.catalogo()?.motorizacion === 'ELECTRICA' ? 'Eléctrica' : null);
 
   readonly puedeVerFicha = computed(() => this.auth.can('INVENTARIO_CONSULTAR'));
   readonly puedeVerEstado = computed(() => this.auth.can('DISPONIBILIDAD_CONSULTAR'));
@@ -91,6 +108,7 @@ export class FichaDialogComponent {
 
   private cargar(id: number): void {
     this.accion.set(null); this.ficha.set(null); this.guia.set(null); this.unidad.set(null); this.caracteristicas.set(null);
+    this.historialCarac.set(null); this.verHistorialCarac.set(false);
     this.eventos.set([]); this.error.set(''); this.exito.set(''); this.cargando.set(true);
     let pendientes = 0;
     const listo = () => { if (--pendientes <= 0) this.cargando.set(false); };
@@ -128,8 +146,34 @@ export class FichaDialogComponent {
   /** Ficha ampliada: si falla, el resto de la ficha se sigue mostrando. */
   private cargarCaracteristicas(id: number): void {
     this.api.caracteristicas(id).subscribe({
-      next: c => this.caracteristicas.set(c), error: () => this.caracteristicas.set(null)
+      next: c => { this.caracteristicas.set(c); this.historialCarac.set(null); this.verHistorialCarac.set(false); },
+      error: () => this.caracteristicas.set(null)
     });
+  }
+
+  /** Una moto eléctrica (por catálogo o por el combustible elegido) no tiene cilindrada. */
+  tieneCilindrada(): boolean { return this.combustibleFijo() === null && this.carac.combustible !== 'Eléctrica'; }
+
+  /** Valor que se muestra: el de la unidad o, si no lo registra, el que define el catálogo. */
+  cilindradaVisible(c: Caracteristicas): string {
+    const combustible = c.datos.combustible ?? (c.catalogo.motorizacion === 'ELECTRICA' ? 'Eléctrica' : null);
+    if (combustible === 'Eléctrica') return 'No aplica (eléctrica)';
+    const cc = c.datos.cilindrada ?? c.catalogo.cilindrada;
+    return cc !== null ? `${cc} cc` : '';
+  }
+
+  alternarHistorialCarac(): void {
+    if (this.verHistorialCarac()) { this.verHistorialCarac.set(false); return; }
+    this.verHistorialCarac.set(true);
+    if (this.historialCarac() === null) this.api.historialCaracteristicas(this.id()).subscribe({
+      next: cambios => this.historialCarac.set(cambios), error: err => { this.error.set(apiError(err)); this.verHistorialCarac.set(false); }
+    });
+  }
+
+  resumenCambio(c: CambioCaracteristicas): string {
+    const d = c.datos;
+    return [d.anio !== null ? `Año ${d.anio}` : null, d.cilindrada !== null ? `${d.cilindrada} cc` : null,
+      d.transmision, d.combustible].filter(Boolean).join(' · ') || 'Sin datos técnicos';
   }
 
   // ---------- Acciones ----------
@@ -147,8 +191,10 @@ export class FichaDialogComponent {
     }
     if (accion === 'caracteristicas') {
       const d = this.caracteristicas()?.datos; if (!d) return;
-      this.carac = { anio: d.anio?.toString() ?? '', cilindrada: d.cilindrada?.toString() ?? '',
-        transmision: d.transmision ?? '', combustible: d.combustible ?? '', descripcion: d.descripcion ?? '' };
+      // Lo que define el catálogo del modelo se toma de allí y no se puede cambiar.
+      const combustible = this.combustibleFijo() ?? (d.combustible && this.combustibles().includes(d.combustible) ? d.combustible : '');
+      this.carac = { anio: d.anio?.toString() ?? '', cilindrada: (d.cilindrada ?? this.cilindradaFija())?.toString() ?? '',
+        transmision: this.transmisionFija() ?? d.transmision ?? '', combustible, descripcion: d.descripcion ?? '' };
       this.errorCarac = '';
     }
     if (accion === 'estado') {
@@ -174,10 +220,10 @@ export class FichaDialogComponent {
     });
   }
 
-  /** Mismas reglas que la API y el móvil: todo es opcional, año 1900–2100 y cilindrada 1–5000 cc. */
+  /** Mismas reglas que la API y el móvil: todo es opcional, año 1900 al año siguiente y cilindrada 1–5000 cc. */
   validarCaracteristicas(): string {
-    const anio = this.carac.anio.trim(), cc = this.carac.cilindrada.trim();
-    if (anio && (!/^\d{4}$/.test(anio) || +anio < 1900 || +anio > 2100)) return 'El año debe estar entre 1900 y 2100.';
+    const anio = this.carac.anio.trim(), cc = this.tieneCilindrada() ? this.carac.cilindrada.trim() : '';
+    if (anio && (!/^\d{4}$/.test(anio) || +anio < 1900 || +anio > this.anioMaximo)) return `El año debe estar entre 1900 y ${this.anioMaximo}.`;
     if (cc && (!/^\d{1,4}$/.test(cc) || +cc < 1 || +cc > 5000)) return 'La cilindrada debe estar entre 1 y 5000 cc.';
     if (this.carac.descripcion.trim().length > 2000) return 'La descripción admite hasta 2000 caracteres.';
     return '';
@@ -189,9 +235,12 @@ export class FichaDialogComponent {
     this.errorCarac = this.validarCaracteristicas();
     if (this.errorCarac) return;
     const c = this.carac, texto = (v: string) => v.trim() || null;
+    // Se envía lo que fija el catálogo; una moto eléctrica va sin cilindrada.
+    const combustible = this.combustibleFijo() ?? texto(c.combustible);
+    const cilindrada = combustible === 'Eléctrica' ? null : this.cilindradaFija() ?? (c.cilindrada.trim() ? +c.cilindrada : null);
     this.busy.set(true); this.error.set('');
-    this.api.guardarCaracteristicas(this.id(), { anio: c.anio.trim() ? +c.anio : null, cilindrada: c.cilindrada.trim() ? +c.cilindrada : null,
-      transmision: texto(c.transmision), combustible: texto(c.combustible), descripcion: texto(c.descripcion),
+    this.api.guardarCaracteristicas(this.id(), { anio: c.anio.trim() ? +c.anio : null, cilindrada,
+      transmision: this.transmisionFija() ?? texto(c.transmision), combustible, descripcion: texto(c.descripcion),
       version: actual.datos.version }).subscribe({
       next: guardada => { this.caracteristicas.set(guardada); this.busy.set(false); this.accion.set(null);
         this.exito.set('Características guardadas.'); this.cambiado.emit(); },

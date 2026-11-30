@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Caracteristicas, Evento, Ficha, FichaAmpliada, Guia, Opcion, Unidad } from '../models/ficha-dialog.model';
+import { CambioCaracteristicas, Caracteristicas, Evento, Ficha, FichaAmpliada, Guia, Opcion, Unidad } from '../models/ficha-dialog.model';
 
 /** Capa de datos de ficha-dialog: única que habla con la API; la pantalla no usa HttpClient. */
 @Injectable({ providedIn: 'root' })
@@ -13,6 +13,7 @@ export class FichaDialogApi {
   historialDisponibilidad(id: number) { return this.http.get<Evento[]>(`/api/v1/motocicletas/${id}/disponibilidad/historial`); }
   combinaciones() { return this.http.get<Opcion[]>('/api/v1/catalogo-motocicletas'); }
   caracteristicas(id: number) { return this.http.get<Caracteristicas>(`/api/v1/motocicletas/${id}/ficha-ampliada`); }
+  historialCaracteristicas(id: number) { return this.http.get<CambioCaracteristicas[]>(`/api/v1/motocicletas/${id}/ficha-ampliada/historial`); }
   guardarCaracteristicas(id: number, datos: FichaAmpliada) { return this.http.put<Caracteristicas>(`/api/v1/motocicletas/${id}/ficha-ampliada`, datos); }
   editar(id: number, cambios: unknown) { return this.http.put<Ficha>(`/api/v1/motocicletas/${id}`, cambios); }
   cambiarDisponibilidad(id: number, estado: string, motivo: string) { return this.http.post<Unidad>(`/api/v1/motocicletas/${id}/disponibilidad`, { estado, motivo }); }

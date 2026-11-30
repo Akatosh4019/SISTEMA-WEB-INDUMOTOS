@@ -9,7 +9,12 @@ export interface Opcion { marca: string; modelo: string; color: string }
 /** Características de la unidad (ficha ampliada), compartidas con el aplicativo móvil. */
 export interface FichaAmpliada { anio: number | null; cilindrada: number | null; transmision: string | null;
   combustible: string | null; descripcion: string | null; version: number }
-export interface Caracteristicas { datos: FichaAmpliada; actualizadoPor: string | null; actualizadoEn: string | null }
+/** Lo que la ficha técnica del modelo (Catálogo) ya define; null si no lo define. */
+export interface CatalogoModelo { motorizacion: 'COMBUSTION' | 'ELECTRICA' | null; cilindrada: number | null;
+  transmision: string | null; transmisionTipo: string | null }
+export interface Caracteristicas { datos: FichaAmpliada; catalogo: CatalogoModelo; actualizadoPor: string | null;
+  actualizadoEn: string | null; aviso: string | null }
+export interface CambioCaracteristicas { datos: FichaAmpliada; actor: string; fecha: string }
 export const TRANSMISIONES = ['Manual', 'Automática', 'Semiautomática'];
 export const COMBUSTIBLES = ['Gasolina', 'Eléctrica', 'Híbrida'];
 export type Accion = 'editar' | 'caracteristicas' | 'estado' | 'reportar' | null;
