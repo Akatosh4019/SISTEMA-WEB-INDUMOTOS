@@ -29,6 +29,13 @@
               "src/tokens.css",
               "src/ui.css",
               "src/styles.css"
+            ],
+            "allowedCommonJsDependencies": [
+              "exceljs",
+              "core-js",
+              "html2canvas",
+              "raf",
+              "rgbcolor"
             ]
           },
           "configurations": {

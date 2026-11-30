@@ -16,8 +16,6 @@
           <button type="button" [class.active]="dias() === d" [attr.aria-pressed]="dias() === d" (click)="cambiarDias(d)">{{ d }} días</button>
         }
       </div>
-      <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="exportar()" [disabled]="!reporte()?.modelos?.length">
-        <svg lucideDownload [size]="15"></svg> Exportar CSV</button>
     </div>
   </div>
 

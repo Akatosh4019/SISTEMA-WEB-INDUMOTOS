@@ -1,7 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { aCsv, celdaSegura } from '../../core/csv';
 import { ReporteRotacion, RotacionStockComponent } from './rotacion-stock.component';
 
 const reporte: ReporteRotacion = {
@@ -93,33 +92,10 @@ describe('Paginación de la rotación', () => {
     expect(comp.pagina()).toBe(0);
   });
 
-  it('al imprimir muestra todas las filas', () => {
-    const { fixture, http, comp, el } = crear();
-    http.expectOne(r => r.url === '/api/v1/reportes/rotacion').flush(muchos);
-    comp.mostrarTodo.set(true); fixture.detectChanges();
-    expect(el.querySelectorAll('tbody tr').length).toBe(23);
-  });
-
   it('con 10 o menos modelos no muestra paginación', () => {
     const { fixture, http, el } = crear();
     http.expectOne(r => r.url === '/api/v1/reportes/rotacion').flush(reporte);
     fixture.detectChanges();
     expect(el.querySelector('.im-pager')).toBeNull();
-  });
-});
-
-describe('CSV', () => {
-  it('usa punto y coma, coma decimal y BOM para que Excel lo abra bien', () => {
-    const csv = aCsv([['Modelo', 'Venta/mes'], ['CB 190R', 2.5]]);
-    expect(csv.startsWith('﻿')).toBe(true);
-    expect(csv).toContain('Modelo;Venta/mes\r\nCB 190R;2,5');
-  });
-
-  it('neutraliza fórmulas y escapa separadores', () => {
-    expect(celdaSegura('=HYPERLINK("http://x")')).toBe('"\'=HYPERLINK(""http://x"")"');
-    expect(celdaSegura('+51 999')).toBe("'+51 999");
-    expect(celdaSegura('Tienda; norte')).toBe('"Tienda; norte"');
-    expect(celdaSegura(null)).toBe('');
-    expect(celdaSegura(-3)).toBe('-3');
   });
 });

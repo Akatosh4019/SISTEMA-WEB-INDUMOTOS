@@ -1,9 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LucideDownload, LucideGauge, LucideStore, LucideTriangleAlert } from '@lucide/angular';
+import { LucideGauge, LucideStore, LucideTriangleAlert } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
-import { Celda, descargarCsv } from '../../core/csv';
 import { POR_PAGINA as FILAS, PaginadorComponent, paginasVisibles } from '../../shared/paginador/paginador.component';
 
 export type Rotacion = 'ALTA' | 'MEDIA' | 'BAJA' | 'SIN_VENTAS';
@@ -35,7 +34,7 @@ const DECIMAL = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
 /** Reportes → Rotación y stock mínimo: qué modelos se venden más, cuánto stock tienen y cuántos faltan. */
 @Component({
   selector: 'app-rotacion-stock',
-  imports: [FormsModule, PaginadorComponent, LucideDownload, LucideGauge, LucideStore, LucideTriangleAlert],
+  imports: [FormsModule, PaginadorComponent, LucideGauge, LucideStore, LucideTriangleAlert],
   templateUrl: './rotacion-stock.component.html',
   styleUrl: './rotacion-stock.component.css'
 })
@@ -52,8 +51,6 @@ export class RotacionStockComponent {
   readonly cargando = signal(false);
   readonly error = signal('');
   readonly pagina = signal(0);
-  /** Al imprimir el PDF se muestran todas las filas, no solo la página actual. */
-  readonly mostrarTodo = signal(false);
   private consulta = 0;
 
   readonly visibles = computed(() => {
@@ -66,7 +63,6 @@ export class RotacionStockComponent {
   /** Filas de la página actual (o todas, al imprimir). */
   readonly filas = computed(() => {
     const todas = this.visibles();
-    if (this.mostrarTodo()) return todas;
     const inicio = Math.min(this.pagina(), this.totalPaginas() - 1) * POR_PAGINA;
     return todas.slice(inicio, inicio + POR_PAGINA);
   });
@@ -114,19 +110,4 @@ export class RotacionStockComponent {
   }
   decimal(v: number): string { return DECIMAL.format(v ?? 0); }
   fecha(iso: string): string { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; }
-
-  exportar(): void {
-    const r = this.reporte(); if (!r) return;
-    const filas: Celda[][] = [
-      [`Rotación y stock mínimo · ${r.tienda ? r.tienda.nombre : 'Toda la empresa'} · ventas del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)} (${r.dias} días)`],
-      [],
-      ['Marca', 'Modelo', 'Rotación', `Vendidas (${r.dias} días)`, 'Venta por mes', 'En tienda', 'En almacén', 'En camino',
-        'Stock total', 'Mínimo sugerido', 'Faltan', 'Alerta', 'Falta en tiendas']
-    ];
-    for (const m of this.visibles()) filas.push([m.marca, m.modelo, this.nivel(m.rotacion).nombre, m.vendidas, m.ventaMensual,
-      m.enTienda, m.enAlmacen, m.enCamino, m.stock, m.minimoSugerido, m.faltante,
-      m.sinStockEnTienda ? 'Alta rotación sin stock en tienda' : m.faltante > 0 ? 'Stock por debajo del mínimo' : '',
-      (m.tiendasSinStock ?? []).join(', ')]);
-    descargarCsv(`rotacion-stock-${r.hasta}.csv`, filas);
-  }
 }

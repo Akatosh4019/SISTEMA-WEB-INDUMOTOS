@@ -1,15 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
-  LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucideFileDown, LucideGauge,
-  LucidePackage, LucideStore, LucideTable2, LucideTrendingUp
+  LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucideFileDown, LucideFileSpreadsheet,
+  LucideGauge, LucideLoaderCircle, LucidePackage, LucideStore, LucideTable2, LucideTrendingUp
 } from '@lucide/angular';
 import { apiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
-import { InformeEncabezadoComponent, imprimirInforme } from './informe-pdf';
+import { Contexto, descargarExcel, descargarPdf, excelRotacion, excelVentas, nombreArchivo, pdfRotacion, pdfVentas } from './exportar-informe';
 import { RotacionStockComponent } from './rotacion-stock.component';
 
 export type Periodo = 'SEMANA' | 'MES' | 'ANIO';
@@ -48,17 +47,17 @@ export function topeEje(maximo: number): number {
 @Component({
   selector: 'app-reportes-page',
   imports: [RouterLink, LucideArrowDownWideNarrow, LucideAward, LucideBanknote, LucideChartColumn, LucideCoins, LucideFileDown,
-    LucideGauge, LucidePackage, LucideStore, LucideTable2, LucideTrendingUp, InformeEncabezadoComponent, RotacionStockComponent],
+    LucideFileSpreadsheet, LucideGauge, LucideLoaderCircle, LucidePackage, LucideStore, LucideTable2, LucideTrendingUp, RotacionStockComponent],
   templateUrl: './reportes.page.html',
   styleUrl: './reportes.page.css'
 })
 export class ReportesPage {
   private readonly http = inject(HttpClient);
-  private readonly documento = inject(DOCUMENT);
   private readonly auth = inject(AuthService);
   readonly usuario = computed(() => this.auth.access()?.nombreUsuario ?? null);
-  /** Fecha y hora en que se generó el PDF (se fija al pulsar "Exportar PDF"). */
-  readonly generado = signal('');
+  /** Archivo que se está generando ('pdf' o 'xlsx'), para mostrar el progreso y evitar dobles clics. */
+  readonly exportando = signal<'pdf' | 'xlsx' | null>(null);
+  readonly errorExportar = signal('');
 
   readonly vista = signal<VistaReporte>('ventas');
   private readonly rotacion = viewChild(RotacionStockComponent);
@@ -142,18 +141,33 @@ export class ReportesPage {
     return `Ventas de los últimos ${nombre} · del ${this.fecha(r.desde)} al ${this.fecha(r.hasta)}`;
   }
 
-  /** Abre "Guardar como PDF" del navegador con el diseño de informe. */
-  exportarPdf(): void {
-    if (!this.puedeExportar()) return;
-    const rotacion = this.vista() === 'rotacion' ? this.rotacion() : undefined;
-    const hasta = rotacion ? rotacion.reporte()!.hasta : this.reporte()!.hasta;
-    this.generado.set(new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeStyle: 'short' }).format(new Date()));
-    this.activa.set(null);
-    // El PDF lleva todos los modelos, no solo la página de 10 que se ve en pantalla.
-    rotacion?.mostrarTodo.set(true);
-    const nombre = rotacion ? `Rotacion y stock Indumotos ${hasta}` : `Reporte de ventas Indumotos ${hasta}`;
-    // Espera un ciclo para que el encabezado y las filas estén dibujados antes de imprimir.
-    setTimeout(() => imprimirInforme(this.documento, nombre, () => rotacion?.mostrarTodo.set(false)));
+  /**
+   * Descarga la pestaña que se está viendo como PDF o Excel. El archivo se arma en el navegador con el diseño de
+   * Indumotos: no abre la ventana de impresión ni cambia el tema de la pantalla. La rotación exporta todos los
+   * modelos del filtro elegido, no solo la página de 10 que se ve.
+   */
+  async exportar(tipo: 'pdf' | 'xlsx'): Promise<void> {
+    if (!this.puedeExportar() || this.exportando()) return;
+    this.exportando.set(tipo); this.errorExportar.set('');
+    const ctx: Contexto = { titulo: this.tituloInforme(), detalle: this.detalleInforme(), usuario: this.usuario(), generado: new Date() };
+    try {
+      const rotacion = this.vista() === 'rotacion' ? this.rotacion() : undefined;
+      if (rotacion) {
+        const r = rotacion.reporte()!;
+        const base = `Rotacion y stock Indumotos ${r.tienda ? r.tienda.nombre + ' ' : ''}${r.hasta}`;
+        if (tipo === 'pdf') await descargarPdf(await pdfRotacion(r, rotacion.visibles(), ctx), nombreArchivo(base, 'pdf'));
+        else await descargarExcel(await excelRotacion(r, rotacion.visibles(), ctx), nombreArchivo(base, 'xlsx'));
+      } else {
+        const r = this.reporte()!;
+        const base = `Reporte de ventas Indumotos ${r.hasta}`;
+        if (tipo === 'pdf') await descargarPdf(await pdfVentas(r, ctx), nombreArchivo(base, 'pdf'));
+        else await descargarExcel(await excelVentas(r, ctx), nombreArchivo(base, 'xlsx'));
+      }
+    } catch {
+      this.errorExportar.set('No se pudo generar el archivo. Inténtalo de nuevo; si continúa, avisa a soporte técnico.');
+    } finally {
+      this.exportando.set(null);
+    }
   }
 
   soles(v: number): string { return SOLES.format(v ?? 0); }
