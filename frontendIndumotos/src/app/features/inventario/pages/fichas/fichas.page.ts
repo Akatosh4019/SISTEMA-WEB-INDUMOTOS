@@ -1,7 +1,7 @@
 import { OpcionBuscableComponent } from '../../../../shared/components/opcion-buscable/opcion-buscable.component';
 import { ReferenciasMotocicletas, referenciasVacias } from '../../../../core/data/referencias-motocicletas.api';
 import { DatePipe } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -12,25 +12,8 @@ import {
   LucideArrowRight, LucideCheck, LucideChevronLeft, LucideChevronRight, LucideFileText, LucideMinus, LucidePlus,
   LucideScanSearch, LucideSearch, LucideSparkles, LucideTriangleAlert, LucideWarehouse, LucideX, LucideZoomIn
 } from '@lucide/angular';
-interface Ficha {
-  id: number; llegadaId: number; marca: string; modelo: string; color: string;
-  chasisCompleto: string; numeroMotor: string; dua: string; itemDua: string;
-  creadorUsuario: string; creadoEn: string;
-}
-interface LlegadaOpcion { id: number; numeroGuia: string; fechaLlegada: string; receptorUsuario: string; cantidadDeclarada: number; cantidadRecibida: number }
-interface PaginaLlegadas { items: LlegadaOpcion[]; pagina: number; totalPaginas: number; totalElementos: number }
-interface DetalleLlegada { llegada: LlegadaOpcion; fichas: Ficha[]; cantidadFichas: number; diferenciaInformativa: number }
-interface OpcionMotocicleta { marca: string; modelo: string; color: string }
-interface BorradorMoto { marca: string; modelo: string; color: string; chasisCompleto: string;
-  numeroMotor: string; dua: string; itemDua: string; guardada: boolean; error: string;
-  fieldErrors: Record<string, string>; existingId?: number; sugerida?: boolean }
-interface SugerenciaOcr { marca: string; modelo: string; color: string; chasisCompleto: string;
-  numeroMotor: string; dua: string; itemDua: string; pagina: number }
-interface ResultadoOcr { fotosAnalizadas: number; sugerencias: SugerenciaOcr[] }
-interface FotoGuia { id: number; orden: number; nombreArchivo: string; url: string }
-interface EstadoRegistro { terminado: boolean; recibidas: number; registradas: number;
-  borradores: (BorradorMoto & {posicion: number})[] }
-interface Sede { id: number; codigo: string; nombre: string; tipo: string }
+import { FichasApi } from '../../data/fichas.api';
+import { Ficha, LlegadaOpcion, PaginaLlegadas, DetalleLlegada, OpcionMotocicleta, BorradorMoto, SugerenciaOcr, ResultadoOcr, FotoGuia, EstadoRegistro, Sede } from '../../models/fichas.model';
 
 @Component({
   selector: 'app-fichas-page',
@@ -41,9 +24,9 @@ interface Sede { id: number; codigo: string; nombre: string; tipo: string }
   styleUrl: './fichas.page.css'
 })
 export class FichasPage implements OnInit, OnDestroy {
+  private readonly api = inject(FichasApi);
   readonly auth = inject(AuthService);
   readonly Math = Math;
-  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -78,7 +61,7 @@ export class FichasPage implements OnInit, OnDestroy {
   form = { llegadaId: null as number | null };
 
   ngOnInit(): void {
-    if (this.auth.can('FICHAS_REGISTRAR')) this.http.get<Sede[]>('/api/v1/ubicaciones').subscribe({
+    if (this.auth.can('FICHAS_REGISTRAR')) this.api.sedes().subscribe({
       next: sedes => this.almacenes.set(sedes.filter(sede => sede.tipo === 'ALMACEN' &&
         !sede.codigo?.startsWith('DEMO_'))),
       error: err => this.error.set(apiError(err))
@@ -89,7 +72,7 @@ export class FichasPage implements OnInit, OnDestroy {
       const llegadaId = Number(params.get('llegadaId'));
       if (Number.isSafeInteger(llegadaId) && llegadaId > 0 && llegadaId !== this.form.llegadaId) {
         this.form.llegadaId = llegadaId;
-        this.http.get<LlegadaOpcion>(`/api/v1/llegadas/${llegadaId}`).subscribe({
+        this.api.llegada(llegadaId).subscribe({
           next: llegada => this.seleccionarLlegada(llegada),
           error: err => this.error.set(apiError(err))
         });
@@ -109,13 +92,13 @@ export class FichasPage implements OnInit, OnDestroy {
   private cargarFotos(llegadaId: number): void {
     const consulta = this.consultaFotos;
     this.fotosCargando.set(true);
-    this.http.get<FotoGuia[]>(`/api/v1/llegadas/${llegadaId}/guias`).subscribe({
+    this.api.fotos(llegadaId).subscribe({
       next: imagenes => {
         if (consulta !== this.consultaFotos) return;
         if (!imagenes.length) { this.fotosCargando.set(false); return; }
         let pendientes = imagenes.length;
         for (const imagen of imagenes) {
-          this.http.get(`/api/v1/llegadas/${llegadaId}/guias/${imagen.id}`, {responseType:'blob'}).subscribe({
+          this.api.foto(llegadaId, imagen.id).subscribe({
             next: blob => {
               if (consulta === this.consultaFotos) this.fotosGuia.update(actual =>
                 [...actual, {...imagen, url:URL.createObjectURL(blob)}].sort((a,b) => a.orden - b.orden));
@@ -171,8 +154,8 @@ export class FichasPage implements OnInit, OnDestroy {
   }
 
   cargarCatalogo(): void {
-    this.http.get<ReferenciasMotocicletas>('/api/v1/referencias-motocicletas').subscribe({next:r=>{this.referencias.set(r);this.marcas.set(r.marcas);},error:e=>this.catalogoError.set(apiError(e))});
-    this.http.get<OpcionMotocicleta[]>('/api/v1/catalogo-motocicletas').subscribe({
+    this.api.referencias().subscribe({next:r=>{this.referencias.set(r);this.marcas.set(r.marcas);},error:e=>this.catalogoError.set(apiError(e))});
+    this.api.combinaciones().subscribe({
       next: opciones => { this.opciones.set(opciones); },
       error: err => this.catalogoError.set(apiError(err))
     });
@@ -203,8 +186,7 @@ export class FichasPage implements OnInit, OnDestroy {
     clearTimeout(this.temporizadorGuia);
     const consulta = ++this.consultaGuias;
     this.guiasBusy.set(true);
-    this.http.get<PaginaLlegadas>('/api/v1/llegadas/pagina',
-      {params:{numeroGuia:this.guiaBusqueda.trim(),pagina,estado:'PENDIENTE'}}).subscribe({
+    this.api.pendientes(this.guiaBusqueda.trim(), pagina).subscribe({
       next: resultado => { if (consulta !== this.consultaGuias) return;
         this.paginaLlegadas.set(resultado); this.guiasBusy.set(false); },
       error: err => { if (consulta !== this.consultaGuias) return;
@@ -222,11 +204,11 @@ export class FichasPage implements OnInit, OnDestroy {
     this.registroTerminado.set(false); this.registroCargado.set(false);
     this.paginaBloques.set(0); this.borradoresBusy.set(true);
     this.ocrMensaje.set(''); this.ocrBusy.set(false); this.error.set('');
-    this.http.get<DetalleLlegada>(`/api/v1/llegadas/${llegada.id}/detalle`).subscribe({
+    this.api.detalle(llegada.id).subscribe({
       next: detalle => { if (this.form.llegadaId !== llegada.id) return;
         this.detalleLlegada.set(detalle);
         const pendientes = Math.max(0, detalle.llegada.cantidadRecibida - detalle.cantidadFichas);
-        this.http.get<EstadoRegistro>(`/api/v1/llegadas/${llegada.id}/registro`).subscribe({
+        this.api.registro(llegada.id).subscribe({
           next: estado => { if (this.form.llegadaId !== llegada.id) return;
             this.registroTerminado.set(estado.terminado);
             this.registroCargado.set(true);
@@ -257,11 +239,10 @@ export class FichasPage implements OnInit, OnDestroy {
     if (!llegada || !this.borradoresCompletos() || this.finalizando()) return;
     if (!this.almacenId) { this.error.set('Selecciona el almacén que recibió la guía.'); return; }
     this.finalizando.set(true); this.error.set('');
-    this.http.post<EstadoRegistro>(`/api/v1/llegadas/${llegada.id}/registro/finalizar`,
-      {almacenId:this.almacenId}).subscribe({
+    this.api.finalizar(llegada.id, this.almacenId).subscribe({
       next: estado => { this.finalizando.set(false); this.registroTerminado.set(estado.terminado);
         this.bloques.set([]); this.paginaBloques.set(0);
-        this.http.get<DetalleLlegada>(`/api/v1/llegadas/${llegada.id}/detalle`).subscribe({
+        this.api.detalle(llegada.id).subscribe({
           next: detalle => { if (this.llegadaSeleccionada()?.id === llegada.id) this.detalleLlegada.set(detalle); },
           error: err => this.error.set(apiError(err))
         });
@@ -273,7 +254,7 @@ export class FichasPage implements OnInit, OnDestroy {
     const llegada = this.llegadaSeleccionada();
     if (!llegada || this.ocrBusy()) return;
     this.ocrBusy.set(true); this.ocrMensaje.set('');
-    this.http.get<ResultadoOcr>(`/api/v1/llegadas/${llegada.id}/sugerencias-ocr`).subscribe({
+    this.api.sugerenciasOcr(llegada.id).subscribe({
       next: resultado => {
         if (this.llegadaSeleccionada()?.id !== llegada.id) return;
         const existentes = new Set((this.detalleLlegada()?.fichas ?? [])
@@ -335,7 +316,7 @@ export class FichasPage implements OnInit, OnDestroy {
     this.busy.set(true);
     const datos = {posicion:indice + 1,marca:bloque.marca,modelo:bloque.modelo,color:bloque.color,
       chasisCompleto:bloque.chasisCompleto,numeroMotor:bloque.numeroMotor,dua:bloque.dua,itemDua:bloque.itemDua};
-    this.http.put<EstadoRegistro>(`/api/v1/llegadas/${llegadaId}/registro/borradores/${indice + 1}`, datos).subscribe({
+    this.api.guardarBorrador(llegadaId, indice + 1, datos).subscribe({
       next: () => { this.busy.set(false);
         this.actualizarBloque(indice, {guardada:true,error:'',fieldErrors:{}});
       },

@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { FichaDialogComponent } from '../../../inventario/components/ficha-dialog/ficha-dialog.component';
-import { DetalleCuenta, UsuariosPage } from './usuarios.page';
+import { UsuariosPage } from './usuarios.page';
+import { DetalleCuenta } from '../../models/usuarios.model';
 
 const detalle = (estado: string): DetalleCuenta => ({
   id: 2, nombreCompleto: 'Miguel Rojas', nombreUsuario: 'miguel', rolCodigo: 'INVENTARIOS', rolNombre: 'Inventarios',

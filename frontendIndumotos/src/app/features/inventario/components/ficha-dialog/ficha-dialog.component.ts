@@ -1,5 +1,4 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,15 +11,9 @@ import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CAMPOS_FICHA, estadoMoto } from '../../../../core/models/estados-moto.model';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
+import { FichaDialogApi } from '../../data/ficha-dialog.api';
+import { Ficha, Guia, Unidad, Evento, Opcion, Accion } from '../../models/ficha-dialog.model';
 
-interface Ficha { id: number; llegadaId: number; marca: string; modelo: string; color: string;
-  chasisCompleto: string; numeroMotor: string; dua: string; itemDua: string; creadorUsuario: string; creadoEn: string }
-interface Guia { id: number; numeroGuia: string; fechaLlegada?: string }
-interface Unidad { id: number; chasis: string; marca: string; modelo: string; color: string; ubicacion: string | null;
-  estado: string; motivo: string; actualizadoEn: string | null; registradoPor: string | null; puedeOfrecerse: boolean }
-interface Evento { estado: string; motivo: string; registrador: string; fecha: string }
-interface Opcion { marca: string; modelo: string; color: string }
-type Accion = 'editar' | 'estado' | 'reportar' | null;
 
 /**
  * Ficha única de una motocicleta: datos de identificación, estado y ubicación,
@@ -36,7 +29,7 @@ type Accion = 'editar' | 'estado' | 'reportar' | null;
   styleUrl: './ficha-dialog.component.css'
 })
 export class FichaDialogComponent {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(FichaDialogApi);
   readonly auth = inject(AuthService);
 
   readonly id = input.required<number>();
@@ -97,10 +90,10 @@ export class FichaDialogComponent {
     const listo = () => { if (--pendientes <= 0) this.cargando.set(false); };
     if (this.puedeVerFicha()) {
       pendientes++;
-      this.http.get<Ficha>(`/api/v1/motocicletas/${id}`).subscribe({
+      this.api.ficha(id).subscribe({
         next: ficha => {
           this.ficha.set(ficha);
-          this.http.get<Guia>(`/api/v1/llegadas/${ficha.llegadaId}`).subscribe({
+          this.api.guia(ficha.llegadaId).subscribe({
             next: guia => this.guia.set(guia), error: () => this.guia.set(null)
           });
           listo();
@@ -116,11 +109,11 @@ export class FichaDialogComponent {
   }
 
   private cargarEstado(id: number, alTerminar?: () => void): void {
-    this.http.get<Unidad>(`/api/v1/motocicletas/${id}/disponibilidad`).subscribe({
+    this.api.disponibilidad(id).subscribe({
       next: unidad => { this.unidad.set(unidad); alTerminar?.(); },
       error: err => { this.error.set(apiError(err)); alTerminar?.(); }
     });
-    this.http.get<Evento[]>(`/api/v1/motocicletas/${id}/disponibilidad/historial`).subscribe({
+    this.api.historialDisponibilidad(id).subscribe({
       next: eventos => this.eventos.set(eventos), error: () => this.eventos.set([])
     });
   }
@@ -134,7 +127,7 @@ export class FichaDialogComponent {
       const f = this.ficha(); if (!f) return;
       this.cambios = { marca: f.marca, modelo: f.modelo, color: f.color, chasisCompleto: f.chasisCompleto,
         numeroMotor: f.numeroMotor, dua: f.dua, itemDua: f.itemDua };
-      if (!this.opciones().length) this.http.get<Opcion[]>('/api/v1/catalogo-motocicletas').subscribe({
+      if (!this.opciones().length) this.api.combinaciones().subscribe({
         next: opciones => this.opciones.set(opciones), error: err => this.error.set(apiError(err))
       });
     }
@@ -154,7 +147,7 @@ export class FichaDialogComponent {
   guardarEdicion(): void {
     if (this.busy()) return;
     this.busy.set(true); this.error.set('');
-    this.http.put<Ficha>(`/api/v1/motocicletas/${this.id()}`, this.cambios).subscribe({
+    this.api.editar(this.id(), this.cambios).subscribe({
       next: ficha => { this.ficha.set(ficha); this.busy.set(false); this.accion.set(null);
         this.exito.set('Ficha actualizada.'); this.cambiado.emit(); },
       error: err => { this.error.set(apiError(err)); this.busy.set(false); }
@@ -164,8 +157,7 @@ export class FichaDialogComponent {
   guardarEstado(): void {
     if (this.busy() || !this.motivo.trim()) return;
     this.busy.set(true); this.error.set('');
-    this.http.post<Unidad>(`/api/v1/motocicletas/${this.id()}/disponibilidad`,
-      { estado: this.nuevoEstado, motivo: this.motivo.trim() }).subscribe({
+    this.api.cambiarDisponibilidad(this.id(), this.nuevoEstado, this.motivo.trim()).subscribe({
       next: unidad => { this.unidad.set(unidad); this.busy.set(false); this.accion.set(null);
         this.exito.set('Estado actualizado.'); this.cargarEstado(this.id()); this.cambiado.emit(); },
       error: err => { this.error.set(apiError(err)); this.busy.set(false); }
@@ -175,8 +167,7 @@ export class FichaDialogComponent {
   reportar(): void {
     if (this.busy() || !this.valorObservado.trim() || !this.descripcion.trim()) return;
     this.busy.set(true); this.error.set('');
-    this.http.post('/api/v1/diferencias', { motocicletaId: this.id(), campo: this.campoReporte,
-      valorObservado: this.valorObservado.trim(), descripcion: this.descripcion.trim() }).subscribe({
+    this.api.reportarDiferencia({ motocicletaId: this.id(), campo: this.campoReporte, valorObservado: this.valorObservado.trim(), descripcion: this.descripcion.trim() }).subscribe({
       next: () => { this.busy.set(false); this.accion.set(null);
         this.exito.set('Diferencia enviada a Inventarios. La moto queda en revisión.');
         if (this.puedeVerEstado()) this.cargarEstado(this.id());

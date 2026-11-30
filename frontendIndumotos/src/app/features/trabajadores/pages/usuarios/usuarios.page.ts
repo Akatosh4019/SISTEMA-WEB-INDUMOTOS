@@ -1,6 +1,6 @@
 import { POR_PAGINA, PaginadorComponent } from '../../../../shared/components/paginador/paginador.component';
 import { DatePipe } from '@angular/common';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -21,53 +21,13 @@ import { nombrePermiso } from '../../../../core/auth/permisos';
 import { ROLES_ASIGNABLES, roleName, rolConTienda as rolConTiendaBase } from '../../../../core/auth/roles';
 import { FilterBarComponent, FilterChip } from '../../../../shared/components/filter-bar/filter-bar.component';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
+import { UsuariosApi } from '../../data/usuarios.api';
+import { UsuarioCreado, RolAsignable, Tienda, SedeAsignada, EventoClave, DatosTrabajador, Cuenta, PaginaCuentas, EventoEstado, Excepcion, DetalleCuenta, SolicitudAcceso, Aprobacion, PersonaDni, TipoDocumento, Pestana, FiltroEstado } from '../../models/usuarios.model';
 
-interface UsuarioCreado { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; }
-/** Rol activo de Roles y permisos que se puede asignar a una cuenta nueva (GET /api/v1/usuarios/roles). */
-interface RolAsignable { codigo: string; nombre: string; descripcion: string | null; requiereTienda: boolean; minimoSedes?: number; maximoSedes?: number;
-  /** Tipos de sede permitidos y si ve todas las sedes (PoliticaSedes en el backend). */
-  tiposSede?: string[]; alcanceGlobal?: boolean; }
-/** Ubicación de la empresa (almacén, tienda, taller o despacho). */
-interface Tienda { id: number; nombre: string; tipo: string; activo?: boolean; }
-/** Sede asignada a un trabajador (GET/PUT /api/v1/usuarios/{id}/sedes). */
-export interface SedeAsignada { id: number; codigo: string; nombre: string; tipo: string; principal: boolean; }
 /** Datos personales y de contacto del trabajador (GET/PUT /api/v1/usuarios/{id}/datos). */
-/** Un cambio de contraseña registrado en la bitácora (nunca la contraseña). */
-interface EventoClave { fecha: string; actor: string | null; origen: 'ADMINISTRACION' | 'PERFIL' | 'RECUPERACION'; }
 
-interface DatosTrabajador {
-  nombreCompleto: string; nombreUsuario: string; tipoDocumento: string | null; documento: string | null;
-  telefono: string | null; correo: string | null; creadoPor: string | null; debeCambiarClave: boolean;
-  /** Vencimiento de la contraseña inicial o temporal que aún no se reemplaza. */
-  claveTemporalVence?: string | null;
-}
-interface Cuenta {
-  id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; estado: string;
-  tiendaNombre?: string | null; documento?: string | null; sedePrincipal?: string | null; sedes?: number;
-  /** Motivo por el que su sede no cumple la regla del rol (cuentas anteriores a la regla). */
-  revisarSedes?: string | null;
-}
-interface PaginaCuentas { items: Cuenta[]; pagina: number; tamano: number; totalElementos: number; }
-export interface EventoEstado { estadoAnterior: string; estadoNuevo: string; motivo: string; actor: string; fecha: string; }
-interface Excepcion { codigo: string; porRol: boolean; excepcion: string; permitido: boolean; }
-export interface DetalleCuenta {
-  id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string; rolNombre: string; estado: string;
-  tiendaNombre: string | null; creadoEn: string; actualizadoEn: string; permisosEfectivos: string[];
-  excepciones: Excepcion[]; ultimoCambioEstado: EventoEstado | null;
-}
-/** Trabajador que pidió recuperar su acceso (GET /api/v1/solicitudes-acceso). */
-export interface SolicitudAcceso { id: number; nombreCompleto: string; nombreUsuario: string; rolCodigo: string;
-  solicitadaEn: string; }
-/** Resultado de aprobar: código enviado al correo o contraseña temporal para entregar en persona. */
-interface Aprobacion { claveTemporal: string; }
 
-/** Respuesta de /api/v1/consulta-dni: nombres de RENIEC y un usuario libre sugerido. */
-export interface PersonaDni { dni: string; nombres: string; apellidoPaterno: string; apellidoMaterno: string;
-  nombreCompleto: string; usuarioSugerido: string; yaRegistrado: boolean; }
 
-export type TipoDocumento = 'DNI' | 'CE' | 'PASAPORTE' | 'OTRO';
-type Pestana = 'datos' | 'accesos' | 'seguridad';
-type FiltroEstado = '' | 'ACTIVO' | 'INACTIVO';
 
 export const TIPOS_DOCUMENTO: { valor: TipoDocumento; nombre: string }[] = [
   { valor: 'DNI', nombre: 'DNI' }, { valor: 'CE', nombre: 'Carné de extranjería' },
@@ -95,7 +55,7 @@ function formularioVacio() {
   styleUrl: './usuarios.page.css'
 })
 export class UsuariosPage implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(UsuariosApi);
   private readonly destroyRef = inject(DestroyRef);
   readonly auth = inject(AuthService);
   /** Roles configurados en Roles y permisos; si aún no cargan, se usa la lista conocida. */
@@ -191,7 +151,7 @@ export class UsuariosPage implements OnInit {
     this.iniciarConsultaDni();
     this.cargarSolicitudesAcceso();
     if (this.auth.can('USUARIOS_CREAR'))
-      this.http.get<RolAsignable[]>('/api/v1/usuarios/roles').subscribe({
+      this.api.roles().subscribe({
         next: roles => {
           this.roles.set(roles);
           if (roles.length && !roles.some(r => r.codigo === this.form.rolCodigo)) this.form.rolCodigo = roles[0].codigo;
@@ -199,7 +159,7 @@ export class UsuariosPage implements OnInit {
         error: () => { /* Se usa la lista conocida de roles. */ }
       });
     if (this.auth.can('USUARIOS_CREAR') || this.auth.can('COMPANIA_CONSULTAR'))
-      this.http.get<Tienda[]>('/api/v1/ubicaciones').subscribe({ next: v => this.sedesEmpresa.set(v.filter(t => t.activo !== false)) });
+      this.api.sedes().subscribe({ next: v => this.sedesEmpresa.set(v.filter(t => t.activo !== false)) });
     this.busquedas.pipe(
       debounceTime(250),
       tap(() => { this.listando.set(true); this.errorLista.set(''); }),
@@ -208,7 +168,7 @@ export class UsuariosPage implements OnInit {
         if (this.filtroRol) params = params.set('rol', this.filtroRol);
         if (this.filtroEstado()) params = params.set('estado', this.filtroEstado());
         if (this.filtroSede) params = params.set('sede', this.filtroSede);
-        return this.http.get<PaginaCuentas>('/api/v1/usuarios', { params }).pipe(catchError(err => {
+        return this.api.listar(params).pipe(catchError(err => {
           this.errorLista.set(apiError(err)); this.listando.set(false); return EMPTY;
         }));
       }),
@@ -303,7 +263,7 @@ export class UsuariosPage implements OnInit {
     this.consultasDni.pipe(
       debounceTime(350),
       tap(() => { this.buscandoDni.set(true); this.dniEncontrado.set(null); this.dniMensaje.set(''); }),
-      switchMap(dni => this.http.get<PersonaDni>(`/api/v1/consulta-dni/${dni}`).pipe(
+      switchMap(dni => this.api.consultarDni(dni).pipe(
         catchError(err => { this.buscandoDni.set(false); this.dniMensaje.set(this.mensajeDni(err)); return EMPTY; }))),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(persona => {
@@ -369,7 +329,7 @@ export class UsuariosPage implements OnInit {
     const principal = this.form.sedePrincipalId ?? this.form.sedes[0] ?? null;
     const tiendaId = this.rolConTienda(this.form.rolCodigo) ? principal : null;
     const tipoDocumento = this.form.documento.trim() ? this.form.tipoDocumento : null;
-    this.http.post<UsuarioCreado>('/api/v1/usuarios', { ...this.form, tiendaId, tipoDocumento, sedePrincipalId: principal }).subscribe({
+    this.api.crear({ ...this.form, tiendaId, tipoDocumento, sedePrincipalId: principal }).subscribe({
       next: value => {
         this.created.set(value); this.form.clave = ''; this.busy.set(false); this.nuevoAbierto.set(false);
         this.busqueda = ''; this.irPagina(0);
@@ -385,7 +345,7 @@ export class UsuariosPage implements OnInit {
     this.errorDetalle.set(''); this.errorEstado.set(''); this.mensajeEstado.set('');
     this.mensajeClave.set(''); this.errorClave.set(''); this.claveTemporal = ''; this.confirmandoClave.set(false); this.verTemporal.set(false);
     this.motivo = ''; this.confirmando.set(false);
-    this.http.get<DetalleCuenta>(`/api/v1/usuarios/${id}`).subscribe({
+    this.api.cuenta(id).subscribe({
       next: cuenta => {
         if (this.seleccionId() !== id) return;
         this.detalleCargando.set(false); this.detalle.set(cuenta); this.tiendaDetalle = 0;
@@ -398,7 +358,7 @@ export class UsuariosPage implements OnInit {
   readonly historialClave = signal<EventoClave[]>([]);
   private cargarHistorialClave(id: number): void {
     this.historialClave.set([]);
-    this.http.get<EventoClave[]>(`/api/v1/usuarios/${id}/clave/historial`).subscribe({
+    this.api.historialClave(id).subscribe({
       next: eventos => { if (this.seleccionId() === id) this.historialClave.set(eventos); },
       error: () => this.historialClave.set([])
     });
@@ -412,13 +372,13 @@ export class UsuariosPage implements OnInit {
   claveVencida(vence: string | null | undefined): boolean { return !!vence && new Date(vence).getTime() < Date.now(); }
 
   private cargarDatos(id: number): void {
-    this.http.get<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`).subscribe({
+    this.api.datos(id).subscribe({
       next: datos => { if (this.seleccionId() === id) this.datos.set(datos); },
       error: () => { /* Los datos de contacto son complementarios: la ficha sigue disponible. */ }
     });
   }
   private cargarSedes(id: number): void {
-    this.http.get<SedeAsignada[]>(`/api/v1/usuarios/${id}/sedes`).subscribe({
+    this.api.sedesDe(id).subscribe({
       next: sedes => { if (this.seleccionId() === id) this.sedesTrabajador.set(sedes); },
       error: () => { /* Complementario: la ficha sigue disponible. */ }
     });
@@ -433,7 +393,7 @@ export class UsuariosPage implements OnInit {
   guardarSedes(id: number): void {
     if (this.guardandoSedes()) return;
     this.guardandoSedes.set(true); this.errorDetalle.set('');
-    this.http.put<SedeAsignada[]>(`/api/v1/usuarios/${id}/sedes`, { sedes: this.sedesForm.sedes, principalId: this.sedesForm.principalId }).subscribe({
+    this.api.guardarSedes(id, this.sedesForm.sedes, this.sedesForm.principalId).subscribe({
       next: sedes => {
         this.guardandoSedes.set(false); this.editandoSedes.set(false); this.sedesTrabajador.set(sedes);
         this.irPagina(this.cuentas()?.pagina ?? 0);
@@ -442,7 +402,7 @@ export class UsuariosPage implements OnInit {
     });
   }
   private cargarHistorial(id: number): void {
-    this.http.get<EventoEstado[]>(`/api/v1/usuarios/${id}/estado/historial`).subscribe({
+    this.api.historialEstado(id).subscribe({
       next: eventos => this.historial.set(eventos),
       error: err => this.errorDetalle.set(apiError(err))
     });
@@ -462,7 +422,7 @@ export class UsuariosPage implements OnInit {
     };
     if (d) { llenar(d); return; }
     this.errorDetalle.set('');
-    this.http.get<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`).subscribe({
+    this.api.datos(id).subscribe({
       next: x => { if (this.seleccionId() === id) { this.datos.set(x); llenar(x); } },
       error: err => this.errorDetalle.set(apiError(err))
     });
@@ -477,7 +437,7 @@ export class UsuariosPage implements OnInit {
     }
     this.guardandoDatos.set(true); this.errorDetalle.set('');
     const tipoDocumento = this.datosForm.documento.trim() ? this.datosForm.tipoDocumento : null;
-    this.http.put(`/api/v1/usuarios/${id}/datos`, { ...this.datosForm, tipoDocumento }).subscribe({
+    this.api.guardarDatos(id, { ...this.datosForm, tipoDocumento }).subscribe({
       next: () => { this.guardandoDatos.set(false); this.editandoDatos.set(false); this.verDetalle(id); this.irPagina(this.cuentas()?.pagina ?? 0); },
       error: err => { this.guardandoDatos.set(false); this.errorDetalle.set(apiError(err)); }
     });
@@ -485,7 +445,7 @@ export class UsuariosPage implements OnInit {
   asignarTienda(id: number): void {
     if (!this.tiendaDetalle || this.asignandoTienda()) return;
     this.asignandoTienda.set(true); this.errorDetalle.set('');
-    this.http.put(`/api/v1/usuarios/${id}/tienda`, { tiendaId: this.tiendaDetalle }).subscribe({
+    this.api.asignarTienda(id, this.tiendaDetalle).subscribe({
       next: () => { this.asignandoTienda.set(false); this.verDetalle(id); this.irPagina(this.cuentas()?.pagina ?? 0); },
       error: err => { this.asignandoTienda.set(false); this.errorDetalle.set(apiError(err)); }
     });
@@ -502,7 +462,7 @@ export class UsuariosPage implements OnInit {
     if (!cuenta || !this.motivo.trim()) return;
     const estado = cuenta.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
     this.cambiando.set(true); this.errorEstado.set(''); this.mensajeEstado.set('');
-    this.http.put<DetalleCuenta>(`/api/v1/usuarios/${cuenta.id}/estado`, { estado, motivo: this.motivo.trim() }).subscribe({
+    this.api.cambiarEstado(cuenta.id, estado, this.motivo.trim()).subscribe({
       next: actualizada => {
         this.detalle.set(actualizada); this.cambiando.set(false); this.confirmando.set(false); this.motivo = '';
         this.mensajeEstado.set(estado === 'INACTIVO' ? `Cuenta ${actualizada.nombreUsuario} desactivada.` : `Cuenta ${actualizada.nombreUsuario} reactivada.`);
@@ -516,7 +476,7 @@ export class UsuariosPage implements OnInit {
   // ---------- Solicitudes de recuperación de acceso ----------
   cargarSolicitudesAcceso(): void {
     if (!this.auth.can('USUARIOS_CREAR')) return;
-    this.http.get<SolicitudAcceso[]>('/api/v1/solicitudes-acceso').subscribe({
+    this.api.solicitudesAcceso().subscribe({
       next: lista => this.solicitudesAcceso.set(lista),
       error: () => { /* La bandeja es complementaria: la página sigue disponible. */ }
     });
@@ -526,7 +486,7 @@ export class UsuariosPage implements OnInit {
   aprobarSolicitud(s: SolicitudAcceso): void {
     if (this.atendiendo() !== null) return;
     this.atendiendo.set(s.id); this.errorBandeja.set(''); this.aprobado.set(null); this.claveCopiada.set(false);
-    this.http.post<Aprobacion>(`/api/v1/solicitudes-acceso/${s.id}/aprobar`, {}).subscribe({
+    this.api.aprobarAcceso(s.id).subscribe({
       next: resultado => {
         this.atendiendo.set(null); this.aprobado.set({ nombre: s.nombreCompleto, resultado });
         this.solicitudesAcceso.update(l => l.filter(x => x.id !== s.id));
@@ -538,7 +498,7 @@ export class UsuariosPage implements OnInit {
     if (this.atendiendo() !== null) return;
     if (!window.confirm(`¿Rechazar la solicitud de ${s.nombreCompleto}? Su contraseña no cambiará.`)) return;
     this.atendiendo.set(s.id); this.errorBandeja.set(''); this.aprobado.set(null);
-    this.http.post(`/api/v1/solicitudes-acceso/${s.id}/rechazar`, {}).subscribe({
+    this.api.rechazarAcceso(s.id).subscribe({
       next: () => { this.atendiendo.set(null); this.solicitudesAcceso.update(l => l.filter(x => x.id !== s.id)); },
       error: err => { this.atendiendo.set(null); this.errorBandeja.set(apiError(err)); this.cargarSolicitudesAcceso(); }
     });
@@ -568,7 +528,7 @@ export class UsuariosPage implements OnInit {
     // Primer clic: pide confirmar; el segundo asigna la contraseña.
     if (!this.confirmandoClave()) { this.confirmandoClave.set(true); return; }
     this.restableciendo.set(true); this.errorClave.set(''); this.mensajeClave.set('');
-    this.http.put(`/api/v1/usuarios/${cuenta.id}/clave`, { clave: this.claveTemporal }).subscribe({
+    this.api.asignarClave(cuenta.id, this.claveTemporal).subscribe({
       next: () => {
         this.restableciendo.set(false); this.confirmandoClave.set(false);
         this.mensajeClave.set(this.esCompartida(cuenta.rolCodigo)

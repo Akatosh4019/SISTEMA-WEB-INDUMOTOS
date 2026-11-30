@@ -1,11 +1,11 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { UbicacionesApi } from '../../data/ubicaciones.api';
+import { Sede } from '../../models/ubicaciones.model';
 
-interface Sede { id: number; codigo: string; nombre: string; tipo: string; referencia?: string | null; activo?: boolean }
 const TIPOS: Record<string, string> = { ALMACEN: 'Almacén', TIENDA: 'Tienda', TALLER: 'Taller', DESPACHO: 'Despacho' };
 const POR_PAGINA = 10;
 
@@ -67,7 +67,7 @@ const POR_PAGINA = 10;
   </div>`
 })
 export class UbicacionesPage {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(UbicacionesApi);
   readonly access = inject(AuthService);
   readonly tipos = Object.entries(TIPOS);
   readonly sedes = signal<Sede[]>([]);
@@ -109,7 +109,7 @@ export class UbicacionesPage {
   cargar(): void {
     this.cargando.set(true);
     const url = this.esAdmin() ? '/api/v1/ubicaciones?todas=true' : '/api/v1/ubicaciones';
-    this.http.get<Sede[]>(url).subscribe({
+    this.api.listar(url.includes('todas=true')).subscribe({
       next: sedes => { this.sedes.set(sedes); this.cargando.set(false); },
       error: err => { this.error.set(apiError(err)); this.cargando.set(false); }
     });
@@ -128,8 +128,8 @@ export class UbicacionesPage {
     const sede = this.editando();
     const datos = { nombre: this.form.nombre.trim(), tipo: this.form.tipo, referencia: this.form.referencia.trim() || null };
     this.ocupado.set(true); this.error.set('');
-    const peticion = sede ? this.http.put<Sede>(`/api/v1/ubicaciones/${sede.id}`, datos)
-      : this.http.post<Sede>('/api/v1/ubicaciones', { ...datos, codigo: this.form.codigo.trim() });
+    const peticion = sede ? this.api.editar(sede.id, datos)
+      : this.api.crear({ ...datos, codigo: this.form.codigo.trim() });
     peticion.subscribe({
       next: () => { this.ocupado.set(false); this.formAbierto.set(false);
         this.mensaje.set(sede ? 'Ubicación actualizada.' : 'Ubicación registrada.'); this.cargar(); },
@@ -139,7 +139,7 @@ export class UbicacionesPage {
   cambiarEstado(sede: Sede): void {
     if (this.ocupado()) return;
     this.ocupado.set(true); this.error.set('');
-    this.http.put<Sede>(`/api/v1/ubicaciones/${sede.id}/estado`, { activo: sede.activo === false }).subscribe({
+    this.api.cambiarEstado(sede.id, sede.activo === false).subscribe({
       next: actual => { this.ocupado.set(false); this.confirmando.set(null);
         this.sedes.update(lista => lista.map(x => x.id === actual.id ? actual : x));
         this.mensaje.set(`${actual.nombre} quedó ${actual.activo ? 'activa' : 'inactiva'}.`); },

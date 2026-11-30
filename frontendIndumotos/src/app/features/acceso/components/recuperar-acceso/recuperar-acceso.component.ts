@@ -1,9 +1,10 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideArrowLeft, LucideCircleCheck, LucideCircleHelp } from '@lucide/angular';
+import { RecuperarAccesoApi } from '../../data/recuperar-acceso.api';
+import { Paso } from '../../models/recuperar-acceso.model';
 
-type Paso = 'pedir' | 'enviado';
 
 /**
  * "¿Olvidaste tu contraseña?" en la pantalla de acceso.
@@ -44,7 +45,7 @@ type Paso = 'pedir' | 'enviado';
   styleUrl: './recuperar-acceso.component.css'
 })
 export class RecuperarAccesoComponent implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(RecuperarAccesoApi);
   readonly usuario = input('');
   readonly cerrar = output<void>();
   readonly paso = signal<Paso>('pedir');
@@ -61,8 +62,7 @@ export class RecuperarAccesoComponent implements OnInit {
     if (!this.usuarioTexto.trim()) { this.error.set('Escribe tu usuario.'); return; }
     if (!this.documento.trim()) { this.error.set('Escribe tu DNI o documento.'); return; }
     this.ocupado.set(true);
-    this.http.post<{ mensaje: string }>('/api/v1/auth/recuperacion/solicitar',
-      { usuario: this.usuarioTexto.trim(), documento: this.documento.trim() }).subscribe({
+    this.api.solicitar(this.usuarioTexto.trim(), this.documento.trim()).subscribe({
       next: r => { this.ocupado.set(false); this.mensaje.set(r.mensaje); this.paso.set('enviado'); },
       error: e => { this.ocupado.set(false); this.error.set(this.mensajeError(e)); }
     });

@@ -1,5 +1,4 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -10,10 +9,9 @@ import {
 } from '@lucide/angular';
 import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
-import {
-  ESTADOS_SOLICITUD, EventoVenta, PREPARACION, PaginaVentas, SolicitudVenta, TAMANO_PAGINA, VentasApi, esActiva,
-  nombreEstadoSolicitud, nombrePreparacion, paginasVisibles, tonoEstadoSolicitud
-} from '../../data/ventas.api';
+import { ESTADOS_SOLICITUD, EventoVenta, PREPARACION, PaginaVentas, SolicitudVenta, TAMANO_PAGINA, esActiva, nombreEstadoSolicitud, nombrePreparacion, tonoEstadoSolicitud } from '../../models/ventas.model';
+import { VentasApi } from '../../data/ventas.api';
+import { paginasVisibles } from '../../../../shared/utils/paginacion';
 import { FilterBarComponent, FilterChip } from '../../../../shared/components/filter-bar/filter-bar.component';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 
@@ -40,7 +38,6 @@ const ACCIONES: Record<Accion, { nombre: string; ayuda: string; peligro?: boolea
 })
 export class SolicitudesVentaPage {
   private readonly api = inject(VentasApi);
-  private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
   readonly auth = inject(AuthService);
 
@@ -91,7 +88,7 @@ export class SolicitudesVentaPage {
     // La bandeja se actualiza sola mientras no haya un detalle abierto.
     interval(15000).pipe(takeUntilDestroyed()).subscribe(() => { if (!this.detalle()) this.cargar(this.resultado()?.pagina ?? 0, true); });
     if (this.auth.can('VENTAS_REGISTRAR') && this.auth.access()?.rolCodigo === 'ADMIN')
-      this.http.get<{ id: number; nombre: string; tipo: string }[]>('/api/v1/ubicaciones').pipe(takeUntilDestroyed())
+      this.api.tiendas().pipe(takeUntilDestroyed())
         .subscribe({ next: u => this.tiendas.set(u.filter(x => x.tipo === 'TIENDA')), error: () => {} });
   }
 

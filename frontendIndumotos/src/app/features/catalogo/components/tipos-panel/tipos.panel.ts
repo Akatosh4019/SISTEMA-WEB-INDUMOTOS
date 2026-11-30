@@ -1,12 +1,12 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideCheck, LucideDynamicIcon, LucidePencil, LucidePlus, LucideTags } from '@lucide/angular';
 import { apiError } from '../../../../core/http/api-error';
 import { ICONOS_TIPO, TipoMoto, iconoTipo } from '../../models/catalogo.model';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
+import { TiposApi } from '../../data/tipos.api';
+import { FormTipo } from '../../models/tipos.model';
 
-interface FormTipo { id: number | null; nombre: string; icono: string; orden: number; activo: boolean; }
 
 /** Mantenimiento de la tabla de tipos de moto (Lineal, Scooter, Todo terreno…). */
 @Component({
@@ -16,7 +16,7 @@ interface FormTipo { id: number | null; nombre: string; icono: string; orden: nu
   styleUrl: './tipos.panel.css'
 })
 export class TiposPanel {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(TiposApi);
 
   readonly tipos = input<TipoMoto[]>([]);
   readonly cargando = input(false);
@@ -48,8 +48,8 @@ export class TiposPanel {
     if (nombre.length < 2) { this.error.set('Escribe un nombre de al menos 2 caracteres.'); return; }
     const cuerpo = { nombre, icono: f.icono, orden: Number(f.orden) || 0, activo: f.activo };
     const peticion = f.id
-      ? this.http.put<TipoMoto>(`/api/v1/catalogo-tipos/${f.id}`, cuerpo)
-      : this.http.post<TipoMoto>('/api/v1/catalogo-tipos', cuerpo);
+      ? this.api.actualizar(f.id, cuerpo)
+      : this.api.crear(cuerpo);
     this.busy.set(true); this.error.set('');
     peticion.subscribe({
       next: t => { this.busy.set(false); this.form.set(null); this.cambiado.emit(f.id ? `Tipo «${t.nombre}» actualizado.` : `Tipo «${t.nombre}» creado.`); },

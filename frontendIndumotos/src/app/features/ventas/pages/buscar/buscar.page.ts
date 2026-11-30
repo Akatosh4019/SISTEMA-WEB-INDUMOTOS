@@ -9,9 +9,9 @@ import {
 import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { estadoMoto } from '../../../../core/models/estados-moto.model';
-import {
-  FiltrosMotos, MotoVenta, OpcionVenta, PaginaVentas, TAMANO_PAGINA, VentasApi, nombrePreparacion, paginasVisibles
-} from '../../data/ventas.api';
+import { FiltrosMotos, MotoVenta, OpcionVenta, PaginaVentas, TAMANO_PAGINA, nombrePreparacion } from '../../models/ventas.model';
+import { VentasApi } from '../../data/ventas.api';
+import { paginasVisibles } from '../../../../shared/utils/paginacion';
 import { FilterBarComponent, FilterChip } from '../../../../shared/components/filter-bar/filter-bar.component';
 import { OpcionBuscableComponent } from '../../../../shared/components/opcion-buscable/opcion-buscable.component';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';

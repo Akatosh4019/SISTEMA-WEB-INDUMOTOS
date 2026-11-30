@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { aCsv, celdaSegura } from '../../../../shared/utils/csv';
-import { ReporteRotacion, RotacionStockComponent } from './rotacion-stock.component';
+import { RotacionStockComponent } from './rotacion-stock.component';
+import { ReporteRotacion } from '../../models/rotacion-stock.model';
 
 const reporte: ReporteRotacion = {
   dias: 90, desde: '2026-09-01', hasta: '2026-11-29', criterio: 'Criterio inicial por confirmar con la empresa.',

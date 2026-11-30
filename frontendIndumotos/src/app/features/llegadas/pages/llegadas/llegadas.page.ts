@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -10,41 +10,11 @@ import {
 } from '@lucide/angular';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { FilterBarComponent, FilterChip } from '../../../../shared/components/filter-bar/filter-bar.component';
+import { LlegadasApi } from '../../data/llegadas.api';
+import { Llegada, FichaVinculada, DetalleLlegada, PaginaLlegadas, GuiaImagen, FotoVisible, GuiaPapelera, EventoGuia, RetiroHistorico } from '../../models/llegadas.model';
 
-interface Llegada {
-  id: number;
-  numeroGuia: string;
-  fechaLlegada: string;
-  receptorUsuario: string;
-  cantidadDeclarada: number;
-  cantidadRecibida: number;
-  observacion: string | null;
-  estadoRegistro: 'PENDIENTE' | 'CONFIRMADA';
-}
 
-interface FichaVinculada {
-  id: number;
-  llegadaId: number;
-  marca: string;
-  modelo: string;
-  color: string;
-  chasisCompleto: string;
-}
 
-interface DetalleLlegada {
-  llegada: Llegada;
-  fichas: FichaVinculada[];
-  cantidadFichas: number;
-  diferenciaInformativa: number;
-  confirmadoPor: string | null;
-  confirmadoEn: string | null;
-}
-interface PaginaLlegadas { items: Llegada[]; pagina: number; tamano: number; totalElementos: number; totalPaginas: number }
-interface GuiaImagen { id: number; orden: number; nombreArchivo: string; tipoMime: string; tamano: number }
-interface FotoVisible extends GuiaImagen { url: string }
-interface GuiaPapelera { id: number; numeroGuia: string; eliminadoEn: string; eliminadoPor: string | null; motivo: string; venceEn: string }
-interface EventoGuia { accion: string; usuario: string | null; ocurridoEn: string; motivo: string | null }
-interface RetiroHistorico { llegadaId: number; numeroGuia: string; usuario: string | null; ocurridoEn: string; motivo: string }
 
 @Component({
   selector: 'app-llegadas-page',
@@ -54,8 +24,8 @@ interface RetiroHistorico { llegadaId: number; numeroGuia: string; usuario: stri
   styleUrl: './llegadas.page.css'
 })
 export class LlegadasPage implements OnInit, OnDestroy {
+  private readonly api = inject(LlegadasApi);
   readonly auth = inject(AuthService);
-  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   readonly busy = signal(false);
   /** Carga del listado de guías. */
@@ -126,7 +96,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
     this.route.queryParamMap.subscribe(params => {
       const id = Number(params.get('id'));
       if (Number.isSafeInteger(id) && id > 0) {
-        this.http.get<Llegada>(`/api/v1/llegadas/${id}`).subscribe({
+        this.api.llegada(id).subscribe({
           next: llegada => this.abrir(llegada), error: err => this.searchError.set(this.message(err))
         });
       }
@@ -210,7 +180,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
     datos.append('cantidadRecibida', String(this.form.cantidadRecibida));
     datos.append('observacion', this.form.observacion.trim());
     this.imagenes.forEach(imagen => datos.append('imagenes', imagen, imagen.name));
-    this.http.post<Llegada>('/api/v1/llegadas/con-guia', datos).subscribe({
+    this.api.registrar(datos).subscribe({
       next: llegada => { this.result.set(llegada); this.busy.set(false); this.nuevaAbierta.set(false);
         this.resetearNueva();
         if (this.auth.can('INVENTARIO_CONSULTAR')) this.listar(0);
@@ -243,7 +213,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
     this.historial.set([]);
     const consulta = ++this.consultaDetalle;
     this.detailBusy.set(true);
-    this.detalleEnCurso.add(this.http.get<DetalleLlegada>(`/api/v1/llegadas/${llegada.id}/detalle`).subscribe({
+    this.detalleEnCurso.add(this.api.detalle(llegada.id).subscribe({
       next: detalle => { if (consulta !== this.consultaDetalle) return;
         this.detail.set(detalle); this.detailBusy.set(false); this.cargarFotos(llegada.id, consulta);
         this.cargarHistorial(llegada.id); },
@@ -263,13 +233,13 @@ export class LlegadasPage implements OnInit, OnDestroy {
 
   private cargarFotos(llegadaId: number, consulta: number): void {
     this.fotosCargando.set(true);
-    this.detalleEnCurso.add(this.http.get<GuiaImagen[]>(`/api/v1/llegadas/${llegadaId}/guias`).subscribe({
+    this.detalleEnCurso.add(this.api.fotos(llegadaId).subscribe({
       next: imagenes => {
         if (consulta !== this.consultaDetalle) return;
         if (!imagenes.length) { this.fotosCargando.set(false); return; }
         let pendientes = imagenes.length;
         for (const imagen of imagenes) {
-          this.detalleEnCurso.add(this.http.get(`/api/v1/llegadas/${llegadaId}/guias/${imagen.id}`, {responseType:'blob'}).subscribe({
+          this.detalleEnCurso.add(this.api.foto(llegadaId, imagen.id).subscribe({
             next: blob => { if (consulta === this.consultaDetalle) {
               this.fotos.update(actual => [...actual, {...imagen, url:URL.createObjectURL(blob)}]
                 .sort((a, b) => a.orden - b.orden));
@@ -287,7 +257,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
   private limpiarFotos(): void { this.fotos().forEach(foto => URL.revokeObjectURL(foto.url)); this.fotos.set([]); }
 
   private cargarHistorial(id: number): void {
-    this.detalleEnCurso.add(this.http.get<EventoGuia[]>(`/api/v1/llegadas/${id}/historial`).subscribe({
+    this.detalleEnCurso.add(this.api.historial(id).subscribe({
       next: eventos => this.historial.set(eventos), error: () => this.historial.set([])
     }));
   }
@@ -300,7 +270,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
   }
 
   private cargarPapelera(): void {
-    this.http.get<GuiaPapelera[]>('/api/v1/llegadas/papelera').subscribe({
+    this.api.papelera().subscribe({
       next: guias => this.papelera.set(guias),
       error: error => this.correccionError.set(this.message(error))
     });
@@ -308,7 +278,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
 
   cargarRetiros(pagina: number): void {
     if (pagina < 0) return;
-    this.http.get<RetiroHistorico[]>('/api/v1/llegadas/retiros', {params:{pagina}}).subscribe({
+    this.api.retiros(pagina).subscribe({
       next: eventos => { this.retiros.set(eventos); this.paginaRetiros.set(pagina); },
       error: error => this.correccionError.set(this.message(error))
     });
@@ -347,7 +317,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
       this.correccionError.set('Explica el motivo con al menos 10 caracteres.'); return;
     }
     this.correccionBusy.set(true); this.correccionError.set('');
-    this.http.delete(`/api/v1/llegadas/${id}`, {body:{motivo:this.motivoRetiro.trim()}}).subscribe({
+    this.api.retirar(id, this.motivoRetiro.trim()).subscribe({
       next: () => { this.correccionBusy.set(false); this.cerrarRetiro(); this.listar(0); },
       error: error => { this.correccionBusy.set(false); this.correccionError.set(this.message(error)); }
     });
@@ -355,7 +325,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
 
   restaurar(guia: GuiaPapelera): void {
     this.correccionBusy.set(true); this.correccionError.set('');
-    this.http.post(`/api/v1/llegadas/${guia.id}/restaurar`, {}).subscribe({
+    this.api.restaurar(guia.id).subscribe({
       next: () => { this.correccionBusy.set(false); this.cargarPapelera(); this.cargarRetiros(0); this.listar(0); },
       error: error => { this.correccionBusy.set(false); this.correccionError.set(this.message(error)); }
     });
@@ -428,7 +398,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
     const datos = new FormData();
     this.fotosPendientes.forEach(foto => datos.append('imagenes', foto, foto.name));
     this.correccionBusy.set(true); this.fotosEdicionError.set('');
-    this.http.put(`/api/v1/llegadas/${id}/guias`, datos).subscribe({
+    this.api.reemplazarFotos(id, datos).subscribe({
       next: () => { this.correccionBusy.set(false); this.cerrarEdicionFotos(); this.limpiarFotos();
         this.cargarFotos(id, this.consultaDetalle); this.cargarHistorial(id); },
       error: error => { this.correccionBusy.set(false); this.fotosEdicionError.set(this.message(error)); }
@@ -538,10 +508,7 @@ export class LlegadasPage implements OnInit, OnDestroy {
     const consulta = ++this.consultaListado;
     this.searchError.set('');
     this.searchBusy.set(true);
-    this.listadoEnCurso = this.http.get<PaginaLlegadas>('/api/v1/llegadas/pagina',
-      {params:{numeroGuia:this.numeroGuia.trim(),pagina,estado:this.estadoFiltro,
-        ...(this.fechaFiltro ? {fecha:this.fechaFiltro} : {}),
-        receptor:this.receptorFiltro.trim()}}).subscribe({
+    this.listadoEnCurso = this.api.listar({ numeroGuia: this.numeroGuia.trim(), pagina, estado: this.estadoFiltro, ...(this.fechaFiltro ? { fecha: this.fechaFiltro } : {}), receptor: this.receptorFiltro.trim() }).subscribe({
       next: resultado => { if (consulta !== this.consultaListado) return;
         this.paginaLlegadas.set(resultado); this.searchBusy.set(false); },
       error: error => { if (consulta !== this.consultaListado) return;
