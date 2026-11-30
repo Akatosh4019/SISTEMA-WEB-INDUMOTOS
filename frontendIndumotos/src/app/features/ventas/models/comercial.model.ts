@@ -1,0 +1,8 @@
+export interface MotoComercial { id:number; marca:string; modelo:string; color:string; chasis:string; numeroMotor:string; dua:string; itemDua:string; ubicacion:string|null; preparacion:string; disponibilidad:string; motivo:string; puedeSolicitar:boolean; solicitudPropiaActiva:boolean; armadoPendiente?:boolean; actualizadoEn:string|null; }
+export interface PaginaComercial<T> {items:T[];pagina:number;totalElementos:number;}
+export interface SolicitudVenta {id:number;motocicletaId:number;solicitante:string;responsable:string|null;estado:string;requiereArmado:boolean;observacion:string;creadaEn:string;actualizadaEn:string;vistaPor?:string|null;vistaEn?:string|null;moto:MotoComercial;}
+export interface EventoVenta {estado:string;motivo:string;actor:string;fecha:string;}
+export interface OpcionComercial {marca:string;modelo:string;color:string;}
+export interface FiltrosComercial {marca:string;modelo:string;color:string;chasis:string;ubicacionId?:string;}
+export const nombreEstado=(valor:string):string=>({EDITADA:'Editada',VISTA:'Vista',PENDIENTE:'Pendiente',EN_ATENCION:'En atención',CANCELACION_SOLICITADA:'Cancelación solicitada',CANCELADA:'Cancelada',RECHAZADA:'Rechazada',VENDIDA:'Vendida',EN_CAJA:'En caja',EN_ESPERA:'En espera',EN_ENSAMBLAJE:'En ensamblaje',ARMADA:'Armada',SIN_CONFIRMAR:'Sin confirmar',DISPONIBLE:'Disponible',ASIGNADA:'Comprometida',BLOQUEADA:'Bloqueada',EN_REVISION:'En revisión',EN_TRANSITO:'En tránsito',SIN_UBICACION:'Sin ubicación confirmada'}[valor]??valor);
+export function datosMoto(m:MotoComercial):string {return `Marca: ${m.marca}\nModelo: ${m.modelo}\nColor: ${m.color}\nChasis: ${m.chasis}\nMotor: ${m.numeroMotor}\nDUA: ${m.dua}\nÍtem DUA: ${m.itemDua}`;}
