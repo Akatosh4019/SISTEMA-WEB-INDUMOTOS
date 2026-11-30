@@ -65,13 +65,13 @@ describe('Nuevo trabajador: datos completos y contraseña', () => {
   it('envía tipo de documento, correo y teléfono, y exige sede para Comercial', async () => {
     const { http, page } = crear();
     page.form = { tipoDocumento: 'DNI', documento: '27427864', nombreCompleto: 'Jose Pedro Castillo Terrones',
-      nombreUsuario: 'jcastillo', telefono: '987 654 321', correo: 'jose@indumotos.pe', rolCodigo: 'ALMACEN', tiendaId: null, clave: '', sedes: [5], sedePrincipalId: 5 };
+      nombreUsuario: 'jcastillo', telefono: '987 654 321', correo: 'jose.castillo@gmail.com', rolCodigo: 'ALMACEN', tiendaId: null, clave: '', sedes: [5], sedePrincipalId: 5 };
     page.generarClaveNueva();
     expect(page.form.clave.length).toBe(16);
     expect(page.verClave()).toBe(true);
     page.guardar();
     const req = http.expectOne('/api/v1/usuarios');
-    expect(req.request.body).toMatchObject({ tipoDocumento: 'DNI', documento: '27427864', correo: 'jose@indumotos.pe',
+    expect(req.request.body).toMatchObject({ tipoDocumento: 'DNI', documento: '27427864', correo: 'jose.castillo@gmail.com',
       telefono: '987 654 321', rolCodigo: 'ALMACEN', tiendaId: null, sedes: [5], sedePrincipalId: 5 });
     req.flush({ id: 9, nombreCompleto: 'Jose Pedro Castillo Terrones', nombreUsuario: 'jcastillo', rolCodigo: 'ALMACEN' });
     expect(page.created()?.nombreUsuario).toBe('jcastillo');
@@ -112,7 +112,8 @@ describe('Sedes del trabajador', () => {
     const { page } = crear();
     page.sedesEmpresa.set([{ id: 1, nombre: 'Almacén Puruchuco', tipo: 'ALMACEN' }, { id: 2, nombre: 'Tienda Puruchuco', tipo: 'TIENDA' },
       { id: 3, nombre: 'Tienda Norte', tipo: 'TIENDA' }]);
-    page.form = { ...page.form, documento: '27427864', nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'Clave-Segura12345', rolCodigo: 'ALMACEN' };
+    page.form = { ...page.form, documento: '27427864', nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'Clave-Segura12345', rolCodigo: 'ALMACEN',
+      telefono: '987654321', correo: 'ana.lima@gmail.com' };
     page.guardar();
     expect(page.error()).toContain('la sede donde trabaja');
     expect(page.err('sedes')).toContain('la sede donde trabaja');
@@ -196,7 +197,7 @@ describe('Formulario: obligatorios y errores por campo', () => {
     fixture.detectChanges();
     expect(page.err('documento')).toContain('número de documento');
     expect(page.err('telefono')).toContain('celular de 9 dígitos'); // misma regla que Mi perfil y la API
-    expect(page.err('correo')).toContain('correo válido');
+    expect(page.err('correo')).toContain('correo de Gmail');
     expect(page.err('clave')).toContain('contraseña inicial');
     expect(el.querySelectorAll('.im-field-error').length).toBeGreaterThanOrEqual(5);
     expect(el.querySelector('#documentoNuevo')?.getAttribute('aria-invalid')).toBe('true');

@@ -44,3 +44,22 @@ export function normalizarCelular(valor: string): string | null {
   else if (digitos.startsWith('51') && digitos.length === 11) digitos = digitos.slice(2);
   return /^9\d{8}$/.test(digitos) ? `${digitos.slice(0, 3)} ${digitos.slice(3, 6)} ${digitos.slice(6)}` : null;
 }
+
+/**
+ * Para el campo con prefijo +51 fijo: deja solo los 9 dígitos del celular
+ * (quita espacios, guiones, letras y un +51 pegado). "+51 987 654 321" → "987654321".
+ */
+export function digitosCelular(valor: string | null | undefined): string {
+  let digitos = (valor ?? '').replace(/\D/g, '');
+  if (digitos.length > 9 && digitos.startsWith('51')) digitos = digitos.slice(2);
+  return digitos.slice(0, 9);
+}
+
+/** Correo de Gmail (misma regla que la API): letras, números y puntos, sin empezar, terminar ni repetir el punto. */
+export function esCorreoGmail(valor: string): boolean {
+  const correo = valor.trim().toLowerCase();
+  return correo.length <= 160 && /^[a-z0-9](?:[a-z0-9.]*[a-z0-9])?@gmail\.com$/.test(correo) && !correo.includes('..');
+}
+
+export const MENSAJE_CELULAR = 'Escribe un celular de 9 dígitos que empiece con 9.';
+export const MENSAJE_GMAIL = 'Escribe un correo de Gmail, por ejemplo nombre@gmail.com.';

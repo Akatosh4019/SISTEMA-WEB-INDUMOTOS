@@ -14,7 +14,7 @@ import { EMPTY, Subject, catchError, debounceTime, switchMap, tap } from 'rxjs';
 import { apiError } from '../../core/api-error';
 import { contieneDatoPersonal } from '../../core/clave';
 import { ReglaClave, cumpleComposicion, generarClaveTemporal as nuevaClave, reglasDeComposicion } from '../../core/clave';
-import { normalizarCelular } from '../estructura/perfil-rol';
+import { MENSAJE_CELULAR, MENSAJE_GMAIL, digitosCelular, esCorreoGmail, normalizarCelular } from '../estructura/perfil-rol';
 import { AuthService } from '../../core/auth.service';
 import { nombrePermiso } from '../../core/permisos';
 import { ROLES_ASIGNABLES, roleName, rolConTienda as rolConTiendaBase } from '../../core/roles';
@@ -324,6 +324,9 @@ export class UsuariosPage implements OnInit {
     if (typeof body?.error === 'string' && body.error.trim()) return body.error;
     return apiError(err);
   }
+  /** El campo de celular lleva el +51 fijo: solo se aceptan sus 9 dígitos. */
+  soloDigitos(valor: string): string { return digitosCelular(valor); }
+
   private limpiarDni(): void {
     this.buscandoDni.set(false); this.dniEncontrado.set(null); this.dniMensaje.set('');
     this.autollenado = { nombreCompleto: '', nombreUsuario: '' };
@@ -337,8 +340,10 @@ export class UsuariosPage implements OnInit {
     else if (f.tipoDocumento === 'DNI' && !this.esDni(doc)) e['documento'] = 'El DNI debe tener 8 dígitos.';
     else if (!/^[A-Za-z0-9-]{5,20}$/.test(doc)) e['documento'] = 'Usa entre 5 y 20 letras, números o guiones.';
     if (!f.nombreCompleto.trim()) e['nombreCompleto'] = 'Escribe el nombre completo.';
-    if (f.telefono.trim() && !normalizarCelular(f.telefono)) e['telefono'] = 'Escribe un celular de 9 dígitos que empiece con 9.';
-    if (f.correo.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.correo.trim())) e['correo'] = 'Escribe un correo válido, por ejemplo nombre@correo.com.';
+    if (!f.telefono.trim()) e['telefono'] = 'Escribe el celular del trabajador.';
+    else if (!normalizarCelular(f.telefono)) e['telefono'] = MENSAJE_CELULAR;
+    if (!f.correo.trim()) e['correo'] = 'Escribe el correo del trabajador.';
+    else if (!esCorreoGmail(f.correo)) e['correo'] = MENSAJE_GMAIL;
     const usuario = f.nombreUsuario.trim();
     if (!usuario) e['nombreUsuario'] = 'Escribe el nombre de usuario.';
     else if (!/^[A-Za-z0-9._-]{3,80}$/.test(usuario)) e['nombreUsuario'] = 'Mínimo 3 caracteres: letras, números, punto, guion o guion bajo.';
@@ -460,7 +465,7 @@ export class UsuariosPage implements OnInit {
     const llenar = (x: DatosTrabajador) => {
       this.datosForm = { nombreCompleto: x.nombreCompleto, nombreUsuario: x.nombreUsuario,
         tipoDocumento: (x.tipoDocumento as TipoDocumento) ?? 'DNI', documento: x.documento ?? '',
-        telefono: x.telefono ?? '', correo: x.correo ?? '' };
+        telefono: digitosCelular(x.telefono), correo: x.correo ?? '' };
       this.editandoDatos.set(true);
     };
     if (d) { llenar(d); return; }
@@ -475,8 +480,14 @@ export class UsuariosPage implements OnInit {
     if (this.datosForm.tipoDocumento === 'DNI' && this.datosForm.documento.trim() && !this.esDni(this.datosForm.documento)) {
       this.errorDetalle.set('El DNI debe tener 8 dígitos.'); return;
     }
-    if (this.datosForm.telefono.trim() && !normalizarCelular(this.datosForm.telefono)) {
-      this.errorDetalle.set('El teléfono debe ser un celular de 9 dígitos que empiece con 9.'); return;
+    if (!normalizarCelular(this.datosForm.telefono)) {
+      this.errorDetalle.set('El teléfono es obligatorio: un celular de 9 dígitos que empiece con 9.'); return;
+    }
+    // El correo es obligatorio; uno nuevo debe ser de Gmail (el ya registrado se conserva, igual que en la API).
+    const correo = this.datosForm.correo.trim().toLowerCase();
+    if (!correo) { this.errorDetalle.set('El correo es obligatorio.'); return; }
+    if (correo !== (this.datos()?.correo ?? '').toLowerCase() && !esCorreoGmail(correo)) {
+      this.errorDetalle.set(MENSAJE_GMAIL); return;
     }
     this.guardandoDatos.set(true); this.errorDetalle.set('');
     const tipoDocumento = this.datosForm.documento.trim() ? this.datosForm.tipoDocumento : null;

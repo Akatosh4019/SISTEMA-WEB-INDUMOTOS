@@ -130,7 +130,7 @@
         <small id="dniAyuda" class="im-field-hint dni-ayuda" [class.ok]="!!dniEncontrado()" role="status">
           @if (form.tipoDocumento !== 'DNI') { Este documento se registra a mano: RENIEC solo consulta DNI. }
           @else if (buscandoDni()) { Consultando RENIEC… }
-          @else if (dniEncontrado(); as p) { Datos de RENIEC: <strong>{{ p.nombreCompleto }}</strong>. Revisa y corrige si hace falta. }
+          @else if (dniEncontrado(); as p) { Datos de RENIEC: <strong>{{ p.nombreCompleto }}</strong>. }
           @else { Al escribir los 8 dígitos se completan el nombre y el usuario desde RENIEC. }
         </small>
         @if (dniEncontrado()?.yaRegistrado) { <p class="dni-estado aviso" role="alert"><svg lucideTriangleAlert [size]="16"></svg> Este DNI ya pertenece a un trabajador registrado.</p> }
@@ -143,14 +143,20 @@
       <fieldset class="form-section">
         <legend><span class="step">2</span> Contacto</legend>
         <div class="grid">
-          <label class="im-field"><span><svg lucidePhone [size]="14"></svg> Teléfono</span>
-            <input class="im-input" id="telefonoNuevo" name="telefono" [(ngModel)]="form.telefono" maxlength="30" inputmode="tel" placeholder="987 654 321" [attr.aria-invalid]="!!err('telefono')" />
-            @if (err('telefono'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
-          <label class="im-field"><span><svg lucideMail [size]="14"></svg> Correo electrónico</span>
-            <input class="im-input" id="correoNuevo" name="correo" type="email" [(ngModel)]="form.correo" maxlength="160" placeholder="nombre@correo.com" autocomplete="off" [attr.aria-invalid]="!!err('correo')" />
-            @if (err('correo'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
+          <label class="im-field"><span><svg lucidePhone [size]="14"></svg> Teléfono <span class="im-required" aria-hidden="true">*</span></span>
+            <div class="celular" [class.invalido]="!!err('telefono')">
+              <span class="celular-prefijo" aria-hidden="true">+51</span>
+              <input class="im-input" id="telefonoNuevo" name="telefono" [ngModel]="form.telefono" (ngModelChange)="form.telefono = soloDigitos($event); telefonoNuevo.value = form.telefono"
+                     #telefonoNuevo maxlength="9" inputmode="numeric" placeholder="987654321" autocomplete="tel-national" required
+                     aria-label="Celular, 9 dígitos después del +51" [attr.aria-invalid]="!!err('telefono')" />
+            </div>
+            @if (err('telefono'); as e) { <small class="im-field-error">{{ e }}</small> }
+            @else { <small class="im-field-hint">Celular de 9 dígitos que empieza con 9.</small> }</label>
+          <label class="im-field"><span><svg lucideMail [size]="14"></svg> Correo electrónico <span class="im-required" aria-hidden="true">*</span></span>
+            <input class="im-input" id="correoNuevo" name="correo" type="email" [(ngModel)]="form.correo" maxlength="160" placeholder="nombre@gmail.com" autocomplete="off" required [attr.aria-invalid]="!!err('correo')" />
+            @if (err('correo'); as e) { <small class="im-field-error">{{ e }}</small> }
+            @else { <small class="im-field-hint">Debe ser una cuenta de Gmail.</small> }</label>
         </div>
-        <small class="im-field-hint">Opcionales. Sirven para coordinar con el trabajador; no se usan para nada más.</small>
       </fieldset>
 
       <fieldset class="form-section">
@@ -254,8 +260,11 @@
                   @for (t of tiposDocumento; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
                 </select></label>
               <label class="im-field"><span>Número de documento</span><input class="im-input" id="editarDocumento" name="editarDocumento" [(ngModel)]="datosForm.documento" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" /></label>
-              <label class="im-field"><span>Teléfono</span><input class="im-input" id="editarTelefono" name="editarTelefono" [(ngModel)]="datosForm.telefono" maxlength="16" inputmode="tel" placeholder="987 654 321" /></label>
-              <label class="im-field"><span>Correo electrónico</span><input class="im-input" id="editarCorreo" name="editarCorreo" type="email" email [(ngModel)]="datosForm.correo" maxlength="160" /></label>
+              <label class="im-field"><span>Teléfono <span class="im-required" aria-hidden="true">*</span></span>
+                <div class="celular"><span class="celular-prefijo" aria-hidden="true">+51</span>
+                  <input class="im-input" id="editarTelefono" name="editarTelefono" [ngModel]="datosForm.telefono" (ngModelChange)="datosForm.telefono = soloDigitos($event); editarTelefono.value = datosForm.telefono"
+                         #editarTelefono required pattern="9[0-9]{8}" maxlength="9" inputmode="numeric" placeholder="987654321" aria-label="Celular, 9 dígitos después del +51" /></div></label>
+              <label class="im-field"><span>Correo electrónico <span class="im-required" aria-hidden="true">*</span></span><input class="im-input" id="editarCorreo" name="editarCorreo" type="email" email required [(ngModel)]="datosForm.correo" maxlength="160" placeholder="nombre@gmail.com" /></label>
             </div>
             <label class="im-field"><span>Usuario</span><input class="im-input" id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" />
               <small class="im-field-hint">Si cambias el usuario, sus sesiones abiertas se cerrarán.</small></label>

@@ -159,15 +159,15 @@
                 <input id="pf-telefono" name="telefono" type="tel" inputmode="tel" [(ngModel)]="form.telefono" (ngModelChange)="quitarError('telefono')" maxlength="16" placeholder="987 654 321" autocomplete="tel-national">
               </div>
               @if (errores().telefono; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
-              @else { <p class="pf-ayuda">9 dígitos que empiecen con 9. Déjalo vacío para quitarlo.</p> }
+              @else { <p class="pf-ayuda">Obligatorio: 9 dígitos que empiecen con 9.</p> }
 
               @if (reglas().editaTodo) {
                 <label for="pf-correo">Correo</label>
                 <div class="pf-campo" [class.pf-campo--error]="errores().correo">
-                  <input id="pf-correo" name="correo" type="email" [(ngModel)]="form.correo" (ngModelChange)="quitarError('correo')" maxlength="160" autocomplete="email" placeholder="nombre@empresa.com">
+                  <input id="pf-correo" name="correo" type="email" [(ngModel)]="form.correo" (ngModelChange)="quitarError('correo')" maxlength="160" autocomplete="email" placeholder="nombre@gmail.com">
                 </div>
                 @if (errores().correo; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
-                @else { <p class="pf-ayuda">Sirve para recuperar el acceso. Déjalo vacío si no tienes.</p> }
+                @else { <p class="pf-ayuda">Obligatorio. Si lo cambias, debe ser una cuenta de Gmail.</p> }
 
                 <label for="pf-usuario">Nombre de usuario</label>
                 <div class="pf-campo" [class.pf-campo--error]="errores().nombreUsuario">

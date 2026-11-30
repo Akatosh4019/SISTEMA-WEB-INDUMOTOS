@@ -88,14 +88,12 @@ describe('PerfilModalComponent', () => {
     expect(texto()).toContain('+51 987 654 321');
   });
 
-  it('permite quitar el teléfono registrado', () => {
+  it('el teléfono es obligatorio: no se puede quitar', () => {
     const { c, http } = abrir(PERFILES['almacen']);
     c.editarDatos(); c.form.telefono = '';
     c.guardarDatos();
-    const req = http.expectOne('/api/v1/auth/perfil/telefono');
-    expect(req.request.body).toEqual({ telefono: '' });
-    req.flush({ ...PERFILES['almacen'], telefono: null });
-    expect(c.aviso()).toBe('Teléfono quitado');
+    http.expectNone('/api/v1/auth/perfil/telefono');
+    expect(c.errores().telefono).toBe('Escribe tu celular.');
   });
 
   it('sin cambios, guardar vuelve a los datos sin llamar a la API', () => {
@@ -167,7 +165,7 @@ describe('PerfilModalComponent', () => {
     const salir = vi.spyOn(auth, 'logout');
     c.editarDatos();
     http.expectOne('/api/v1/usuarios/1/datos').flush({ nombreCompleto: 'Administrador inicial', nombreUsuario: 'admin', tipoDocumento: null,
-      documento: null, telefono: '987 654 321', correo: null });
+      documento: null, telefono: '987 654 321', correo: 'admin@indumotos.pe' });
     c.form.nombreUsuario = 'Admin.Indumotos';
     c.guardarDatos();
     const req = http.expectOne('/api/v1/usuarios/1/datos');

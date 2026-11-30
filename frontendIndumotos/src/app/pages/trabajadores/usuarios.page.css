@@ -25,6 +25,12 @@
 .doc-grid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); }
 .im-field > span svg { vertical-align: -2px; margin-right: 2px; color: var(--im-text-subtle); }
 /* Campo DNI: lupa e indicador de estado dentro del campo */
+.celular { display: flex; align-items: stretch; }
+.celular-prefijo { display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid var(--im-border); border-right: 0;
+  border-radius: var(--im-radius-sm, 8px) 0 0 var(--im-radius-sm, 8px); background: var(--im-surface-muted, var(--im-surface)); color: var(--im-text-muted);
+  font-size: var(--im-text-sm); font-variant-numeric: tabular-nums; }
+.celular input { flex: 1; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.celular.invalido .celular-prefijo { border-color: var(--im-danger); }
 .dni-input { position: relative; display: flex; }
 .dni-input input { flex: 1; min-width: 0; padding-right: 40px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .dni-input.con-lupa input { padding-right: 76px; }

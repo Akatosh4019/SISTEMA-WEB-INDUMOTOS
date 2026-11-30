@@ -10,7 +10,7 @@ import {
 import { apiError } from '../../core/api-error';
 import { reglasDeComposicion } from '../../core/clave';
 import { AuthService } from '../../core/auth.service';
-import { documentoCompleto, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
+import { MENSAJE_CELULAR, MENSAJE_GMAIL, documentoCompleto, esCorreoGmail, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
 
 interface Perfil {
   nombreCompleto: string;
@@ -236,8 +236,9 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     const p = this.perfil();
     if (this.guardando() || !p || this.modo() !== 'datos') return;
     const f = this.form, errores: Partial<Record<Campo, string>> = {};
-    const telefono = f.telefono.trim() ? normalizarCelular(f.telefono) : '';
-    if (telefono === null) errores.telefono = 'Escribe un celular de 9 dígitos que empiece con 9, o déjalo vacío.';
+    const telefono = normalizarCelular(f.telefono);
+    if (!f.telefono.trim()) errores.telefono = 'Escribe tu celular.';
+    else if (telefono === null) errores.telefono = MENSAJE_CELULAR;
     const nombre = f.nombreCompleto.trim().replace(/\s+/g, ' ');
     const documento = f.documento.trim().toUpperCase();
     const usuario = f.nombreUsuario.trim().toLowerCase();
@@ -247,8 +248,9 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
       else if (nombre.length > 180) errores.nombreCompleto = 'Admite hasta 180 caracteres.';
       if (documento && f.tipoDocumento === 'DNI' && !/^\d{8}$/.test(documento)) errores.documento = 'El DNI debe tener 8 dígitos.';
       else if (documento && !/^[A-Z0-9-]{5,20}$/.test(documento)) errores.documento = 'De 5 a 20 letras, números o guiones, o déjalo vacío.';
-      if (correo && (correo.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)))
-        errores.correo = 'Escribe un correo válido, por ejemplo nombre@empresa.com.';
+      // Obligatorio; uno nuevo debe ser de Gmail (el ya registrado se conserva, igual que en la API).
+      if (!correo) errores.correo = 'Escribe tu correo.';
+      else if (correo !== (this.original?.correo ?? '').trim().toLowerCase() && !esCorreoGmail(correo)) errores.correo = MENSAJE_GMAIL;
       if (!/^[a-z0-9._-]{3,80}$/.test(usuario)) errores.nombreUsuario = 'De 3 a 80 letras, números, puntos, guiones o guiones bajos.';
     }
     if (Object.keys(errores).length) { this.errores.set(errores); return; }
@@ -271,7 +273,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
       });
     } else {
       this.http.put<Perfil>('/api/v1/auth/perfil/telefono', { telefono }).subscribe({
-        next: perfil => { this.perfil.set(perfil); this.terminar(telefono ? 'Teléfono actualizado' : 'Teléfono quitado'); },
+        next: perfil => { this.perfil.set(perfil); this.terminar('Teléfono actualizado'); },
         error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
       });
     }
