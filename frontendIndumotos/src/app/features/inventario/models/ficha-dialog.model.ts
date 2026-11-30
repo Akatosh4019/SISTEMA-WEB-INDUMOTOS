@@ -6,4 +6,10 @@ export interface Unidad { id: number; chasis: string; marca: string; modelo: str
   estado: string; motivo: string; actualizadoEn: string | null; registradoPor: string | null; puedeOfrecerse: boolean }
 export interface Evento { estado: string; motivo: string; registrador: string; fecha: string }
 export interface Opcion { marca: string; modelo: string; color: string }
-export type Accion = 'editar' | 'estado' | 'reportar' | null;
+/** Características de la unidad (ficha ampliada), compartidas con el aplicativo móvil. */
+export interface FichaAmpliada { anio: number | null; cilindrada: number | null; transmision: string | null;
+  combustible: string | null; descripcion: string | null; version: number }
+export interface Caracteristicas { datos: FichaAmpliada; actualizadoPor: string | null; actualizadoEn: string | null }
+export const TRANSMISIONES = ['Manual', 'Automática', 'Semiautomática'];
+export const COMBUSTIBLES = ['Gasolina', 'Eléctrica', 'Híbrida'];
+export type Accion = 'editar' | 'caracteristicas' | 'estado' | 'reportar' | null;

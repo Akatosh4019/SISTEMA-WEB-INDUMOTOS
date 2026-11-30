@@ -5,14 +5,14 @@ import { RouterLink } from '@angular/router';
 import {
   LucideArrowRight, LucideBike, LucideCalendarDays, LucideCheck, LucideCircleAlert, LucideClipboardList,
   LucideFileText, LucideFlag, LucideHash, LucideHistory, LucideMapPin, LucidePencil, LucideShieldCheck,
-  LucideToggleRight, LucideUserRound
+  LucideToggleRight, LucideUserRound, LucideWrench
 } from '@lucide/angular';
 import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CAMPOS_FICHA, estadoMoto } from '../../../../core/models/estados-moto.model';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { FichaDialogApi } from '../../data/ficha-dialog.api';
-import { Ficha, Guia, Unidad, Evento, Opcion, Accion } from '../../models/ficha-dialog.model';
+import { Ficha, Guia, Unidad, Evento, Opcion, Accion, Caracteristicas, COMBUSTIBLES, TRANSMISIONES } from '../../models/ficha-dialog.model';
 
 
 /**
@@ -24,7 +24,7 @@ import { Ficha, Guia, Unidad, Evento, Opcion, Accion } from '../../models/ficha-
   imports: [DatePipe, FormsModule, RouterLink, ModalComponent,
     LucideArrowRight, LucideCalendarDays, LucideCheck, LucideCircleAlert, LucideClipboardList, LucideFileText,
     LucideFlag, LucideHash, LucideHistory, LucideMapPin, LucidePencil, LucideShieldCheck, LucideToggleRight,
-    LucideUserRound],
+    LucideUserRound, LucideWrench],
   templateUrl: './ficha-dialog.component.html',
   styleUrl: './ficha-dialog.component.css'
 })
@@ -51,6 +51,9 @@ export class FichaDialogComponent {
   readonly accion = signal<Accion>(null);
   readonly opciones = signal<Opcion[]>([]);
   readonly cargando = signal(true);
+  readonly caracteristicas = signal<Caracteristicas | null>(null);
+  readonly transmisiones = TRANSMISIONES;
+  readonly combustibles = COMBUSTIBLES;
 
   readonly puedeVerFicha = computed(() => this.auth.can('INVENTARIO_CONSULTAR'));
   readonly puedeVerEstado = computed(() => this.auth.can('DISPONIBILIDAD_CONSULTAR'));
@@ -63,6 +66,7 @@ export class FichaDialogComponent {
   readonly marcas = computed(() => [...new Set(this.opciones().map(o => o.marca))]);
 
   readonly puedeEditar = computed(() => this.auth.can('FICHAS_EDITAR') && !!this.ficha());
+  readonly puedeEditarCaracteristicas = computed(() => this.auth.can('FICHAS_EDITAR') && !!this.caracteristicas());
   readonly puedeCambiarEstado = computed(() => {
     const u = this.unidad();
     return this.auth.can('DISPONIBILIDAD_CAMBIAR') && !!u && u.estado !== 'VENDIDA' && u.estado !== 'EN_TRANSITO';
@@ -72,6 +76,8 @@ export class FichaDialogComponent {
   cambios = { marca: '', modelo: '', color: '', chasisCompleto: '', numeroMotor: '', dua: '', itemDua: '' };
   nuevoEstado: 'BLOQUEADA' | 'HABILITADA' = 'BLOQUEADA';
   motivo = '';
+  carac = { anio: '', cilindrada: '', transmision: '', combustible: '', descripcion: '' };
+  errorCarac = '';
   campoReporte = 'chasisCompleto';
   valorObservado = '';
   descripcion = '';
@@ -84,7 +90,7 @@ export class FichaDialogComponent {
   }
 
   private cargar(id: number): void {
-    this.accion.set(null); this.ficha.set(null); this.guia.set(null); this.unidad.set(null);
+    this.accion.set(null); this.ficha.set(null); this.guia.set(null); this.unidad.set(null); this.caracteristicas.set(null);
     this.eventos.set([]); this.error.set(''); this.exito.set(''); this.cargando.set(true);
     let pendientes = 0;
     const listo = () => { if (--pendientes <= 0) this.cargando.set(false); };
@@ -96,6 +102,7 @@ export class FichaDialogComponent {
           this.api.guia(ficha.llegadaId).subscribe({
             next: guia => this.guia.set(guia), error: () => this.guia.set(null)
           });
+          this.cargarCaracteristicas(id);
           listo();
         },
         error: err => { this.error.set(apiError(err)); listo(); }
@@ -118,6 +125,13 @@ export class FichaDialogComponent {
     });
   }
 
+  /** Ficha ampliada: si falla, el resto de la ficha se sigue mostrando. */
+  private cargarCaracteristicas(id: number): void {
+    this.api.caracteristicas(id).subscribe({
+      next: c => this.caracteristicas.set(c), error: () => this.caracteristicas.set(null)
+    });
+  }
+
   // ---------- Acciones ----------
 
   abrirAccion(accion: Accion): void {
@@ -130,6 +144,12 @@ export class FichaDialogComponent {
       if (!this.opciones().length) this.api.combinaciones().subscribe({
         next: opciones => this.opciones.set(opciones), error: err => this.error.set(apiError(err))
       });
+    }
+    if (accion === 'caracteristicas') {
+      const d = this.caracteristicas()?.datos; if (!d) return;
+      this.carac = { anio: d.anio?.toString() ?? '', cilindrada: d.cilindrada?.toString() ?? '',
+        transmision: d.transmision ?? '', combustible: d.combustible ?? '', descripcion: d.descripcion ?? '' };
+      this.errorCarac = '';
     }
     if (accion === 'estado') {
       this.nuevoEstado = this.unidad()?.estado === 'BLOQUEADA' ? 'HABILITADA' : 'BLOQUEADA';
@@ -151,6 +171,35 @@ export class FichaDialogComponent {
       next: ficha => { this.ficha.set(ficha); this.busy.set(false); this.accion.set(null);
         this.exito.set('Ficha actualizada.'); this.cambiado.emit(); },
       error: err => { this.error.set(apiError(err)); this.busy.set(false); }
+    });
+  }
+
+  /** Mismas reglas que la API y el móvil: todo es opcional, año 1900–2100 y cilindrada 1–5000 cc. */
+  validarCaracteristicas(): string {
+    const anio = this.carac.anio.trim(), cc = this.carac.cilindrada.trim();
+    if (anio && (!/^\d{4}$/.test(anio) || +anio < 1900 || +anio > 2100)) return 'El año debe estar entre 1900 y 2100.';
+    if (cc && (!/^\d{1,4}$/.test(cc) || +cc < 1 || +cc > 5000)) return 'La cilindrada debe estar entre 1 y 5000 cc.';
+    if (this.carac.descripcion.trim().length > 2000) return 'La descripción admite hasta 2000 caracteres.';
+    return '';
+  }
+
+  guardarCaracteristicas(): void {
+    const actual = this.caracteristicas();
+    if (this.busy() || !actual) return;
+    this.errorCarac = this.validarCaracteristicas();
+    if (this.errorCarac) return;
+    const c = this.carac, texto = (v: string) => v.trim() || null;
+    this.busy.set(true); this.error.set('');
+    this.api.guardarCaracteristicas(this.id(), { anio: c.anio.trim() ? +c.anio : null, cilindrada: c.cilindrada.trim() ? +c.cilindrada : null,
+      transmision: texto(c.transmision), combustible: texto(c.combustible), descripcion: texto(c.descripcion),
+      version: actual.datos.version }).subscribe({
+      next: guardada => { this.caracteristicas.set(guardada); this.busy.set(false); this.accion.set(null);
+        this.exito.set('Características guardadas.'); this.cambiado.emit(); },
+      error: err => {
+        this.busy.set(false); this.error.set(apiError(err));
+        // Si otra persona guardó antes, se traen sus datos para volver a revisar.
+        if (err?.status === 409) { this.accion.set(null); this.cargarCaracteristicas(this.id()); }
+      }
     });
   }
 

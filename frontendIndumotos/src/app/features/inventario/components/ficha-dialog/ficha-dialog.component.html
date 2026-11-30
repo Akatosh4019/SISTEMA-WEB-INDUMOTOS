@@ -34,6 +34,19 @@
               <div><dt><svg lucideCalendarDays [size]="15"></svg> Fecha</dt><dd>{{ f.creadoEn | date:'dd/MM/yyyy, HH:mm' }}</dd></div>
             </dl>
           </section>
+          @if (caracteristicas(); as c) {
+            <section class="im-section">
+              <h3 class="im-section-title"><span><svg lucideWrench [size]="16"></svg> Características</span>
+                @if (c.actualizadoPor) { <small>{{ c.actualizadoPor }} · {{ c.actualizadoEn | date:'dd/MM/yyyy, HH:mm' }}</small> }</h3>
+              <dl class="im-dl">
+                <div><dt>Año</dt><dd [class.muted]="c.datos.anio === null">{{ c.datos.anio ?? 'Sin registrar' }}</dd></div>
+                <div><dt>Cilindrada</dt><dd [class.muted]="c.datos.cilindrada === null">{{ c.datos.cilindrada !== null ? c.datos.cilindrada + ' cc' : 'Sin registrar' }}</dd></div>
+                <div><dt>Transmisión</dt><dd [class.muted]="!c.datos.transmision">{{ c.datos.transmision || 'Sin registrar' }}</dd></div>
+                <div><dt>Combustible</dt><dd [class.muted]="!c.datos.combustible">{{ c.datos.combustible || 'Sin registrar' }}</dd></div>
+                <div><dt>Descripción</dt><dd [class.muted]="!c.datos.descripcion">{{ c.datos.descripcion || 'Sin registrar' }}</dd></div>
+              </dl>
+            </section>
+          }
         } @else if (unidad(); as u) {
           <section class="im-section">
             <h3 class="im-section-title"><span><svg lucideHash [size]="16"></svg> Identificación</span></h3>
@@ -131,6 +144,29 @@
           </div>
         </form>
       }
+      @case ('caracteristicas') {
+        <form class="action-panel" (ngSubmit)="guardarCaracteristicas()">
+          <h3 class="im-section-title"><span><svg lucideWrench [size]="16"></svg> Editar características</span><small>Todos los datos son opcionales</small></h3>
+          <div class="fields">
+            <label class="im-field"><span>Año</span><input class="im-input" name="anio" inputmode="numeric" maxlength="4" placeholder="Ej. 2026" [(ngModel)]="carac.anio" (ngModelChange)="errorCarac = ''" /></label>
+            <label class="im-field"><span>Cilindrada (cc)</span><input class="im-input" name="cilindrada" inputmode="numeric" maxlength="4" placeholder="Ej. 150" [(ngModel)]="carac.cilindrada" (ngModelChange)="errorCarac = ''" /></label>
+            <label class="im-field"><span>Transmisión</span>
+              <select class="im-input" name="transmision" [(ngModel)]="carac.transmision">
+                <option value="">Sin registrar</option>@for (t of transmisiones; track t) { <option [value]="t">{{ t }}</option> }
+              </select></label>
+            <label class="im-field"><span>Combustible</span>
+              <select class="im-input" name="combustible" [(ngModel)]="carac.combustible">
+                <option value="">Sin registrar</option>@for (t of combustibles; track t) { <option [value]="t">{{ t }}</option> }
+              </select></label>
+            <label class="im-field"><span>Descripción</span><textarea class="im-input" name="descripcion" rows="3" maxlength="2000" [(ngModel)]="carac.descripcion"></textarea></label>
+          </div>
+          @if (errorCarac) { <p class="im-message im-message--error" role="alert">{{ errorCarac }}</p> }
+          <div class="action-buttons">
+            <button type="button" class="im-btn im-btn--secondary" (click)="accion.set(null)" [disabled]="busy()">Cancelar</button>
+            <button type="submit" class="im-btn im-btn--primary" [disabled]="busy()"><svg lucideCheck [size]="16"></svg> {{ busy() ? 'Guardando…' : 'Guardar características' }}</button>
+          </div>
+        </form>
+      }
       @case ('estado') {
         <div class="action-panel">
           <h3 class="im-section-title"><span><svg lucideToggleRight [size]="16"></svg> Cambiar disponibilidad</span></h3>
@@ -169,6 +205,9 @@
   <div modalFooterStart class="footer-actions">
     @if (puedeEditar()) {
       <button type="button" class="im-btn im-btn--secondary" [class.active]="accion() === 'editar'" (click)="abrirAccion('editar')"><svg lucidePencil [size]="16"></svg> Editar</button>
+    }
+    @if (puedeEditarCaracteristicas()) {
+      <button type="button" class="im-btn im-btn--secondary" [class.active]="accion() === 'caracteristicas'" (click)="abrirAccion('caracteristicas')"><svg lucideWrench [size]="16"></svg> Características</button>
     }
     @if (puedeCambiarEstado()) {
       <button type="button" class="im-btn im-btn--secondary" [class.active]="accion() === 'estado'" (click)="abrirAccion('estado')"><svg lucideShieldCheck [size]="16"></svg> Disponibilidad</button>
