@@ -146,12 +146,12 @@
           <label class="im-field"><span><svg lucidePhone [size]="14"></svg> Teléfono <span class="im-required" aria-hidden="true">*</span></span>
             <div class="celular" [class.invalido]="!!err('telefono')">
               <span class="celular-prefijo" aria-hidden="true">+51</span>
-              <input class="im-input" id="telefonoNuevo" name="telefono" [ngModel]="form.telefono" (ngModelChange)="form.telefono = soloDigitos($event); telefonoNuevo.value = form.telefono"
-                     #telefonoNuevo maxlength="9" inputmode="numeric" placeholder="987654321" autocomplete="tel-national" required
+              <input class="im-input" id="telefonoNuevo" name="telefono" [ngModel]="form.telefono" (input)="form.telefono = formatearCelular(telefonoNuevo)"
+                     #telefonoNuevo inputmode="numeric" placeholder="987 654 321" autocomplete="tel-national" required
                      aria-label="Celular, 9 dígitos después del +51" [attr.aria-invalid]="!!err('telefono')" />
             </div>
             @if (err('telefono'); as e) { <small class="im-field-error">{{ e }}</small> }
-            @else { <small class="im-field-hint">Celular de 9 dígitos que empieza con 9.</small> }</label>
+            @else { <small class="im-field-hint">Ingrese 9 dígitos.</small> }</label>
           <label class="im-field"><span><svg lucideMail [size]="14"></svg> Correo electrónico <span class="im-required" aria-hidden="true">*</span></span>
             <input class="im-input" id="correoNuevo" name="correo" type="email" [(ngModel)]="form.correo" maxlength="160" placeholder="nombre@gmail.com" autocomplete="off" required [attr.aria-invalid]="!!err('correo')" />
             @if (err('correo'); as e) { <small class="im-field-error">{{ e }}</small> }
@@ -165,7 +165,7 @@
           <label class="im-field"><span>Nombre de usuario <span class="im-required" aria-hidden="true">*</span></span>
             <input class="im-input" id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" autocomplete="off" [(ngModel)]="form.nombreUsuario" placeholder="Ej. jperez" [attr.aria-invalid]="!!err('nombreUsuario')" />
             @if (err('nombreUsuario'); as e) { <small class="im-field-error">{{ e }}</small> }
-            @else { <small class="im-field-hint">Se sugiere con el DNI; puedes cambiarlo.</small> }</label>
+            @else { <small class="im-field-hint">Se sugiere con el nombre de RENIEC; puedes cambiarlo.</small> }</label>
           <label class="im-field"><span>Rol <span class="im-required" aria-hidden="true">*</span></span>
             <select class="im-input" id="rol" name="rol" [(ngModel)]="form.rolCodigo" (ngModelChange)="alCambiarRol()">
               @for (rol of rolesAsignables(); track rol.codigo) { <option [value]="rol.codigo">{{ rol.nombre }}</option> }
@@ -262,8 +262,9 @@
               <label class="im-field"><span>Número de documento</span><input class="im-input" id="editarDocumento" name="editarDocumento" [(ngModel)]="datosForm.documento" maxlength="20" pattern="[A-Za-z0-9-]{5,20}" /></label>
               <label class="im-field"><span>Teléfono <span class="im-required" aria-hidden="true">*</span></span>
                 <div class="celular"><span class="celular-prefijo" aria-hidden="true">+51</span>
-                  <input class="im-input" id="editarTelefono" name="editarTelefono" [ngModel]="datosForm.telefono" (ngModelChange)="datosForm.telefono = soloDigitos($event); editarTelefono.value = datosForm.telefono"
-                         #editarTelefono required pattern="9[0-9]{8}" maxlength="9" inputmode="numeric" placeholder="987654321" aria-label="Celular, 9 dígitos después del +51" /></div></label>
+                  <input class="im-input" id="editarTelefono" name="editarTelefono" [ngModel]="datosForm.telefono" (input)="datosForm.telefono = formatearCelular(editarTelefono)"
+                         #editarTelefono required pattern="9[0-9]{2} [0-9]{3} [0-9]{3}" inputmode="numeric" placeholder="987 654 321" aria-label="Celular, 9 dígitos después del +51" /></div>
+                <small class="im-field-hint">Ingrese 9 dígitos.</small></label>
               <label class="im-field"><span>Correo electrónico <span class="im-required" aria-hidden="true">*</span></span><input class="im-input" id="editarCorreo" name="editarCorreo" type="email" email required [(ngModel)]="datosForm.correo" maxlength="160" placeholder="nombre@gmail.com" /></label>
             </div>
             <label class="im-field"><span>Usuario</span><input class="im-input" id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" required minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" />

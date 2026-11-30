@@ -14,7 +14,7 @@ import { EMPTY, Subject, catchError, debounceTime, switchMap, tap } from 'rxjs';
 import { apiError } from '../../core/api-error';
 import { contieneDatoPersonal } from '../../core/clave';
 import { ReglaClave, cumpleComposicion, generarClaveTemporal as nuevaClave, reglasDeComposicion } from '../../core/clave';
-import { MENSAJE_CELULAR, MENSAJE_GMAIL, digitosCelular, esCorreoGmail, normalizarCelular } from '../estructura/perfil-rol';
+import { MENSAJE_CELULAR, MENSAJE_GMAIL, celularConEspacios, esCorreoGmail, formatearCelularEn, normalizarCelular } from '../estructura/perfil-rol';
 import { AuthService } from '../../core/auth.service';
 import { nombrePermiso } from '../../core/permisos';
 import { ROLES_ASIGNABLES, roleName, rolConTienda as rolConTiendaBase } from '../../core/roles';
@@ -324,8 +324,17 @@ export class UsuariosPage implements OnInit {
     if (typeof body?.error === 'string' && body.error.trim()) return body.error;
     return apiError(err);
   }
-  /** El campo de celular lleva el +51 fijo: solo se aceptan sus 9 dígitos. */
-  soloDigitos(valor: string): string { return digitosCelular(valor); }
+  /** El campo de celular lleva el +51 fijo: solo acepta sus 9 dígitos y los muestra como "987 654 321". */
+  formatearCelular(input: HTMLInputElement): string { return formatearCelularEn(input); }
+
+  /** Lleva el foco al primer campo con error para corregirlo sin buscarlo. */
+  private enfocarPrimerError(errores: Record<string, string>): void {
+    const ids: Record<string, string> = { documento: 'documentoNuevo', nombreCompleto: 'nombreCompleto', telefono: 'telefonoNuevo',
+      correo: 'correoNuevo', nombreUsuario: 'nombreUsuario', sedes: 'sedesNuevo', clave: 'clave' };
+    const primero = Object.keys(errores)[0];
+    const el = primero ? document.getElementById(ids[primero] ?? '') : null;
+    (el?.querySelector<HTMLElement>('input') ?? el)?.focus?.();
+  }
 
   private limpiarDni(): void {
     this.buscandoDni.set(false); this.dniEncontrado.set(null); this.dniMensaje.set('');
@@ -364,9 +373,10 @@ export class UsuariosPage implements OnInit {
 
   guardar(): void {
     this.created.set(null); this.error.set(''); this.intentado.set(true);
-    const errores = Object.values(this.erroresNuevo());
+    const porCampo = this.erroresNuevo(), errores = Object.values(porCampo);
     if (errores.length) {
-      this.error.set(errores.length === 1 ? errores[0] : `${errores[0]} Revisa también los demás campos marcados.`); return;
+      this.error.set(errores.length === 1 ? errores[0] : `${errores[0]} Revisa también los demás campos marcados.`);
+      this.enfocarPrimerError(porCampo); return;
     }
     // Compatibilidad: quien llene solo "tiendaId" sigue funcionando.
     if (!this.form.sedes.length && this.form.tiendaId) { this.form.sedes = [this.form.tiendaId]; this.form.sedePrincipalId = this.form.tiendaId; }
@@ -465,7 +475,7 @@ export class UsuariosPage implements OnInit {
     const llenar = (x: DatosTrabajador) => {
       this.datosForm = { nombreCompleto: x.nombreCompleto, nombreUsuario: x.nombreUsuario,
         tipoDocumento: (x.tipoDocumento as TipoDocumento) ?? 'DNI', documento: x.documento ?? '',
-        telefono: digitosCelular(x.telefono), correo: x.correo ?? '' };
+        telefono: celularConEspacios(x.telefono), correo: x.correo ?? '' };
       this.editandoDatos.set(true);
     };
     if (d) { llenar(d); return; }

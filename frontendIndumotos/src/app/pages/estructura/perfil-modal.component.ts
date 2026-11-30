@@ -10,7 +10,7 @@ import {
 import { apiError } from '../../core/api-error';
 import { reglasDeComposicion } from '../../core/clave';
 import { AuthService } from '../../core/auth.service';
-import { MENSAJE_CELULAR, MENSAJE_GMAIL, documentoCompleto, esCorreoGmail, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
+import { MENSAJE_CELULAR, MENSAJE_GMAIL, celularConEspacios, documentoCompleto, esCorreoGmail, formatearCelularEn, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
 
 interface Perfil {
   nombreCompleto: string;
@@ -194,7 +194,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     this.limpiar();
     if (!this.reglas().editaTodo) {
       this.empezarEdicion({ nombreCompleto: p.nombreCompleto, tipoDocumento: '', documento: p.documento ?? '',
-        telefono: p.telefono ?? '', correo: p.correo ?? '', nombreUsuario: p.nombreUsuario });
+        telefono: celularConEspacios(p.telefono), correo: p.correo ?? '', nombreUsuario: p.nombreUsuario });
       return;
     }
     // Administración edita con la API de Trabajadores: se leen todos los datos para no borrar el tipo de documento ni el correo.
@@ -205,7 +205,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
       next: d => {
         this.guardando.set(false);
         this.empezarEdicion({ nombreCompleto: d.nombreCompleto, tipoDocumento: d.tipoDocumento ?? 'DNI', documento: d.documento ?? '',
-          telefono: d.telefono ?? '', correo: d.correo ?? '', nombreUsuario: d.nombreUsuario });
+          telefono: celularConEspacios(d.telefono), correo: d.correo ?? '', nombreUsuario: d.nombreUsuario });
       },
       error: err => { this.guardando.set(false); this.error.set(apiError(err)); }
     });
@@ -226,6 +226,9 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     this.claveActual = ''; this.claveNueva = ''; this.confirmarClave = '';
     this.verClave.set({}); this.cambiosClave.update(n => n + 1);
   }
+
+  /** Celular con +51 fijo: solo 9 dígitos, mostrados como "987 654 321". */
+  formatearCelular(input: HTMLInputElement): string { return formatearCelularEn(input); }
 
   quitarError(campo: Campo): void {
     if (this.errores()[campo]) this.errores.update(e => ({ ...e, [campo]: undefined }));

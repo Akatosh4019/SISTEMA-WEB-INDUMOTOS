@@ -156,10 +156,10 @@
               <label for="pf-telefono">Teléfono celular</label>
               <div class="pf-campo" [class.pf-campo--error]="errores().telefono">
                 <span class="pf-prefijo">+51</span>
-                <input id="pf-telefono" name="telefono" type="tel" inputmode="tel" [(ngModel)]="form.telefono" (ngModelChange)="quitarError('telefono')" maxlength="16" placeholder="987 654 321" autocomplete="tel-national">
+                <input id="pf-telefono" name="telefono" type="tel" inputmode="numeric" [ngModel]="form.telefono" (input)="form.telefono = formatearCelular(pfTelefono); quitarError('telefono')" #pfTelefono placeholder="987 654 321" autocomplete="tel-national">
               </div>
               @if (errores().telefono; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
-              @else { <p class="pf-ayuda">Obligatorio: 9 dígitos que empiecen con 9.</p> }
+              @else { <p class="pf-ayuda">Ingrese 9 dígitos.</p> }
 
               @if (reglas().editaTodo) {
                 <label for="pf-correo">Correo</label>

@@ -55,6 +55,26 @@ export function digitosCelular(valor: string | null | undefined): string {
   return digitos.slice(0, 9);
 }
 
+/** Celular en grupos de 3 para que se lea mejor: "987654321" → "987 654 321" (mientras se escribe: "98765" → "987 65"). */
+export function celularConEspacios(valor: string | null | undefined): string {
+  return digitosCelular(valor).replace(/(\d{3})(?=\d)/g, '$1 ');
+}
+
+/**
+ * Formatea el campo de celular mientras se escribe, sin mover el cursor de lugar:
+ * deja solo los dígitos, agrega un espacio cada 3 y devuelve el valor ya formateado.
+ */
+export function formatearCelularEn(input: HTMLInputElement): string {
+  const cursor = input.selectionStart ?? input.value.length;
+  const digitosAntes = input.value.slice(0, cursor).replace(/\D/g, '').length;
+  const valor = celularConEspacios(input.value);
+  input.value = valor;
+  let posicion = 0;
+  for (let vistos = 0; posicion < valor.length && vistos < digitosAntes; posicion++) if (/\d/.test(valor[posicion])) vistos++;
+  if (document.activeElement === input) input.setSelectionRange(posicion, posicion);
+  return valor;
+}
+
 /** Correo de Gmail (misma regla que la API): letras, números y puntos, sin empezar, terminar ni repetir el punto. */
 export function esCorreoGmail(valor: string): boolean {
   const correo = valor.trim().toLowerCase();
