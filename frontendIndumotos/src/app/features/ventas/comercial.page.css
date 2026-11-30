@@ -1,0 +1,189 @@
+/* ==========================================================================
+   Ventas · estilos compartidos de Buscar motos, Solicitudes de venta,
+   Registro de ventas y Ensamblaje.
+   Solo usa los tokens de src/tokens.css: así funciona igual en tema claro
+   y oscuro. No agregues colores hex sueltos aquí.
+   ========================================================================== */
+
+:host { display: block; color: var(--im-ink); }
+
+/* ---------- Tipografía y encabezados ---------- */
+h1 { font-size: clamp(26px, 3vw, 36px); margin: var(--im-space-2) 0; }
+h2 { font-size: var(--im-text-lg); margin: 0; }
+h3 { font-size: var(--im-text); }
+.heading { margin-bottom: var(--im-space-6); }
+.heading p, .hint, small { color: var(--im-text-muted); }
+.eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--im-navy-700); }
+.hint { font-size: 13px; margin: 14px 0 0; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--im-space-4); margin-bottom: var(--im-space-4); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- Paneles y formularios ---------- */
+.panel {
+  padding: var(--im-space-6); margin: 18px 0;
+  background: var(--im-card); border: 1px solid var(--im-border); border-radius: var(--im-radius-lg);
+}
+.filters { display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: var(--im-space-4); }
+label { display: grid; gap: var(--im-space-2); font-size: 13px; font-weight: 700; }
+label small { font-weight: 400; }
+input, select, textarea {
+  box-sizing: border-box; width: 100%; min-height: 44px; padding: var(--im-space-3);
+  border: 1px solid var(--im-border); border-radius: var(--im-radius-sm);
+  background: var(--im-card); color: var(--im-ink); font: inherit;
+}
+textarea { min-height: 85px; resize: vertical; }
+.check { display: flex; align-items: center; gap: var(--im-space-3); }
+.check input { width: 20px; }
+.action-form { padding: 18px; background: var(--im-navy-50); border-radius: var(--im-radius-md); }
+
+/* ---------- Botones ---------- */
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 10px 15px; border: 0; border-radius: var(--im-radius-sm);
+  background: var(--im-fill-primary); color: var(--im-on-fill);
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none;
+}
+button:disabled { opacity: .5; cursor: not-allowed; }
+.primary { background: var(--im-yellow); color: var(--im-on-accent); }
+.secondary { background: var(--im-navy-50); color: var(--im-navy-700); }
+.link { background: transparent; color: var(--im-navy-700); text-decoration: underline; padding: var(--im-space-2); }
+.danger { background: var(--im-danger-bg); color: var(--im-danger); }
+.danger-solid { background: var(--im-fill-danger); color: var(--im-on-fill); }
+.danger-solid:hover:not(:disabled) { background: var(--im-fill-danger-hover); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.tabs [aria-pressed=true] { outline: 2px solid var(--im-navy-700); }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--im-navy-700); outline-offset: 3px;
+}
+
+/* ---------- Tablas ---------- */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; }
+th { background: var(--im-navy-50); color: var(--im-navy-700); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+td, th { padding: 15px var(--im-space-3); border-bottom: 1px solid var(--im-border); }
+td small { display: block; margin-top: 5px; }
+.chasis { overflow-wrap: anywhere; }
+.empty { text-align: center; padding: 35px; color: var(--im-text-muted); }
+.pager { display: flex; justify-content: space-between; gap: var(--im-space-3); align-items: center; margin-top: 18px; font-size: 13px; }
+
+/* ---------- Estados y mensajes ---------- */
+.badge {
+  display: inline-block; white-space: nowrap; padding: 6px 10px; border-radius: var(--im-radius-pill);
+  background: var(--im-warning-bg); color: var(--im-warning); font-size: var(--im-text-xs); font-weight: 700;
+}
+.badge.available { background: var(--im-success-bg); color: var(--im-success); }
+.badge.seen, .badge.sold { background: var(--im-navy-50); color: var(--im-navy-700); }
+.error, .success, .notice { padding: 14px; border-radius: var(--im-radius-sm); font-size: 13px; line-height: 1.5; }
+.error { background: var(--im-danger-bg); color: var(--im-danger); }
+.success { background: var(--im-success-bg); color: var(--im-success); }
+.notice { background: var(--im-navy-50); color: var(--im-ink); }
+.timeline { padding-left: 22px; }
+.timeline li { padding: var(--im-space-2) 0 14px; }
+
+/* ---------- Diálogos ---------- */
+.overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: var(--im-space-5); background: var(--im-overlay); }
+.operation-overlay { z-index: 1010; }
+.dialog {
+  box-sizing: border-box; width: min(720px, 100%); max-height: 90dvh; overflow: auto; padding: 28px;
+  background: var(--im-card); border-radius: 18px; box-shadow: var(--im-shadow-lg);
+}
+.dialog:has(.detail-photo) { width: min(900px, 100%); }
+.dialog dl { display: grid; grid-template-columns: 150px 1fr; gap: 0; font-size: var(--im-text-sm); }
+.dialog dt, .dialog dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--im-border); overflow-wrap: anywhere; }
+.dialog dd { font-weight: 600; }
+.dialog form { display: grid; gap: 15px; margin-top: var(--im-space-5); }
+.operation-dialog { width: min(640px, 100%); }
+.operation-footer { justify-content: flex-end; padding-top: 18px; border-top: 1px solid var(--im-border); }
+.request-summary { display: grid; gap: var(--im-space-2); padding: var(--im-space-4); border: 1px solid var(--im-border); border-radius: var(--im-radius-md); }
+.copy-value { display: flex; align-items: center; justify-content: space-between; gap: var(--im-space-3); }
+.copy-control { background: transparent; color: var(--im-navy-700); min-height: 32px; min-width: 32px; padding: 6px; font-size: var(--im-text-lg); }
+.datos-venta { display: grid; grid-template-columns: 180px 1fr; gap: var(--im-space-3); font-size: var(--im-text-sm); }
+.datos-venta dd { margin: 0; overflow-wrap: anywhere; }
+.facturacion-acciones { margin-top: var(--im-space-5); padding: var(--im-space-4); border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-surface-soft); }
+.facturacion-acciones h3 { margin: 0; }
+
+/* ---------- Búsqueda por chasis y tarjetas por unidad ---------- */
+.search-toolbar { display: flex; gap: var(--im-space-3); align-items: end; }
+.search-toolbar input { min-height: 52px; }
+.chassis-search { flex: 1; }
+.filter-toggle { gap: 15px; min-height: 52px; border: 1px solid var(--im-border); }
+.advanced-filters { margin-top: 18px; padding: var(--im-space-5); background: var(--im-surface-soft); border: 1px solid var(--im-border); border-radius: var(--im-radius-md); }
+.advanced-filters[hidden] { display: none; }
+.search-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--im-space-5); margin-top: var(--im-space-4); }
+.search-foot .hint { margin: 0; line-height: 1.6; }
+
+.moto-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--im-space-5); }
+.moto-grid > .empty { grid-column: 1 / -1; }
+.moto-card {
+  overflow: hidden; background: var(--im-card); border: 1px solid var(--im-border); border-radius: var(--im-radius-lg);
+  box-shadow: var(--im-shadow-sm); transition: box-shadow .18s, border-color .18s;
+}
+.moto-card:hover { border-color: var(--im-navy-700); box-shadow: var(--im-shadow-md); }
+.moto-card-body { padding: var(--im-space-5) 22px; }
+.moto-card h3 { font-size: 22px; margin: var(--im-space-3) 0 6px; }
+.moto-card .row-actions { margin-top: 6px; padding-top: 5px; }
+.moto-card .row-actions > button:not(.card-detail) { flex: 1; }
+.card-brand { display: flex; align-items: center; justify-content: space-between; gap: var(--im-space-2); }
+.card-color { display: flex; align-items: center; gap: var(--im-space-2); margin: 10px 0 14px; font-size: var(--im-text-xs); color: var(--im-text-muted); line-height: 1.5; }
+.color-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--im-navy-700); }
+.card-location { margin: var(--im-space-2) 0; min-height: 20px; font-size: var(--im-text-xs); color: var(--im-text-muted); line-height: 1.5; }
+.card-chassis { display: grid; gap: 5px; padding: 14px 0; border-top: 1px solid var(--im-border); overflow-wrap: anywhere; }
+.card-chassis small { font-size: 10px; letter-spacing: .1em; }
+.card-chassis strong { font-size: var(--im-text-xs); }
+.card-detail { flex: 1; gap: 14px; }
+.preparation-row { display: flex; justify-content: space-between; gap: var(--im-space-3); padding: 10px 0; border-top: 1px solid var(--im-border); font-size: var(--im-text-xs); color: var(--im-text-muted); }
+.preparation-row strong { color: var(--im-ink); }
+
+/* Las fotos son recortes con fondo transparente: toman el fondo de la tarjeta. */
+.cover-frame { position: relative; padding: var(--im-space-6) var(--im-space-2) 0; background: var(--im-card); }
+.photo-label {
+  position: absolute; top: 9px; left: var(--im-space-3); z-index: 1; pointer-events: none;
+  color: var(--im-text-muted); font-size: 9px; font-weight: 800; letter-spacing: .08em;
+}
+.moto-cover { display: block; width: 100%; height: 250px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.moto-cover:focus-visible { outline-offset: -4px; }
+.moto-cover app-foto-moto, .moto-card .cover-frame app-foto-moto { border-radius: 0; }
+.detail-photo { height: auto; aspect-ratio: 1.5; margin: 10px 0 0; overflow: hidden; background: transparent; }
+.detail-photo app-foto-moto { min-height: 0; }
+.request-moto {
+  display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 22px; margin: var(--im-space-5) 0; padding: 18px;
+  background: var(--im-surface-soft); border: 1px solid var(--im-border); border-radius: var(--im-radius-md);
+}
+.request-moto h3 { font-size: 22px; margin: var(--im-space-2) 0; }
+.request-photo { height: 165px; background: transparent; border-radius: var(--im-radius-sm); }
+.request-actions { flex-wrap: nowrap; }
+.request-actions button { min-height: 40px; padding: 9px 13px; }
+
+/* ---------- Pantallas medianas y pequeñas ---------- */
+@media (max-width: 1250px) {
+  .moto-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1050px) {
+  .filters { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 650px) {
+  .moto-grid { grid-template-columns: 1fr; }
+  .search-toolbar { flex-wrap: wrap; }
+  .chassis-search { flex-basis: 100%; }
+  .search-toolbar > .primary { flex: 1; }
+  .search-foot { align-items: flex-start; }
+  .advanced-filters { padding: 14px; }
+  .request-moto { grid-template-columns: 1fr; }
+  .request-photo { height: 200px; }
+  .moto-cover { height: 240px; }
+  .detail-photo { aspect-ratio: 1.4; }
+}
+@media (max-width: 600px) {
+  .filters { grid-template-columns: 1fr; }
+  .panel { padding: var(--im-space-4); }
+  .section-head { align-items: flex-start; flex-wrap: wrap; }
+  .overlay { padding: 10px; }
+  .dialog { padding: var(--im-space-5); max-height: 95dvh; }
+  .dialog dl { grid-template-columns: 1fr; }
+  .dialog dt { border: 0; padding-bottom: 0; }
+  .dialog dd { padding-top: 4px; }
+  .datos-venta { grid-template-columns: 1fr; gap: 6px; }
+  .datos-venta dd { margin-bottom: var(--im-space-3); }
+  input, select, textarea { font-size: 16px; }
+}

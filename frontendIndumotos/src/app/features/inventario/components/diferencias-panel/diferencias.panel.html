@@ -1,0 +1,106 @@
+<section class="im-panel">
+  <div class="im-panel-head">
+    <div class="im-panel-icon"><svg lucideFlag [size]="20"></svg></div>
+    <div>
+      <h2>Diferencias de datos</h2>
+      <p>Facturación reporta datos que no coinciden; Inventarios los contrasta con la guía, la DUA o la moto y los corrige.</p>
+    </div>
+  </div>
+
+  <app-filter-bar [showSearch]="false" [hasPanel]="false" [busy]="cargando()" [resultLabel]="casos() ? resumen() : ''">
+    <div filterQuick class="im-segmented" role="group" aria-label="Filtrar por estado">
+      @for (opcion of estados; track opcion.value) {
+        <button type="button" [class.active]="filtro === opcion.value" [attr.aria-pressed]="filtro === opcion.value" (click)="elegirEstado(opcion.value)">
+          @if (opcion.value === 'PENDIENTE') { <span class="dot" style="background: var(--im-warning)"></span> }
+          @if (opcion.value === 'RESUELTA') { <span class="dot" style="background: var(--im-success)"></span> }
+          {{ opcion.label }}
+        </button>
+      }
+    </div>
+  </app-filter-bar>
+
+  @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
+
+  @if (casos(); as lista) {
+    <div class="im-table-wrap" [class.is-loading]="cargando()">
+      <table class="im-table">
+        <thead><tr><th>Chasis</th><th>Dato</th><th>Valor observado</th><th>Reportó</th><th>Estado</th><th><span class="im-sr-only">Acción</span></th></tr></thead>
+        <tbody>
+          @for (c of lista.items; track c.id) {
+            <tr class="clickable" (click)="abrirCaso(c)">
+              <td><strong class="im-mono">{{ c.chasis }}</strong></td>
+              <td>{{ nombreCampo(c.campo) }}</td>
+              <td class="obs"><span class="im-mono">{{ c.valorObservado }}</span><small>{{ c.descripcion }}</small></td>
+              <td><span class="im-cell-stack"><strong>{{ c.reportante }}</strong><small>{{ c.reportadaEn | date:'dd/MM/yyyy, HH:mm' }}</small></span></td>
+              <td><span class="im-badge" [class.im-badge--warning]="c.estado === 'PENDIENTE'" [class.im-badge--success]="c.estado === 'RESUELTA'">{{ c.estado === 'PENDIENTE' ? 'Pendiente' : 'Resuelta' }}</span></td>
+              <td class="row-action"><button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="$event.stopPropagation(); abrirCaso(c)">Ver</button></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="empty-cell"><div class="im-empty"><svg lucideScanSearch [size]="26"></svg><strong>{{ vacio().titulo }}</strong><span>{{ vacio().detalle }}</span></div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (totalPaginas() > 1) {
+      <div class="im-table-footer">
+        <span>Página {{ pagina() + 1 }} de {{ totalPaginas() }}</span>
+        <div class="im-pager">
+          <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="cargar(pagina() - 1)" [disabled]="pagina() === 0"><svg lucideChevronLeft [size]="16"></svg> Anterior</button>
+          <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="cargar(pagina() + 1)" [disabled]="pagina() + 1 >= totalPaginas()">Siguiente <svg lucideChevronRight [size]="16"></svg></button>
+        </div>
+      </div>
+    }
+  }
+</section>
+
+@if (caso(); as c) {
+  <app-modal size="md" [icon]="iconoCaso" eyebrow="Caso de diferencia" [title]="nombreCampo(c.campo) + ' · ' + c.chasis"
+             [subtitle]="'Reportado por ' + c.reportante + ' el ' + (c.reportadaEn | date:'dd/MM/yyyy, HH:mm')"
+             [closeDisabled]="busy()" closeLabel="Cerrar caso" (closed)="cerrarCaso()">
+    <span modalBadge class="im-badge im-badge--lg" [class.im-badge--warning]="c.estado === 'PENDIENTE'" [class.im-badge--success]="c.estado === 'RESUELTA'">{{ c.estado === 'PENDIENTE' ? 'Pendiente' : 'Resuelta' }}</span>
+
+    <div class="case-body">
+      <dl class="im-dl">
+        <div><dt>Dato reportado</dt><dd>{{ nombreCampo(c.campo) }}</dd></div>
+        <div><dt>Valor observado</dt><dd class="im-mono">{{ c.valorObservado }}</dd></div>
+      </dl>
+      <div class="im-callout im-callout--info"><div><strong>Descripción</strong><p>{{ c.descripcion }}</p></div></div>
+
+      @if (c.estado === 'RESUELTA') {
+        <section class="im-section">
+          <h3 class="im-section-title"><span><svg lucideCheck [size]="16"></svg> Resolución</span></h3>
+          <dl class="im-dl">
+            <div><dt>Antes</dt><dd class="im-mono">{{ c.valorAnterior || '—' }}</dd></div>
+            <div><dt>Corregido</dt><dd class="im-mono">{{ c.valorCorregido || '—' }}</dd></div>
+            <div><dt>Fuente</dt><dd>{{ c.fuente }}</dd></div>
+            <div><dt><svg lucideUserRound [size]="15"></svg> Resolvió</dt><dd>{{ c.resolutor }} · {{ c.resueltaEn | date:'dd/MM/yyyy, HH:mm' }}</dd></div>
+          </dl>
+          @if (c.resolucion) { <p class="im-field-hint">{{ c.resolucion }}</p> }
+        </section>
+      }
+
+      @if (c.estado === 'PENDIENTE' && auth.can('DIFERENCIAS_RESOLVER')) {
+        <section class="resolve">
+          <h3 class="im-section-title"><span><svg lucideCheck [size]="16"></svg> Resolver caso</span><small>La ficha se corrige al guardar</small></h3>
+          <label class="im-field"><span>Valor correcto <span class="im-required">*</span></span>
+            <input class="im-input im-mono" maxlength="300" [(ngModel)]="valorCorregido" /></label>
+          <label class="im-field"><span>Fuente contrastada <span class="im-required">*</span></span>
+            <input class="im-input" maxlength="500" [(ngModel)]="fuente" placeholder="Guía, DUA o revisión física" /></label>
+          <label class="im-field"><span>Explicación <span class="im-required">*</span></span>
+            <textarea class="im-input" rows="3" maxlength="1000" [(ngModel)]="resolucion" placeholder="Qué revisaste y qué corregiste"></textarea></label>
+        </section>
+      }
+      @if (errorCaso()) { <p class="im-message im-message--error" role="alert">{{ errorCaso() }}</p> }
+    </div>
+
+    <button modalFooterStart type="button" class="im-btn im-btn--ghost" (click)="verFicha(c)">Ver ficha de la moto <svg lucideArrowRight [size]="16"></svg></button>
+    <div modalFooter class="footer-end">
+      <button type="button" class="im-btn im-btn--secondary" (click)="cerrarCaso()" [disabled]="busy()">Cerrar</button>
+      @if (c.estado === 'PENDIENTE' && auth.can('DIFERENCIAS_RESOLVER')) {
+        <button type="button" class="im-btn im-btn--primary" (click)="resolver()" [disabled]="busy() || !valorCorregido.trim() || !fuente.trim() || !resolucion.trim()">
+          <svg lucideCheck [size]="16"></svg> {{ busy() ? 'Guardando…' : 'Guardar resolución' }}
+        </button>
+      }
+    </div>
+  </app-modal>
+}

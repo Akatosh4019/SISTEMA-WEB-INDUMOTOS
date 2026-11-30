@@ -1,0 +1,77 @@
+<main class="login-layout">
+  <section class="brand-panel" aria-label="Indumotos">
+    <div class="brand-lockup"><app-logo class="brand-logo" /></div>
+
+    <div class="brand-story">
+      <span class="eyebrow">Sistema de gestión</span>
+      <h1>Cada moto,<br><span class="hl">bajo control.</span></h1>
+      <p>Desde que llega al almacén hasta que se vende: registra, ubica y sigue cada motocicleta en un solo lugar.</p>
+
+      <ul class="features">
+        <li><span><svg lucideTruck [size]="18"></svg></span> Llegadas, guías y fichas por chasis</li>
+        <li><span><svg lucidePackageCheck [size]="18"></svg></span> Inventario y traslados entre sedes</li>
+        <li><span><svg lucideChartColumn [size]="18"></svg></span> Ventas y reportes de rotación</li>
+      </ul>
+    </div>
+
+    <div class="brand-footer"><span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i></span><span>Uso interno · Solo personal autorizado</span></div>
+  </section>
+
+  <section class="form-panel">
+    <div class="form-wrap">
+      <div class="mobile-brand"><app-logo class="brand-logo" tono="oscuro" /></div>
+      <span class="step-label"><span class="step-dot"></span> Acceso al sistema</span>
+      <h2>Bienvenido de nuevo</h2>
+      <p class="intro">Ingresa tus credenciales para continuar con tu jornada.</p>
+
+      @if (sessionNotice()) { <p class="form-notice" role="status"><svg lucideTriangleAlert [size]="17"></svg> {{ sessionNotice() }}</p> }
+
+      @if (ayudaClave()) {
+        <app-recuperar-acceso [usuario]="nombreUsuario" (cerrar)="ayudaClave.set(false)" />
+      } @else {
+      <form (ngSubmit)="entrar()" novalidate>
+        <label for="nombreUsuario">Usuario</label>
+        <div class="field" [class.invalid]="!!errorUsuario()">
+          <svg lucideUserRound [size]="18" class="field-icon"></svg>
+          <input id="nombreUsuario" name="nombreUsuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"
+                 [(ngModel)]="nombreUsuario" placeholder="Tu nombre de usuario" [attr.aria-invalid]="!!errorUsuario()"
+                 aria-describedby="errorUsuario" />
+        </div>
+        <small id="errorUsuario" class="field-error" role="alert">{{ errorUsuario() }}</small>
+
+        <label for="clave">Contraseña</label>
+        <div class="field" [class.invalid]="!!errorClave()">
+          <svg lucideKeyRound [size]="18" class="field-icon"></svg>
+          <input id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" autocomplete="current-password"
+                 [(ngModel)]="clave" placeholder="Ingresa tu contraseña" [attr.aria-invalid]="!!errorClave()"
+                 aria-describedby="errorClave avisoMayusculas" (keydown)="revisarMayusculas($event)" (keyup)="revisarMayusculas($event)"
+                 (blur)="mayusculas.set(false)" />
+          <button type="button" class="password-toggle" (click)="verClave.set(!verClave())"
+                  [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  [attr.aria-pressed]="verClave()" [title]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+            @if (verClave()) { <svg lucideEyeOff [size]="18"></svg> } @else { <svg lucideEye [size]="18"></svg> }
+          </button>
+        </div>
+        <small id="errorClave" class="field-error" role="alert">{{ errorClave() }}</small>
+        <small id="avisoMayusculas" class="caps-warning" role="status">@if (mayusculas()) { <svg lucideTriangleAlert [size]="14"></svg> Bloq Mayús está activado. }</small>
+
+        <label class="remember"><input type="checkbox" name="recordar" [(ngModel)]="recordar" /> Recordar mi usuario en este equipo</label>
+
+        @if (error()) { <p class="form-error" role="alert"><svg lucideTriangleAlert [size]="17"></svg> {{ error() }}</p> }
+
+        <button class="primary-button" type="submit" [disabled]="busy()">
+          <span>{{ busy() ? 'Iniciando sesión…' : 'Iniciar sesión' }}</span>
+          @if (busy()) { <svg lucideLoaderCircle [size]="20" class="spin"></svg> }
+          @else { <svg lucideArrowRight [size]="20"></svg> }
+        </button>
+
+        <!-- Acción secundaria debajo del botón principal, centrada, como en un acceso estándar. -->
+        <button type="button" class="link-button olvido" (click)="ayudaClave.set(true)" [attr.aria-expanded]="ayudaClave()" aria-controls="ayudaClave">¿Olvidaste tu contraseña?</button>
+      </form>
+      }
+
+      <p class="help-text">¿Necesitas ayuda o no tienes una cuenta? Comunícate con Administración de Indumotos.</p>
+    </div>
+    <footer class="form-footer">© {{ anio }} Indumotos · Sistema de gestión · v{{ version }}</footer>
+  </section>
+</main>

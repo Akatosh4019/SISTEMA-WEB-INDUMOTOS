@@ -1,0 +1,92 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { AuthService } from './core/auth/auth.service';
+import { nombreRol } from './core/auth/roles';
+import { ReportesPage } from './features/reportes/pages/reportes/reportes.page';
+import { SolicitudesPage } from './features/distribucion/pages/solicitudes/solicitudes.page';
+
+const proveedores = [provideHttpClient(), provideHttpClientTesting()];
+
+describe('Solicitudes en tabla', () => {
+  function crear() {
+    TestBed.configureTestingModule({ imports: [SolicitudesPage], providers: proveedores });
+    sessionStorage.setItem('indumotos_usuario', 'comercial');
+    TestBed.inject(AuthService).access.set({ usuarioId: 2, nombreUsuario: 'comercial', rolCodigo: 'COMERCIAL', permisos: [
+      { codigo: 'SOLICITUDES_CREAR', permitido: true }, { codigo: 'SOLICITUDES_ANULAR', permitido: true }] });
+    const fixture = TestBed.createComponent(SolicitudesPage);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/ensamblaje/reposiciones').flush([]);
+    return { fixture, page: fixture.componentInstance, http };
+  }
+  const pendiente = { id: 8, estado: 'PENDIENTE', solicitante: 'comercial', destinoId: 4, destinoNombre: 'Tienda Puruchuco',
+    creadaEn: '2026-11-24T10:00:00Z', observacion: null, lineas: [{ id: 1, marca: 'Honda', modelo: 'CB 190R', color: 'Rojo', cantidad: 2 }] };
+
+  it('busca en el servidor y usa el total para el pie de tabla', () => {
+    const { page, http } = crear();
+    const primera = http.expectOne(r => r.url === '/api/v1/solicitudes');
+    expect(primera.request.params.get('tamano')).toBe('10');
+    primera.flush([pendiente], { headers: { 'X-Total-Count': '25' } });
+    expect(page.total()).toBe(25);
+    expect(page.totalPaginas()).toBe(3);
+    expect(page.resumenLineas(page.solicitudes()[0])).toBe('Honda CB 190R · 2 unid.');
+    page.busqueda = 'honda'; page.estado = 'PENDIENTE';
+    page.irPagina(0);
+    const filtrada = http.expectOne(r => r.url === '/api/v1/solicitudes' && r.params.get('buscar') === 'honda');
+    expect(filtrada.request.params.get('estado')).toBe('PENDIENTE');
+    filtrada.flush([], { headers: { 'X-Total-Count': '0' } });
+    expect(page.resumen()).toBe('Sin resultados');
+    http.verify();
+    sessionStorage.clear();
+  });
+
+  it('edita una solicitud pendiente propia con PUT', () => {
+    const { page, http } = crear();
+    http.expectOne(r => r.url === '/api/v1/solicitudes').flush([pendiente], { headers: { 'X-Total-Count': '1' } });
+    expect(page.puedeEditar(pendiente)).toBe(true);
+    expect(page.puedeEditar({ ...pendiente, estado: 'EN_PREPARACION' })).toBe(false);
+    expect(page.puedeEditar({ ...pendiente, solicitante: 'otra' })).toBe(false);
+    page.abrirFormulario(pendiente);
+    http.expectOne('/api/v1/solicitudes/opciones-motocicleta').flush([{ marca: 'Honda', modelo: 'CB 190R', color: 'Rojo' }]);
+    http.expectOne('/api/v1/ubicaciones').flush([{ id: 4, codigo: 'PURUCHUCO_TIENDA', nombre: 'Tienda Puruchuco', tipo: 'TIENDA' }]);
+    page.lineas[0].cantidad = 3;
+    page.guardar();
+    const put = http.expectOne('/api/v1/solicitudes/8');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body.lineas[0].cantidad).toBe(3);
+    put.flush({ ...pendiente, lineas: [{ ...pendiente.lineas[0], cantidad: 3 }] });
+    expect(page.confirmacion()).toBe('Solicitud #8 actualizada.');
+    http.expectOne(r => r.url === '/api/v1/solicitudes').flush([], { headers: { 'X-Total-Count': '0' } });
+    http.verify();
+    sessionStorage.clear();
+  });
+
+  it('anula con motivo obligatorio desde un modal', () => {
+    const { page, http } = crear();
+    http.expectOne(r => r.url === '/api/v1/solicitudes').flush([pendiente], { headers: { 'X-Total-Count': '1' } });
+    page.pedirAnulacion(pendiente);
+    page.anular();
+    http.expectNone('/api/v1/solicitudes/8/anulacion');
+    page.motivo = ' Pedido duplicado ';
+    page.anular();
+    const post = http.expectOne('/api/v1/solicitudes/8/anulacion');
+    expect(post.request.body).toEqual({ motivo: 'Pedido duplicado' });
+    post.flush({});
+    expect(page.anulando()).toBeNull();
+    http.expectOne(r => r.url === '/api/v1/solicitudes').flush([], { headers: { 'X-Total-Count': '0' } });
+    http.verify();
+    sessionStorage.clear();
+  });
+});
+
+// Las pruebas de Reportes están en pages/reportes/reportes.page.spec.ts.
+
+describe('Nombres de roles', () => {
+  it('usa un solo nombre por rol, incluido Facturación', () => {
+    expect(nombreRol('ADMIN')).toBe('Administrador');
+    expect(nombreRol('ALMACEN')).toBe('Almacén');
+    expect(nombreRol('FACTURACION')).toBe('Facturación');
+    expect(nombreRol(undefined, 'Cargando perfil')).toBe('Cargando perfil');
+  });
+});
