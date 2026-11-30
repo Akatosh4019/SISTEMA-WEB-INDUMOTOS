@@ -1,0 +1,487 @@
+<div class="workers-page">
+  <header class="im-page-head">
+    <div>
+      <span class="im-eyebrow">Personal</span>
+      <h1>Trabajadores</h1>
+      <p>Cada trabajador tiene su propia cuenta. Registra sus datos, su rol y la sede donde trabaja; desactiva su acceso cuando deje la empresa sin perder su historial.</p>
+    </div>
+    @if (puedeCrear()) {
+      <div class="im-page-actions"><button type="button" class="im-btn im-btn--primary" (click)="abrirNuevo()"><svg lucideUserPlus [size]="16"></svg> Nuevo trabajador</button></div>
+    }
+  </header>
+
+  @if (created(); as usuario) {
+    <section class="alta-resumen" role="status" aria-labelledby="altaTitulo">
+      <div class="alta-cabecera">
+        <svg lucideCircleCheck [size]="18"></svg>
+        <strong id="altaTitulo">Trabajador {{ usuario.nombreCompleto }} registrado</strong>
+        <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="cerrarResumen()" aria-label="Cerrar resumen del alta">Listo</button>
+      </div>
+      <p>Entrégale estos datos en persona para su primer ingreso.</p>
+      <dl class="alta-datos">
+        <div><dt>Usuario</dt><dd class="im-mono">{{ usuario.nombreUsuario }}</dd></div>
+        @if (usuario.clave) {
+          <div><dt>Contraseña inicial</dt>
+            <dd><span class="im-mono">{{ verClaveCreada() ? usuario.clave : '••••••••••••' }}</span>
+              <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="verClaveCreada.set(!verClaveCreada())" [attr.aria-pressed]="verClaveCreada()">
+                @if (verClaveCreada()) { <svg lucideEyeOff [size]="15"></svg> Ocultar } @else { <svg lucideEye [size]="15"></svg> Ver }</button>
+              <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="copiarClaveCreada()"><svg lucideCopy [size]="15"></svg> {{ claveCreadaCopiada() ? 'Copiada' : 'Copiar' }}</button></dd></div>
+        }
+      </dl>
+      <small>{{ usuario.rolCodigo === 'VITRINA' ? 'Cuenta compartida de la tienda: la contraseña queda vigente hasta que Administración la cambie.'
+        : 'Al ingresar por primera vez deberá crear su propia contraseña. La inicial vence en 72 horas.' }}</small>
+    </section>
+  }
+  @if (errorLista()) { <p class="im-message im-message--error" role="alert">{{ errorLista() }}</p> }
+  @if (solicitudesAcceso().length) {
+    <div class="acceso-aviso" role="status">
+      <svg lucideKeyRound [size]="18"></svg>
+      <span><strong>{{ solicitudesAcceso().length }} {{ solicitudesAcceso().length === 1 ? 'trabajador pidió' : 'trabajadores pidieron' }} recuperar su acceso.</strong> Confirma que es la persona antes de aprobar.</span>
+      <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="abrirBandeja()">Revisar solicitudes</button>
+    </div>
+  }
+
+  <app-filter-bar searchPlaceholder="Nombre, usuario, DNI o correo" searchLabel="Buscar trabajadores"
+    [search]="busqueda" (searchChange)="alBuscar($event)"
+    [chips]="chips()" (chipRemoved)="quitarFiltro($event)" (cleared)="limpiarFiltros()"
+    [advancedCount]="chips().length" [resultLabel]="listando() ? '' : resultadoTexto()" [busy]="listando()">
+    <div filterQuick class="im-segmented quick" role="group" aria-label="Filtrar por estado">
+      <button type="button" [class.active]="filtroEstado() === ''" [attr.aria-pressed]="filtroEstado() === ''" (click)="elegirEstado('')">Todos</button>
+      <button type="button" [class.active]="filtroEstado() === 'ACTIVO'" [attr.aria-pressed]="filtroEstado() === 'ACTIVO'" (click)="elegirEstado('ACTIVO')">Activos</button>
+      <button type="button" [class.active]="filtroEstado() === 'INACTIVO'" [attr.aria-pressed]="filtroEstado() === 'INACTIVO'" (click)="elegirEstado('INACTIVO')">Inactivos</button>
+    </div>
+    <div filterPanel class="filter-grid">
+      <label class="im-field"><span>Rol</span>
+        <select class="im-input" [(ngModel)]="filtroRol" (ngModelChange)="alCambiarFiltro()">
+          <option value="">Todos</option>
+          @for (rol of rolesAsignables(); track rol.codigo) { <option [value]="rol.codigo">{{ rol.nombre }}</option> }
+        </select></label>
+      <label class="im-field"><span>Sede</span>
+        <select class="im-input" [(ngModel)]="filtroSede" (ngModelChange)="alCambiarFiltro()">
+          <option [ngValue]="0">Todas</option>
+          @for (sede of sedesEmpresa(); track sede.id) { <option [ngValue]="sede.id">{{ sede.nombre }}</option> }
+        </select></label>
+    </div>
+  </app-filter-bar>
+
+  @if (cuentas(); as resultado) {
+    @if (!resultado.items.length) {
+      <div class="im-empty"><svg lucideUsers [size]="28"></svg>
+        <strong>{{ hayFiltros() ? 'Ningún trabajador coincide con los filtros' : 'Aún no hay trabajadores' }}</strong>
+        <span>{{ hayFiltros() ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Registra al primer trabajador con su DNI.' }}</span>
+        @if (hayFiltros()) { <button type="button" class="im-btn im-btn--secondary im-btn--sm" (click)="limpiarFiltros()">Limpiar filtros</button> }
+      </div>
+    } @else {
+      <div class="im-table-wrap" [class.is-loading]="listando()">
+        <table class="im-table workers-table">
+          <thead><tr><th>Trabajador</th><th>Documento</th><th>Rol</th><th>Sede</th><th>Estado</th>@if (puedeConsultar()) { <th><span class="im-sr-only">Acciones</span></th> }</tr></thead>
+          <tbody>
+            @for (cuenta of resultado.items; track cuenta.id) {
+              <tr [class.inactive]="cuenta.estado !== 'ACTIVO'">
+                <td data-label="Trabajador"><span class="im-cell-main">
+                  <span class="im-cell-icon initials" aria-hidden="true">{{ iniciales(cuenta.nombreCompleto) }}</span>
+                  <span class="im-cell-stack"><strong class="worker-name">{{ cuenta.nombreCompleto }}</strong><small>&#64;{{ cuenta.nombreUsuario }}</small></span></span></td>
+                <td data-label="Documento">@if (cuenta.documento) { <span class="im-mono">{{ cuenta.documento }}</span> } @else { <span class="im-muted">Sin registrar</span> }</td>
+                <td data-label="Rol"><span class="im-badge im-badge--neutral">{{ nombreRol(cuenta.rolCodigo) }}</span></td>
+                <td data-label="Sede">
+                  @if (cuenta.sedePrincipal || cuenta.tiendaNombre) { <span class="sede">{{ cuenta.sedePrincipal || cuenta.tiendaNombre }}@if ((cuenta.sedes ?? 0) > 1) { <small> +{{ (cuenta.sedes ?? 0) - 1 }}</small> }</span> }
+                  @else if (alcanceGlobal(cuenta.rolCodigo)) { <span class="im-muted">Todas las sedes</span> }
+                  @else { <span class="im-muted">Sin asignar</span> }
+                  @if (cuenta.revisarSedes) { <span class="im-badge im-badge--warning revisar" [title]="cuenta.revisarSedes">Revisar sede</span> }</td>
+                <td data-label="Estado"><span class="im-badge" [class.im-badge--success]="cuenta.estado === 'ACTIVO'" [class.im-badge--neutral]="cuenta.estado !== 'ACTIVO'">{{ cuenta.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</span></td>
+                @if (puedeConsultar()) {
+                  <td class="action"><button type="button" class="im-btn im-btn--ghost im-btn--sm link-button" (click)="verDetalle(cuenta.id)" [attr.aria-label]="'Ver ficha de ' + cuenta.nombreCompleto">Ver ficha <svg lucideArrowRight [size]="15"></svg></button></td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-paginador [pagina]="resultado.pagina" [total]="resultado.totalElementos" unidad="trabajadores"
+                     etiqueta="Páginas de trabajadores" [ocupado]="listando()" (cambiar)="irPagina($event)" />
+    }
+  }
+</div>
+
+<!-- Nuevo trabajador -->
+@if (nuevoAbierto()) {
+  <app-modal size="lg" [icon]="iconoNuevo" eyebrow="Personal" title="Nuevo trabajador" headingId="nuevoTitulo"
+             subtitle="Escribe el DNI y se completan su nombre y un usuario sugerido. Revisa todo antes de guardar."
+             closeLabel="Cerrar formulario" [closeDisabled]="busy()" (closed)="cerrarNuevo()">
+    <form id="form-trabajador" class="worker-form" (ngSubmit)="guardar()" novalidate>
+      <p class="im-field-hint obligatorios">Los campos con <span class="im-required">*</span> son obligatorios.</p>
+      <fieldset class="form-section">
+        <legend><span class="step">1</span> Identidad</legend>
+        <div class="grid doc-grid">
+          <label class="im-field"><span>Tipo de documento</span>
+            <select class="im-input" name="tipoDocumento" [(ngModel)]="form.tipoDocumento" (ngModelChange)="alCambiarTipo()">
+              @for (t of tiposDocumento; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
+            </select></label>
+          <label class="im-field"><span>Número de documento <span class="im-required" aria-hidden="true">*</span></span>
+            <div class="dni-input" [class.ok]="!!dniEncontrado() && !dniEncontrado()!.yaRegistrado"
+                 [class.alerta]="!!dniMensaje() || !!dniEncontrado()?.yaRegistrado" [class.con-lupa]="form.tipoDocumento === 'DNI'">
+              <input class="im-input" id="documentoNuevo" name="documento" [(ngModel)]="form.documento" (ngModelChange)="alEscribirDni($event)" (blur)="tocar('documento')"
+                     [attr.maxlength]="form.tipoDocumento === 'DNI' ? 8 : 20" [attr.inputmode]="form.tipoDocumento === 'DNI' ? 'numeric' : null"
+                     [placeholder]="form.tipoDocumento === 'DNI' ? '8 dígitos' : 'Número del documento'" autocomplete="off"
+                     aria-describedby="dniAyuda" [attr.aria-busy]="buscandoDni()" [attr.aria-invalid]="!!err('documento')" required />
+              <span class="dni-status" aria-hidden="true">
+                @if (buscandoDni()) { <svg lucideLoaderCircle [size]="18" class="girando"></svg> }
+                @else if (dniMensaje() || dniEncontrado()?.yaRegistrado) { <svg lucideTriangleAlert [size]="18"></svg> }
+                @else if (dniEncontrado()) { <svg lucideCircleCheck [size]="18"></svg> }
+              </span>
+              @if (form.tipoDocumento === 'DNI') {
+                <button type="button" class="dni-lupa" (click)="buscarDni()" [disabled]="buscandoDni() || !esDni(form.documento)"
+                        aria-label="Buscar en RENIEC" title="Volver a buscar en RENIEC"><svg lucideSearch [size]="16"></svg></button>
+              }
+            </div>
+            @if (err('documento'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
+        </div>
+        <small id="dniAyuda" class="im-field-hint dni-ayuda" [class.ok]="!!dniEncontrado()" role="status">
+          @if (form.tipoDocumento !== 'DNI') { Este documento se registra a mano: RENIEC solo consulta DNI. }
+          @else if (buscandoDni()) { Consultando RENIEC… }
+          @else if (dniEncontrado(); as p) { Datos de RENIEC: <strong>{{ p.nombreCompleto }}</strong>. }
+          @else { Al escribir los 8 dígitos se completan el nombre y el usuario desde RENIEC. }
+        </small>
+        @if (dniEncontrado()?.yaRegistrado) { <p class="dni-estado aviso" role="alert"><svg lucideTriangleAlert [size]="16"></svg> Este DNI ya pertenece a un trabajador registrado.</p> }
+        @if (dniMensaje()) { <p class="dni-estado aviso" role="alert"><svg lucideTriangleAlert [size]="16"></svg> {{ dniMensaje() }}</p> }
+        <label class="im-field"><span>Nombre completo <span class="im-required" aria-hidden="true">*</span></span>
+          <input class="im-input" id="nombreCompleto" name="nombreCompleto" required maxlength="180" autocomplete="name" [(ngModel)]="form.nombreCompleto" (blur)="tocar('nombreCompleto')" placeholder="Nombres y apellidos" [attr.aria-invalid]="!!err('nombreCompleto')" />
+          @if (err('nombreCompleto'); as e) { <small class="im-field-error">{{ e }}</small> }</label>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend><span class="step">2</span> Contacto</legend>
+        <div class="grid">
+          <label class="im-field"><span><svg lucidePhone [size]="14"></svg> Teléfono <span class="im-required" aria-hidden="true">*</span></span>
+            <div class="celular" [class.invalido]="!!err('telefono')">
+              <span class="celular-prefijo" aria-hidden="true">+51</span>
+              <input class="im-input" id="telefonoNuevo" name="telefono" [ngModel]="form.telefono" (input)="form.telefono = formatearCelular(telefonoNuevo)" (blur)="tocar('telefono')"
+                     #telefonoNuevo inputmode="numeric" placeholder="987 654 321" autocomplete="tel-national" required
+                     aria-label="Celular, 9 dígitos después del +51" [attr.aria-invalid]="!!err('telefono')" />
+            </div>
+            @if (err('telefono'); as e) { <small class="im-field-error">{{ e }}</small> }
+            @else { <small class="im-field-hint">Ingrese 9 dígitos.</small> }</label>
+          <label class="im-field"><span><svg lucideMail [size]="14"></svg> Correo electrónico</span>
+            <input class="im-input" id="correoNuevo" name="correo" type="email" [(ngModel)]="form.correo" (blur)="alSalirDelCorreo()" maxlength="160" placeholder="nombre@correo.com (opcional)" autocomplete="off" [attr.aria-invalid]="!!err('correo')" />
+            @if (err('correo'); as e) { <small class="im-field-error">{{ e }}</small> }
+            @else { <small class="im-field-hint">Opcional.</small> }</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend><span class="step">3</span> Acceso al sistema</legend>
+        <div class="grid">
+          <label class="im-field"><span>Nombre de usuario <span class="im-required" aria-hidden="true">*</span></span>
+            <input class="im-input" id="nombreUsuario" name="nombreUsuario" required minlength="3" maxlength="80" autocomplete="off" [(ngModel)]="form.nombreUsuario"
+                   (ngModelChange)="alEscribirUsuario($event)" (blur)="tocar('nombreUsuario')" placeholder="Ej. jperez"
+                   [class.disponible]="usuarioDisponible()" aria-describedby="usuarioAyuda" [attr.aria-invalid]="!!err('nombreUsuario')" />
+            @if (err('nombreUsuario'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }
+            @else if (verificandoUsuario()) { <small id="usuarioAyuda" class="im-field-hint" role="status">Verificando si está disponible…</small> }
+            @else if (usuarioDisponible()) { <small id="usuarioAyuda" class="im-field-hint usuario-libre" role="status"><svg lucideCircleCheck [size]="13"></svg> Usuario disponible.</small> }
+            @else { <small id="usuarioAyuda" class="im-field-hint">Se sugiere con el nombre de RENIEC; puedes cambiarlo.</small> }</label>
+          <label class="im-field"><span>Rol <span class="im-required" aria-hidden="true">*</span></span>
+            <select class="im-input" id="rol" name="rol" [(ngModel)]="form.rolCodigo" (ngModelChange)="alCambiarRol()">
+              @for (rol of rolesAsignables(); track rol.codigo) { <option [value]="rol.codigo">{{ rol.nombre }}</option> }
+            </select>
+            <small class="im-field-hint">Define qué puede hacer en el sistema.</small></label>
+        </div>
+        <div class="im-field" role="radiogroup" aria-labelledby="sedesTitulo">
+          <span id="sedesTitulo"><svg lucideStore [size]="14"></svg> {{ rolConTienda(form.rolCodigo) ? 'Tienda donde trabaja' : 'Sede donde trabaja' }}@if (sedeObligatoria(form.rolCodigo)) { <span class="im-required" aria-hidden="true">*</span> }</span>
+          <div class="sede-options" id="sedesNuevo" [class.invalida]="!!err('sedes')">
+            @if (!sedeObligatoria(form.rolCodigo)) {
+              <label class="sede-option" [class.checked]="!form.sedes.length">
+                <input type="radio" name="sedeNueva" [checked]="!form.sedes.length" (change)="elegirSedeNueva(null)" />
+                <span class="sede-text"><strong>Todas las sedes</strong><small>Sin sede fija</small></span>
+              </label>
+            }
+            @for (sede of sedesPara(form.rolCodigo); track sede.id) {
+              <label class="sede-option" [class.checked]="form.sedes.includes(sede.id)">
+                <input type="radio" name="sedeNueva" [checked]="form.sedes.includes(sede.id)" (change)="elegirSedeNueva(sede.id)" />
+                <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
+              </label>
+            } @empty { <span class="im-muted">No hay sedes activas de este tipo. Regístralas en Ubicaciones.</span> }
+          </div>
+          @if (err('sedes'); as e) { <small class="im-field-error">{{ e }}</small> }
+          <small class="im-field-hint">{{ alcanceGlobal(form.rolCodigo) ? 'Este rol consulta todas las sedes; la sede es opcional.' : 'Cada trabajador trabaja en una sola sede; verá la información de esa sede.' }}</small>
+        </div>
+        <label class="im-field"><span><svg lucideKeyRound [size]="14"></svg> Contraseña inicial <span class="im-required" aria-hidden="true">*</span></span>
+          <div class="password-row">
+            <div class="password-field">
+              <input class="im-input" id="clave" name="clave" [type]="verClave() ? 'text' : 'password'" required minlength="12" maxlength="100" autocomplete="new-password" [(ngModel)]="form.clave" [attr.aria-invalid]="!!err('clave')" />
+              <button type="button" class="password-toggle" (click)="verClave.set(!verClave())" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
+                @if (verClave()) { <svg lucideEyeOff [size]="18"></svg> } @else { <svg lucideEye [size]="18"></svg> }</button>
+            </div>
+            <button type="button" class="im-btn im-btn--secondary" (click)="generarClaveNueva()"><svg lucideWandSparkles [size]="15"></svg> Generar</button>
+            @if (form.clave) { <button type="button" class="im-btn im-btn--ghost" (click)="copiarClave(form.clave)" [attr.aria-label]="'Copiar contraseña'"><svg lucideCopy [size]="15"></svg> {{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button> }
+          </div>
+          @if (err('clave'); as e) { <small class="im-field-error">{{ e }}</small> }
+          @if (form.clave) {
+            <ul class="reglas-temporal" aria-label="Reglas de la contraseña">@for (regla of reglasDe(form.clave, [form.nombreUsuario, form.nombreCompleto]); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCircleCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{ regla.texto }}</li> }</ul>
+          }
+          <small class="im-field-hint">{{ form.rolCodigo === 'VITRINA' ? 'Cuenta compartida de la tienda: la contraseña queda vigente hasta que Administración la cambie.' : 'Entrégasela al trabajador: el sistema le pedirá crear una propia al ingresar.' }}</small></label>
+      </fieldset>
+      @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
+    </form>
+    <div modalFooter class="footer">
+      @if (confirmandoSalida()) {
+        <p class="salida-aviso" role="alertdialog" aria-labelledby="salidaTexto"><svg lucideTriangleAlert [size]="16"></svg>
+          <span id="salidaTexto">¿Descartar los datos escritos? No se guardará el trabajador.</span></p>
+        <button type="button" class="im-btn im-btn--secondary" (click)="seguirEditando()">Seguir editando</button>
+        <button type="button" class="im-btn im-btn--danger" (click)="descartarNuevo()">Descartar</button>
+      } @else {
+        <button type="button" class="im-btn im-btn--secondary" (click)="cerrarNuevo()" [disabled]="busy()">Cancelar</button>
+        <button type="submit" form="form-trabajador" class="im-btn im-btn--primary" [disabled]="busy()"><svg lucideUserPlus [size]="16"></svg> {{ busy() ? 'Guardando…' : 'Guardar trabajador' }}</button>
+      }
+    </div>
+  </app-modal>
+}
+
+<!-- Ficha del trabajador -->
+@if (seleccionId() !== null) {
+  <app-modal size="lg" [icon]="iconoFicha" eyebrow="Ficha del trabajador" [title]="detalle()?.nombreCompleto || 'Trabajador'" headingId="detalleTitulo"
+             [subtitle]="detalle() ? '@' + detalle()!.nombreUsuario + ' · ' + nombreRol(detalle()!.rolCodigo) : ''"
+             closeLabel="Cerrar ficha" (closed)="cerrarDetalle()">
+    @if (detalle(); as cuenta) {
+      <span modalBadge class="im-badge" [class.im-badge--success]="cuenta.estado === 'ACTIVO'" [class.im-badge--neutral]="cuenta.estado !== 'ACTIVO'">{{ cuenta.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</span>
+    }
+    @if (detalleCargando()) { <p class="loading" role="status">Cargando detalle de la cuenta…</p> }
+    @if (errorDetalle()) { <p class="im-message im-message--error" role="alert">{{ errorDetalle() }}</p> }
+    @if (detalle(); as cuenta) {
+      <nav class="im-tabs ficha-tabs" aria-label="Secciones de la ficha">
+        <button type="button" class="im-tab" [class.active]="pestana() === 'datos'" [attr.aria-current]="pestana() === 'datos' ? 'page' : null" (click)="pestana.set('datos')"><svg lucideIdCard [size]="16"></svg> Datos</button>
+        <button type="button" class="im-tab" [class.active]="pestana() === 'accesos'" [attr.aria-current]="pestana() === 'accesos' ? 'page' : null" (click)="pestana.set('accesos')"><svg lucideShieldCheck [size]="16"></svg> Accesos <span class="im-tab-count neutral">{{ cuenta.permisosEfectivos.length }}</span></button>
+        <button type="button" class="im-tab" [class.active]="pestana() === 'seguridad'" [attr.aria-current]="pestana() === 'seguridad' ? 'page' : null" (click)="pestana.set('seguridad')"><svg lucideLockKeyhole [size]="16"></svg> Cuenta y estado</button>
+      </nav>
+
+      @if (pestana() === 'datos') {
+        @if (!editandoDatos()) {
+          <dl class="facts">
+            <div><dt><svg lucideIdCard [size]="14"></svg> {{ nombreTipo(datos()?.tipoDocumento) }}</dt><dd>{{ datos()?.documento || 'Sin registrar' }}</dd></div>
+            <div><dt><svg lucidePhone [size]="14"></svg> Teléfono</dt><dd>@if (datos()?.telefono; as tel) { +51 {{ tel }} } @else { Sin registrar }</dd></div>
+            <div><dt><svg lucideMail [size]="14"></svg> Correo</dt><dd>{{ datos()?.correo || 'Sin registrar' }}</dd></div>
+            <div><dt><svg lucideUserRound [size]="14"></svg> Usuario</dt><dd>&#64;{{ cuenta.nombreUsuario }}</dd></div>
+            <div><dt><svg lucideShieldCheck [size]="14"></svg> Rol</dt><dd>{{ cuenta.rolNombre || nombreRol(cuenta.rolCodigo) }}</dd></div>
+            <div><dt><svg lucideStore [size]="14"></svg> Sede</dt><dd>
+              @for (sede of sedesTrabajador(); track sede.id) { <span class="sede-chip" [class.main]="sede.principal">{{ sede.nombre }}</span> }
+              @empty { {{ alcanceGlobal(cuenta.rolCodigo) ? 'Todas las sedes' : 'Sin asignar' }} }
+              @if (sedesTrabajador().length > 1) { <small class="im-field-error">Tiene varias sedes; deja solo una.</small> }</dd></div>
+            <div class="wide"><dt><svg lucideHistory [size]="14"></svg> Registro</dt><dd>Creada el {{ cuenta.creadoEn | date:'dd/MM/yyyy HH:mm' }}{{ datos()?.creadoPor ? ' por @' + datos()!.creadoPor : '' }}</dd></div>
+          </dl>
+          @if (auth.can('USUARIOS_CREAR')) {
+            <button type="button" class="im-btn im-btn--secondary edit-worker" (click)="abrirEdicion(cuenta.id)" [disabled]="guardandoDatos()"><svg lucidePencil [size]="15"></svg> Editar datos</button>
+          }
+        } @else {
+          <form class="worker-edit" (ngSubmit)="guardarDatos(cuenta.id)" novalidate>
+            <h3>Datos del trabajador y acceso</h3>
+            <p class="im-field-hint obligatorios">Los campos con <span class="im-required">*</span> son obligatorios.</p>
+            <label class="im-field"><span>Nombre completo <span class="im-required" aria-hidden="true">*</span></span>
+              <input class="im-input" id="editarNombre" name="editarNombre" [(ngModel)]="datosForm.nombreCompleto" (ngModelChange)="quitarErrorDato('nombreCompleto')"
+                     required maxlength="180" [attr.aria-invalid]="!!errDato('nombreCompleto')" />
+              @if (errDato('nombreCompleto'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }</label>
+            <div class="grid">
+              <label class="im-field"><span>Tipo de documento</span>
+                <select class="im-input" name="editarTipo" [(ngModel)]="datosForm.tipoDocumento" (ngModelChange)="quitarErrorDato('documento')">
+                  @for (t of tiposDocumento; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
+                </select></label>
+              <label class="im-field"><span>Número de documento</span>
+                <input class="im-input" id="editarDocumento" name="editarDocumento" [(ngModel)]="datosForm.documento" (ngModelChange)="quitarErrorDato('documento')"
+                       [attr.maxlength]="datosForm.tipoDocumento === 'DNI' ? 8 : 20" [attr.inputmode]="datosForm.tipoDocumento === 'DNI' ? 'numeric' : null"
+                       [attr.aria-invalid]="!!errDato('documento')" />
+                @if (errDato('documento'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }</label>
+              <label class="im-field"><span>Teléfono <span class="im-required" aria-hidden="true">*</span></span>
+                <div class="celular" [class.invalido]="!!errDato('telefono')"><span class="celular-prefijo" aria-hidden="true">+51</span>
+                  <input class="im-input" id="editarTelefono" name="editarTelefono" [ngModel]="datosForm.telefono"
+                         (input)="datosForm.telefono = formatearCelular(editarTelefono); quitarErrorDato('telefono')"
+                         #editarTelefono required inputmode="numeric" placeholder="987 654 321" aria-label="Celular, 9 dígitos después del +51"
+                         [attr.aria-invalid]="!!errDato('telefono')" /></div>
+                @if (errDato('telefono'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }
+                @else { <small class="im-field-hint">Ingrese 9 dígitos.</small> }</label>
+              <label class="im-field"><span>Correo electrónico</span>
+                <input class="im-input" id="editarCorreo" name="editarCorreo" type="email" [(ngModel)]="datosForm.correo" (ngModelChange)="quitarErrorDato('correo')"
+                       (blur)="datosForm.correo = datosForm.correo.trim().toLowerCase()" maxlength="160" placeholder="nombre@correo.com (opcional)" [attr.aria-invalid]="!!errDato('correo')" />
+                @if (errDato('correo'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }
+                @else { <small class="im-field-hint">Opcional.</small> }</label>
+            </div>
+            <label class="im-field"><span>Usuario <span class="im-required" aria-hidden="true">*</span></span>
+              <input class="im-input" id="editarUsuario" name="editarUsuario" [(ngModel)]="datosForm.nombreUsuario" (ngModelChange)="quitarErrorDato('nombreUsuario')"
+                     required minlength="3" maxlength="80" [attr.aria-invalid]="!!errDato('nombreUsuario')" />
+              @if (errDato('nombreUsuario'); as e) { <small class="im-field-error" role="alert">{{ e }}</small> }
+              @else { <small class="im-field-hint">Si cambias el usuario, sus sesiones abiertas se cerrarán.</small> }</label>
+            <div class="form-actions">
+              @if (confirmandoCancelar()) {
+                <p class="salida-aviso" role="alertdialog" aria-labelledby="cancelarTexto"><svg lucideTriangleAlert [size]="16"></svg>
+                  <span id="cancelarTexto">¿Descartar los cambios? No se guardarán.</span></p>
+                <button type="button" class="im-btn im-btn--secondary" (click)="confirmandoCancelar.set(false)">Seguir editando</button>
+                <button type="button" class="im-btn im-btn--danger" (click)="descartarEdicion()">Descartar</button>
+              } @else {
+                <button type="button" class="im-btn im-btn--secondary" (click)="cancelarEdicion()" [disabled]="guardandoDatos()">Cancelar</button>
+                <button type="submit" class="im-btn im-btn--primary" [disabled]="guardandoDatos()">{{ guardandoDatos() ? 'Guardando…' : 'Guardar cambios' }}</button>
+              }
+            </div>
+          </form>
+        }
+        @if (auth.can('USUARIOS_CREAR') && cuenta.estado === 'ACTIVO' && !editandoDatos()) {
+          @if (!editandoSedes()) {
+            <button type="button" class="im-btn im-btn--secondary edit-worker" (click)="abrirSedes()"><svg lucideStore [size]="15"></svg> Cambiar sede</button>
+          } @else {
+            <div class="worker-edit" role="radiogroup" aria-label="Sede donde trabaja">
+              <h3>Sede donde trabaja</h3>
+              <div class="sede-options">
+                @if (!sedeObligatoria(cuenta.rolCodigo)) {
+                  <label class="sede-option" [class.checked]="!sedesForm.sedes.length">
+                    <input type="radio" name="sedeFicha" [checked]="!sedesForm.sedes.length" (change)="elegirSedeFicha(null)" />
+                    <span class="sede-text"><strong>Todas las sedes</strong><small>Sin sede fija</small></span>
+                  </label>
+                }
+                @for (sede of sedesPara(cuenta.rolCodigo); track sede.id) {
+                  <label class="sede-option" [class.checked]="sedesForm.sedes.includes(sede.id)">
+                    <input type="radio" name="sedeFicha" [checked]="sedesForm.sedes.includes(sede.id)" (change)="elegirSedeFicha(sede.id)" />
+                    <span class="sede-text"><strong>{{ sede.nombre }}</strong><small>{{ nombreTipoSede(sede.tipo) }}</small></span>
+                  </label>
+                }
+              </div>
+              <div class="form-actions">
+                <button type="button" class="im-btn im-btn--secondary" (click)="editandoSedes.set(false)" [disabled]="guardandoSedes()">Cancelar</button>
+                <button type="button" class="im-btn im-btn--primary" (click)="guardarSedes(cuenta.id)" [disabled]="guardandoSedes() || (sedeObligatoria(cuenta.rolCodigo) && !sedesForm.sedes.length)">{{ guardandoSedes() ? 'Guardando…' : 'Guardar sede' }}</button>
+              </div>
+            </div>
+          }
+        }
+      }
+
+      @if (pestana() === 'accesos') {
+        @if (cuenta.estado !== 'ACTIVO') { <p class="im-callout im-callout--info">La cuenta está inactiva: no puede ingresar ni usar estos permisos hasta que se reactive.</p> }
+        <h3 class="section-title">Lo que puede hacer en el sistema</h3>
+        <ul class="permission-grid">
+          @for (permiso of cuenta.permisosEfectivos; track permiso) { <li><svg lucideCircleCheck [size]="15"></svg><span>{{ nombrePermiso(permiso) }}<small>{{ permiso }}</small></span></li> }
+          @empty { <li class="muted">Sin permisos vigentes</li> }
+        </ul>
+        @if (cuenta.excepciones.length) {
+          <h3 class="section-title">Excepciones de esta cuenta</h3>
+          <ul class="permission-grid">
+            @for (ex of cuenta.excepciones; track ex.codigo) { <li [class.denied]="ex.excepcion === 'DENEGAR'"><span>{{ ex.excepcion === 'DENEGAR' ? 'Denegado' : 'Permitido' }}: {{ ex.codigo }}<small>{{ nombrePermiso(ex.codigo) }}</small></span></li> }
+          </ul>
+        }
+        @if (auth.can('PERMISOS_ASIGNAR')) { <a class="im-btn im-btn--ghost im-btn--sm" routerLink="/app/permisos">Administrar permisos por rol <svg lucideArrowRight [size]="15"></svg></a> }
+      }
+
+      @if (pestana() === 'seguridad') {
+        @if (datos()?.debeCambiarClave) {
+          @if (claveVencida(datos()?.claveTemporalVence)) {
+            <p class="im-callout im-callout--danger"><svg lucideKeyRound [size]="16"></svg> La contraseña entregada venció el {{ datos()?.claveTemporalVence | date:'dd/MM/yyyy HH:mm' }} sin que la reemplace. Asígnale una nueva para que pueda ingresar.</p>
+          } @else {
+            <p class="im-callout im-callout--info"><svg lucideKeyRound [size]="16"></svg> Aún no reemplaza la contraseña que se le entregó.@if (datos()?.claveTemporalVence) { Vence el {{ datos()?.claveTemporalVence | date:'dd/MM/yyyy HH:mm' }}. }</p>
+          }
+        }
+        @if (cuenta.ultimoCambioEstado; as ultimo) {
+          <p class="last-change">Último cambio: {{ ultimo.estadoNuevo === 'ACTIVO' ? 'reactivada' : 'desactivada' }} por {{ ultimo.actor }} el {{ ultimo.fecha | date:'dd/MM/yyyy HH:mm' }}: {{ ultimo.motivo }}</p>
+        }
+        @if (auth.can('USUARIOS_CREAR') && !esPropia() && cuenta.estado === 'ACTIVO') {
+          <section class="reset-card" aria-labelledby="resetTitulo">
+            <header class="reset-head">
+              <span class="reset-badge" aria-hidden="true"><svg lucideKeyRound [size]="18"></svg></span>
+              <div>
+                <h3 id="resetTitulo">Restablecer contraseña</h3>
+                <p>Asigna una contraseña temporal a <strong>{{ cuenta.nombreCompleto }}</strong> (&#64;{{ cuenta.nombreUsuario }}).</p>
+              </div>
+            </header>
+            <ol class="reset-steps">
+              <li><span>1</span>Sus sesiones abiertas se cerrarán y la contraseña actual dejará de funcionar.</li>
+              <li><span>2</span>{{ esCompartida(cuenta.rolCodigo) ? 'Ingresa la nueva contraseña en el equipo de la tienda o entrégala a su encargado.' : 'Entrégale la contraseña en persona o por un medio privado.' }}</li>
+              <li><span>3</span>{{ esCompartida(cuenta.rolCodigo) ? 'Es una cuenta compartida: la contraseña queda vigente hasta que Administración la cambie.' : 'Al ingresar, deberá crear una contraseña propia. La temporal vence en 72 horas.' }}</li>
+            </ol>
+            <div class="reset-label">
+              <label for="claveTemporal">Contraseña temporal</label>
+              <button type="button" class="reset-link" (click)="generarClaveTemporal()" [disabled]="restableciendo()"><svg lucideWandSparkles [size]="15"></svg> Generar segura</button>
+            </div>
+            <div class="reset-field" [class.reset-field--error]="!!errorClave()">
+              <input id="claveTemporal" name="claveTemporal" [type]="verTemporal() ? 'text' : 'password'" maxlength="100" autocomplete="new-password" spellcheck="false" autocapitalize="off"
+                     aria-describedby="reglasTemporal" [(ngModel)]="claveTemporal" (ngModelChange)="alEscribirTemporal()" />
+              <button type="button" class="reset-icon" (click)="verTemporal.set(!verTemporal())" [attr.aria-label]="verTemporal() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verTemporal()" [title]="verTemporal() ? 'Ocultar' : 'Mostrar'">
+                @if (verTemporal()) { <svg lucideEyeOff [size]="18"></svg> } @else { <svg lucideEye [size]="18"></svg> }</button>
+              <button type="button" class="reset-icon" (click)="copiarClave(claveTemporal)" [disabled]="!claveTemporal" [attr.aria-label]="claveCopiada() ? 'Contraseña copiada' : 'Copiar contraseña'" [title]="claveCopiada() ? 'Copiada' : 'Copiar'">
+                @if (claveCopiada()) { <svg lucideCircleCheck [size]="18"></svg> } @else { <svg lucideCopy [size]="18"></svg> }</button>
+            </div>
+            <div class="reset-meter" aria-hidden="true">@for (regla of reglasTemporal(); track regla.clave) { <i [class.on]="regla.ok"></i> }</div>
+            <ul class="reglas-temporal" id="reglasTemporal" aria-label="Reglas de la contraseña">
+              @for (regla of reglasTemporal(); track regla.clave) { <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCircleCheck [size]="14"></svg> } @else { <svg lucideCircle [size]="14"></svg> }{{ regla.texto }}</li> }
+            </ul>
+            @if (confirmandoClave()) { <p class="reset-alert" role="status"><svg lucideTriangleAlert [size]="16"></svg><span>¿Confirmas restablecer la contraseña de <strong>&#64;{{ cuenta.nombreUsuario }}</strong>? Su contraseña actual dejará de funcionar de inmediato.</span></p> }
+            @if (errorClave()) { <p class="reset-alert reset-alert--error" role="alert"><svg lucideTriangleAlert [size]="16"></svg><span>{{ errorClave() }}</span></p> }
+            @if (mensajeClave()) { <p class="im-message im-message--success" role="status">{{ mensajeClave() }}</p> }
+            <footer class="reset-actions">
+              @if (confirmandoClave()) { <button type="button" class="im-btn im-btn--secondary" (click)="confirmandoClave.set(false)" [disabled]="restableciendo()">Cancelar</button> }
+              <button type="button" class="im-btn" [class.im-btn--primary]="!confirmandoClave()" [class.im-btn--danger]="confirmandoClave()" (click)="restablecerClave()" [disabled]="restableciendo() || !claveTemporal">
+                {{ restableciendo() ? 'Guardando…' : confirmandoClave() ? 'Sí, restablecer' : 'Restablecer contraseña' }}</button>
+            </footer>
+          </section>
+        }
+        <section class="clave-historial" aria-labelledby="historialClaveTitulo">
+          <h3 id="historialClaveTitulo"><svg lucideHistory [size]="16"></svg> Historial de contraseña</h3>
+          @if (historialClave().length) {
+            <ol>
+              @for (evento of historialClave(); track $index) {
+                <li><strong>{{ origenClave(evento.origen) }}</strong>
+                  <span>{{ evento.fecha | date:'dd/MM/yyyy HH:mm' }}@if (evento.actor && evento.origen === 'ADMINISTRACION') { · por &#64;{{ evento.actor }} }</span></li>
+              }
+            </ol>
+          } @else {
+            <p class="im-field-hint">Sin cambios de contraseña registrados desde que se creó la cuenta.</p>
+          }
+        </section>
+        @if (puedeCambiarEstado()) {
+          <form class="action-box state-form" [class.danger-box]="cuenta.estado === 'ACTIVO'" (ngSubmit)="confirmando() ? cambiarEstado() : pedirConfirmacion()">
+            <h3>@if (cuenta.estado === 'ACTIVO') { <svg lucideUserX [size]="17"></svg> Desactivar cuenta } @else { <svg lucideUserCheck [size]="17"></svg> Reactivar cuenta }</h3>
+            <p class="im-field-hint">{{ cuenta.estado === 'ACTIVO' ? 'La persona no podrá ingresar y sus sesiones abiertas se cerrarán. Sus registros y su historial se conservan.' : 'La persona podrá ingresar de nuevo con su rol y permisos vigentes.' }}</p>
+            <label class="im-field"><span>Motivo</span>
+              <textarea class="im-input" id="motivoEstado" name="motivoEstado" required maxlength="500" rows="2" [(ngModel)]="motivo" (ngModelChange)="confirmando.set(false)" placeholder="Ej. Dejó la empresa"></textarea></label>
+            @if (errorEstado()) { <p class="im-message im-message--error" role="alert">{{ errorEstado() }}</p> }
+            @if (confirmando()) { <p class="im-message im-message--warning" role="status">¿Confirmas {{ cuenta.estado === 'ACTIVO' ? 'desactivar' : 'reactivar' }} la cuenta {{ cuenta.nombreUsuario }}?</p> }
+            <div class="form-actions">
+              @if (confirmando()) { <button type="button" class="im-btn im-btn--secondary" (click)="confirmando.set(false)" [disabled]="cambiando()">Cancelar</button> }
+              <button type="submit" class="im-btn" [class.im-btn--danger]="cuenta.estado === 'ACTIVO'" [class.im-btn--primary]="cuenta.estado !== 'ACTIVO'" [disabled]="cambiando() || !motivo.trim()">{{ cambiando() ? 'Guardando…' : confirmando() ? 'Sí, confirmar' : (cuenta.estado === 'ACTIVO' ? 'Desactivar' : 'Reactivar') }}</button>
+            </div>
+          </form>
+        }
+        @if (mensajeEstado()) { <p class="im-message im-message--success" role="status">{{ mensajeEstado() }}</p> }
+        <h3 class="section-title"><svg lucideHistory [size]="16"></svg> Historial de estado</h3>
+        <ol class="state-history">
+          @for (evento of historial(); track $index) {
+            <li [class.off]="evento.estadoNuevo !== 'ACTIVO'"><strong>{{ evento.estadoNuevo === 'ACTIVO' ? 'Reactivada' : 'Desactivada' }}</strong><span>{{ evento.fecha | date:'dd/MM/yyyy HH:mm' }} · {{ evento.actor }}</span><p>{{ evento.motivo }}</p></li>
+          } @empty { <li class="muted">Sin cambios de estado registrados.</li> }
+        </ol>
+      }
+    }
+  </app-modal>
+}
+
+<!-- Solicitudes de recuperación de acceso -->
+@if (bandejaAbierta()) {
+  <app-modal size="md" [icon]="iconoBandeja" eyebrow="Seguridad" title="Solicitudes de acceso"
+             subtitle="Trabajadores que olvidaron su contraseña. Vencen a las 24 horas." closeLabel="Cerrar" (closed)="cerrarBandeja()">
+    @if (errorBandeja()) { <p class="im-message im-message--error" role="alert">{{ errorBandeja() }}</p> }
+    @if (aprobado(); as a) {
+      <div class="acceso-resultado" role="status">
+        <p><strong>Solicitud de {{ a.nombre }} aprobada.</strong> Entrégale esta contraseña temporal en persona; al ingresar deberá cambiarla.</p>
+        <div class="password-row">
+          <input class="im-input im-mono" [value]="a.resultado.claveTemporal" readonly aria-label="Contraseña temporal" />
+          <button type="button" class="im-btn im-btn--secondary" (click)="copiarClave(a.resultado.claveTemporal)"><svg lucideCopy [size]="15"></svg> {{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button>
+        </div>
+        <small class="im-field-hint">Solo se muestra esta vez. Vence a las 72 horas si no la cambia.</small>
+      </div>
+    }
+    @for (s of solicitudesAcceso(); track s.id) {
+      <div class="acceso-fila">
+        <span class="im-cell-icon initials" aria-hidden="true">{{ iniciales(s.nombreCompleto) }}</span>
+        <span class="acceso-datos"><strong>{{ s.nombreCompleto }}</strong>
+          <small>&#64;{{ s.nombreUsuario }} · {{ nombreRol(s.rolCodigo) }} · {{ s.solicitadaEn | date:'dd/MM HH:mm' }}</small></span>
+        <span class="acceso-botones">
+          <button type="button" class="im-btn im-btn--ghost im-btn--sm" (click)="rechazarSolicitud(s)" [disabled]="atendiendo() !== null">Rechazar</button>
+          <button type="button" class="im-btn im-btn--primary im-btn--sm" (click)="aprobarSolicitud(s)" [disabled]="atendiendo() !== null">{{ atendiendo() === s.id ? 'Aprobando…' : 'Aprobar' }}</button>
+        </span>
+      </div>
+    } @empty {
+      @if (!aprobado()) { <p class="im-muted">No hay solicitudes pendientes.</p> }
+    }
+  </app-modal>
+}

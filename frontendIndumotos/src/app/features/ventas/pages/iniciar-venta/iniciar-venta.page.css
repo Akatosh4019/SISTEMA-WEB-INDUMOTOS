@@ -1,0 +1,92 @@
+/* Registro de ventas. Solo tokens de src/tokens.css. */
+
+.venta-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--im-space-5); }
+.venta-heading .button { flex-shrink: 0; }
+
+/* ---------- Formulario ---------- */
+form { margin-top: 22px; }
+fieldset { min-width: 0; margin: 0 0 28px; padding: 0; border: 0; }
+legend {
+  box-sizing: border-box; width: 100%; margin-bottom: 18px; padding: 0 0 var(--im-space-3);
+  border-bottom: 1px solid var(--im-border); color: var(--im-ink); font-size: var(--im-text); font-weight: 750;
+}
+legend small { margin-left: var(--im-space-2); font-size: var(--im-text-xs); font-weight: 400; }
+.venta-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.venta-grid label { display: flex; flex-direction: column; gap: 7px; min-width: 0; font-size: 13px; font-weight: 650; }
+.venta-grid label > small { font-size: var(--im-text-xs); font-weight: 400; }
+.venta-grid label:has(.required) { position: relative; }
+.venta-grid label > .required { position: absolute; right: 0; top: 0; }
+.venta-grid input, .venta-grid select { height: 46px; }
+.venta-grid textarea { min-height: 100px; }
+.required { color: var(--im-danger); font-weight: 700; }
+.span-2 { grid-column: span 2; }
+.readonly { background: var(--im-navy-50); color: var(--im-text-muted); }
+.situacion { display: flex; flex-wrap: wrap; gap: var(--im-space-3) var(--im-space-6); padding-top: var(--im-space-4); color: var(--im-text-muted); font-size: 13px; }
+.mono { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.notice p { margin-bottom: 0; }
+.check { font-weight: 600; line-height: 1.5; }
+.check input { min-height: 20px; flex-shrink: 0; }
+
+/* ---------- Lista de registros ---------- */
+.filtros-lista { display: grid; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; gap: 14px; }
+.ventas-tabla { margin-top: var(--im-space-4); max-height: 600px; border: 1px solid var(--im-border); border-radius: var(--im-radius-sm); }
+.ventas-tabla:focus-visible { outline: 2px solid var(--im-navy-700); outline-offset: 3px; }
+.ventas-tabla table { min-width: 2400px; }
+.ventas-tabla th { position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.ventas-tabla td { vertical-align: top; min-width: 110px; }
+.ventas-tabla td:nth-child(2) { min-width: 210px; }
+.ventas-tabla .nota { min-width: 180px; max-width: 240px; white-space: normal; overflow-wrap: anywhere; }
+
+/* ---------- Comprobantes adjuntos ---------- */
+.adjuntos-section legend { display: flex; align-items: center; gap: var(--im-space-3); }
+.adjuntos-section legend small { padding: 4px 10px; border-radius: var(--im-radius-pill); background: var(--im-surface); color: var(--im-text-muted); }
+.adjuntos-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--im-space-4); margin-bottom: 18px; }
+.adjuntos-intro h3 { margin: 0 0 7px; font-size: var(--im-text); }
+.adjuntos-intro p { margin: 0; max-width: 650px; }
+.adjuntos-count { white-space: nowrap; padding: 6px var(--im-space-3); border: 1px solid var(--im-border); border-radius: var(--im-radius-pill); color: var(--im-text-muted); font-size: var(--im-text-xs); }
+.upload-zone {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px var(--im-space-4); text-align: center;
+  border: 2px dashed var(--im-border-strong); border-radius: var(--im-radius-lg); background: var(--im-surface-soft);
+  transition: background .15s, border-color .15s;
+}
+.upload-zone.dragging { border-color: var(--im-info); background: var(--im-info-bg); }
+.upload-zone.full { border-style: solid; }
+.upload-zone p { margin: 0 0 4px; color: var(--im-text-muted); font-size: var(--im-text-xs); }
+.upload-symbol { display: grid; place-items: center; width: 46px; height: 46px; border-radius: var(--im-radius-md); background: var(--im-info-bg); color: var(--im-info); font-size: 30px; }
+.adjuntos-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--im-space-4); margin-top: var(--im-space-5); }
+.adjunto-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-surface-soft); }
+.adjunto-preview {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 150px; padding: var(--im-space-3);
+  border: 0; border-radius: 0; background: var(--im-card); cursor: pointer;
+}
+.adjunto-preview img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; }
+.pdf-icon { display: grid; place-items: center; width: 60px; height: 78px; border: 1px solid var(--im-border); border-radius: var(--im-radius-sm); color: var(--im-info); font-size: 15px; font-weight: 750; }
+.adjunto-info { display: grid; gap: 6px; padding: 13px; }
+.adjunto-info strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--im-text-xs); }
+.adjunto-info small { font-size: 11px; color: var(--im-text-muted); }
+.quitar-adjunto {
+  position: absolute; right: var(--im-space-2); top: var(--im-space-2); display: grid; place-items: center;
+  width: 30px; height: 30px; min-height: 30px; padding: 0; border: 1px solid var(--im-border); border-radius: 50%;
+  background: var(--im-fill-deep); color: var(--im-on-fill); box-shadow: var(--im-shadow-sm);
+}
+.quitar-adjunto:hover { background: var(--im-fill-danger); }
+.adjunto-preview:focus-visible, .quitar-adjunto:focus-visible { outline: 2px solid var(--im-navy-700); outline-offset: -3px; }
+
+@media (max-width: 1050px) {
+  .venta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filtros-lista { grid-template-columns: 1fr 1fr; }
+  .adjuntos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .venta-heading { display: block; }
+  .venta-heading .button { margin-top: var(--im-space-3); }
+  .venta-grid, .filtros-lista { grid-template-columns: 1fr; }
+  .span-2 { grid-column: auto; }
+  .panel { padding: 18px; }
+  legend { font-size: 15px; }
+  .situacion { display: grid; gap: var(--im-space-2); }
+  .adjuntos-intro { flex-direction: column; gap: 10px; }
+  .adjunto-preview { height: 120px; }
+  .adjuntos-grid { gap: 10px; }
+  .upload-zone { padding: var(--im-space-5) var(--im-space-3); }
+}

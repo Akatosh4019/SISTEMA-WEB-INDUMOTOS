@@ -1,0 +1,303 @@
+<div class="pf-fondo" (click)="cerrarVentana()">
+  <section class="pf-ventana" [class.pf-ventana--clave]="modo() === 'clave'" role="dialog" aria-modal="true" aria-labelledby="pf-titulo" (click)="$event.stopPropagation()">
+    <div class="pf-franja" aria-hidden="true"></div>
+
+    @if (cargando()) {
+      <p class="pf-estado">Cargando tu perfil…</p>
+    } @else if (errorCarga()) {
+      <div class="pf-estado">
+        <p class="pf-error"><svg lucideCircleAlert [size]="16"></svg>{{ errorCarga() }}</p>
+        <div class="pf-acciones pf-acciones--centro">
+          <button type="button" class="pf-btn" (click)="cerrar.emit()">Cerrar</button>
+          <button type="button" class="pf-btn pf-btn--primario" (click)="cargar()">Reintentar</button>
+        </div>
+      </div>
+    } @else if (perfil(); as p) {
+      <header class="pf-cabecera">
+        <div class="pf-avatar" aria-hidden="true">{{ iniciales() }}</div>
+        <div class="pf-identidad">
+          <span class="pf-etiqueta">{{ obligatorio() ? 'Seguridad de la cuenta' : modo() === 'datos' ? 'Editar datos' : modo() === 'clave' ? 'Cambiar contraseña' : 'Mi perfil' }}</span>
+          <h2 id="pf-titulo">{{ p.nombreCompleto }}</h2>
+          <p class="pf-usuario">&#64;{{ p.nombreUsuario }}</p>
+          <div class="pf-insignias">
+            <span class="pf-insignia"><svg lucideShieldCheck [size]="13"></svg>{{ p.rolNombre }}</span>
+            @if (reglas().alcance; as a) {
+              <span class="pf-insignia" [class.pf-insignia--neutra]="!a.aviso" [class.pf-insignia--aviso]="!!a.aviso">{{ a.valor }}</span>
+            }
+          </div>
+        </div>
+        @if (!obligatorio()) {
+          <button type="button" class="pf-cerrar" aria-label="Cerrar" [disabled]="guardando()" (click)="cerrarVentana()"><svg lucideX [size]="18"></svg></button>
+        }
+      </header>
+
+      <div class="pf-cuerpo">
+        @if (aviso()) { <p class="pf-exito" role="status"><svg lucideCircleCheck [size]="16"></svg>{{ aviso() }}</p> }
+        @if (error()) { <p class="pf-error" role="alert"><svg lucideCircleAlert [size]="16"></svg>{{ error() }}</p> }
+
+        @switch (modo()) {
+          @case ('ver') {
+            @if (!reglas().compartida) {
+              <section class="pf-bloque" aria-labelledby="pf-b-personal">
+                <header class="pf-bloque-cab">
+                  <span class="pf-bloque-icono" aria-hidden="true"><svg lucideIdCard [size]="17"></svg></span>
+                  <div>
+                    <h3 id="pf-b-personal">Información personal</h3>
+                    <p>{{ reglas().editaTodo ? 'Puedes actualizarla con «Editar datos».'
+                      : 'Tú actualizas tu teléfono. El nombre, el DNI y el correo los corrige Administración.' }}</p>
+                  </div>
+                </header>
+                <dl class="pf-lista">
+                  <div class="pf-fila"><dt>Nombre completo</dt><dd>{{ p.nombreCompleto }}</dd></div>
+                  <div class="pf-fila"><dt>DNI</dt>
+                    <dd>@if (documento(); as d) { {{ d }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
+                  <div class="pf-fila"><dt>Teléfono</dt>
+                    <dd>@if (p.telefono) { +51 {{ p.telefono }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
+                  <div class="pf-fila"><dt>Correo</dt>
+                    <dd>@if (p.correo) { {{ p.correo }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
+                </dl>
+              </section>
+            }
+
+            <section class="pf-bloque" aria-labelledby="pf-b-cuenta">
+              <header class="pf-bloque-cab">
+                <span class="pf-bloque-icono" aria-hidden="true"><svg lucideUserRound [size]="17"></svg></span>
+                <div>
+                  <h3 id="pf-b-cuenta">Cuenta</h3>
+                  <p>{{ reglas().compartida ? 'Cuenta compartida de la tienda, sin datos personales.' : 'El usuario, el rol y el lugar de trabajo los asigna Administración.' }}</p>
+                </div>
+              </header>
+              <dl class="pf-lista">
+                <div class="pf-fila"><dt>Usuario</dt><dd>{{ p.nombreUsuario }}</dd></div>
+                <div class="pf-fila"><dt>Rol</dt><dd>{{ p.rolNombre }}</dd></div>
+                @if (reglas().alcance; as a) {
+                  <div class="pf-fila"><dt>{{ a.etiqueta }}</dt><dd [class.pf-vacio]="!!a.aviso">{{ a.valor }}</dd></div>
+                }
+              </dl>
+              @if (reglas().alcance?.aviso; as aviso) {
+                <p class="pf-alerta"><svg lucideTriangleAlert [size]="16"></svg>{{ aviso }}</p>
+              }
+            </section>
+
+            <section class="pf-bloque" aria-labelledby="pf-b-seguridad">
+              <header class="pf-bloque-cab">
+                <span class="pf-bloque-icono" aria-hidden="true"><svg lucideShieldCheck [size]="17"></svg></span>
+                <div>
+                  <h3 id="pf-b-seguridad">Seguridad</h3>
+                  <p>{{ reglas().compartida ? 'La contraseña de esta cuenta la gestiona Administración desde Trabajadores.' : 'Contraseña y sesiones abiertas de tu cuenta.' }}</p>
+                </div>
+              </header>
+              @if (!reglas().compartida) {
+                <div class="pf-accion">
+                  <div>
+                    <strong>Contraseña</strong>
+                    <span>{{ p.claveActualizadaEn ? 'Última actualización: ' + (p.claveActualizadaEn | date: 'dd/MM/yyyy') : 'Sin cambios registrados' }}</span>
+                  </div>
+                  <button type="button" class="pf-btn" (click)="cambiarClave()"><svg lucideKeyRound [size]="15"></svg>Cambiar contraseña</button>
+                </div>
+                <div class="pf-accion">
+                  <div>
+                    <strong>Sesiones en otros dispositivos</strong>
+                    <span>{{ confirmandoSesiones() ? 'Se cerrarán todas menos esta. ¿Continuar?' : 'Cierra tu cuenta en otros equipos; esta sesión seguirá abierta.' }}</span>
+                  </div>
+                  @if (confirmandoSesiones()) {
+                    <div class="pf-accion-botones">
+                      <button type="button" class="pf-btn" [disabled]="cerrandoSesiones()" (click)="confirmandoSesiones.set(false)">Cancelar</button>
+                      <button type="button" class="pf-btn pf-btn--peligro" [disabled]="cerrandoSesiones()" (click)="cerrarOtrasSesiones()">{{ cerrandoSesiones() ? 'Cerrando…' : 'Sí, cerrarlas' }}</button>
+                    </div>
+                  } @else {
+                    <button type="button" class="pf-btn" (click)="confirmandoSesiones.set(true)"><svg lucideLogOut [size]="15"></svg>Cerrar otras sesiones</button>
+                  }
+                </div>
+              }
+            </section>
+          }
+
+          @case ('datos') {
+            <form id="pf-form-datos" class="pf-formulario" (ngSubmit)="guardarDatos()" novalidate>
+              @if (reglas().editaTodo) {
+                <label for="pf-nombre">Nombre completo</label>
+                <div class="pf-campo" [class.pf-campo--error]="errores().nombreCompleto">
+                  <input id="pf-nombre" name="nombreCompleto" [(ngModel)]="form.nombreCompleto" (ngModelChange)="quitarError('nombreCompleto')" maxlength="180" autocomplete="name">
+                </div>
+                @if (errores().nombreCompleto; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
+
+                <div class="pf-doble">
+                  <div>
+                    <label for="pf-tipo-documento">Tipo de documento</label>
+                    <div class="pf-campo">
+                      <select id="pf-tipo-documento" name="tipoDocumento" [(ngModel)]="form.tipoDocumento" (ngModelChange)="quitarError('documento')">
+                        @for (tipo of tiposDocumento; track tipo.valor) { <option [ngValue]="tipo.valor">{{ tipo.texto }}</option> }
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="pf-documento">Número de documento</label>
+                    <div class="pf-campo" [class.pf-campo--error]="errores().documento">
+                      <input id="pf-documento" name="documento" [(ngModel)]="form.documento" (ngModelChange)="quitarError('documento')"
+                             [attr.maxlength]="form.tipoDocumento === 'DNI' ? 8 : 20" [attr.inputmode]="form.tipoDocumento === 'DNI' ? 'numeric' : null"
+                             [placeholder]="form.tipoDocumento === 'DNI' ? '8 dígitos' : 'Número del documento'">
+                    </div>
+                  </div>
+                </div>
+                @if (errores().documento; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
+              } @else {
+                <dl class="pf-lista pf-bloqueado">
+                  <div class="pf-fila"><dt>Nombre completo</dt><dd>{{ p.nombreCompleto }}</dd><span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
+                  <div class="pf-fila"><dt>DNI</dt>
+                    <dd>@if (documento(); as d) { {{ d }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd>
+                    <span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
+                  <div class="pf-fila"><dt>Correo</dt>
+                    <dd>@if (p.correo) { {{ p.correo }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd>
+                    <span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
+                </dl>
+              }
+
+              <label for="pf-telefono">Teléfono celular</label>
+              <div class="pf-campo" [class.pf-campo--error]="errores().telefono">
+                <span class="pf-prefijo">+51</span>
+                <input id="pf-telefono" name="telefono" type="tel" inputmode="numeric" [ngModel]="form.telefono" (input)="form.telefono = formatearCelular(pfTelefono); quitarError('telefono')" #pfTelefono placeholder="987 654 321" autocomplete="tel-national">
+              </div>
+              @if (errores().telefono; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
+              @else { <p class="pf-ayuda">Ingrese 9 dígitos.</p> }
+
+              @if (reglas().editaTodo) {
+                <label for="pf-correo">Correo</label>
+                <div class="pf-campo" [class.pf-campo--error]="errores().correo">
+                  <input id="pf-correo" name="correo" type="email" [(ngModel)]="form.correo" (ngModelChange)="quitarError('correo')" maxlength="160" autocomplete="email" placeholder="nombre@empresa.com">
+                </div>
+                @if (errores().correo; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
+                @else { <p class="pf-ayuda">Opcional.</p> }
+
+                <label for="pf-usuario">Nombre de usuario</label>
+                <div class="pf-campo" [class.pf-campo--error]="errores().nombreUsuario">
+                  <input id="pf-usuario" name="nombreUsuario" [(ngModel)]="form.nombreUsuario" (ngModelChange)="quitarError('nombreUsuario')" maxlength="80" autocomplete="username" spellcheck="false">
+                </div>
+                @if (errores().nombreUsuario; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
+                @else if (form.nombreUsuario.trim().toLowerCase() !== p.nombreUsuario) {
+                  <p class="pf-alerta"><svg lucideTriangleAlert [size]="16"></svg>Al cambiar el usuario se cerrará tu sesión y deberás ingresar con el nombre nuevo.</p>
+                }
+                <p class="pf-nota"><svg lucideInfo [size]="15"></svg>Tu rol y alcance se gestionan en Trabajadores.</p>
+              } @else {
+                <p class="pf-nota"><svg lucideLock [size]="15"></svg>Usuario, rol y tienda solo los modifica Administración.</p>
+              }
+            </form>
+          }
+
+          @case ('clave') {
+            <form id="pf-form-clave" class="pf-formulario pf-formulario--clave" (ngSubmit)="guardarClave()" novalidate>
+              @if (obligatorio()) {
+                <div class="pf-bienvenida" role="note">
+                  <span class="pf-bienvenida-icono" aria-hidden="true"><svg lucideShieldCheck [size]="20"></svg></span>
+                  <div>
+                    <strong>Cambio de contraseña obligatorio</strong>
+                    <p>Administración te asignó una contraseña temporal. Para continuar, crea una contraseña personal que solo tú conozcas.</p>
+                    @if (p.claveTemporalVence) {
+                      <p class="pf-vence"><svg lucideClock [size]="13"></svg>La contraseña temporal vence el {{ p.claveTemporalVence | date: 'dd/MM/yyyy' }} a las {{ p.claveTemporalVence | date: 'HH:mm' }}.</p>
+                    }
+                  </div>
+                </div>
+              }
+
+              <section class="pf-paso" aria-labelledby="pf-paso-1">
+                <h4 id="pf-paso-1" class="pf-paso-titulo">
+                  @if (obligatorio()) { <span class="pf-paso-num" [class.ok]="!!claveActual">@if (claveActual) { <svg lucideCheck [size]="12"></svg> } @else { 1 }</span> }
+                  {{ obligatorio() ? 'Ingresa tu contraseña temporal' : 'Confirma tu contraseña actual' }}
+                </h4>
+                <label for="pf-clave-actual" class="pf-oculto">{{ obligatorio() ? 'Contraseña temporal' : 'Contraseña actual' }}</label>
+                <div class="pf-campo">
+                  <span class="pf-campo-icono" aria-hidden="true"><svg lucideKeyRound [size]="16"></svg></span>
+                  <input id="pf-clave-actual" name="claveActual" [type]="verClave()['actual'] ? 'text' : 'password'" [(ngModel)]="claveActual" (ngModelChange)="tocarClave()" autocomplete="current-password" [placeholder]="obligatorio() ? 'La que te entregó Administración' : 'Tu contraseña actual'">
+                  <button type="button" class="pf-ojo" [attr.aria-label]="verClave()['actual'] ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="alternarVer('actual')">
+                    @if (verClave()['actual']) { <svg lucideEyeOff [size]="16"></svg> } @else { <svg lucideEye [size]="16"></svg> }
+                  </button>
+                </div>
+              </section>
+
+              <section class="pf-paso" aria-labelledby="pf-paso-2">
+                <h4 id="pf-paso-2" class="pf-paso-titulo">
+                  @if (obligatorio()) { <span class="pf-paso-num" [class.ok]="listaParaGuardar()">@if (listaParaGuardar()) { <svg lucideCheck [size]="12"></svg> } @else { 2 }</span> }
+                  Crea tu contraseña nueva
+                </h4>
+                <label for="pf-clave-nueva">Contraseña nueva</label>
+                <div class="pf-campo">
+                  <span class="pf-campo-icono" aria-hidden="true"><svg lucideLock [size]="16"></svg></span>
+                  <input id="pf-clave-nueva" name="claveNueva" [type]="verClave()['nueva'] ? 'text' : 'password'" [(ngModel)]="claveNueva" (ngModelChange)="tocarClave()" maxlength="100" autocomplete="new-password" aria-describedby="pf-fuerza pf-reglas-clave">
+                  <button type="button" class="pf-ojo" [attr.aria-label]="verClave()['nueva'] ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="alternarVer('nueva')">
+                    @if (verClave()['nueva']) { <svg lucideEyeOff [size]="16"></svg> } @else { <svg lucideEye [size]="16"></svg> }
+                  </button>
+                </div>
+                <div class="pf-fuerza" id="pf-fuerza" aria-live="polite">
+                  <div class="pf-medidor" [attr.data-nivel]="fuerza().nivel" aria-hidden="true">@for (barra of [1, 2, 3, 4]; track barra) { <i [class.on]="fuerza().puntos >= barra"></i> }</div>
+                  <span class="pf-fuerza-texto" [attr.data-nivel]="fuerza().nivel">{{ fuerza().texto }}</span>
+                </div>
+
+                <label for="pf-clave-confirmar">Repite la contraseña nueva</label>
+                <div class="pf-campo" [class.pf-campo--ok]="reglasClave().coincide">
+                  <span class="pf-campo-icono" aria-hidden="true"><svg lucideLock [size]="16"></svg></span>
+                  <input id="pf-clave-confirmar" name="confirmarClave" [type]="verClave()['confirmar'] ? 'text' : 'password'" [(ngModel)]="confirmarClave" (ngModelChange)="tocarClave()" maxlength="100" autocomplete="new-password">
+                  <button type="button" class="pf-ojo" [attr.aria-label]="verClave()['confirmar'] ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="alternarVer('confirmar')">
+                    @if (verClave()['confirmar']) { <svg lucideEyeOff [size]="16"></svg> } @else { <svg lucideEye [size]="16"></svg> }
+                  </button>
+                </div>
+
+                <div class="pf-reglas-grupos" id="pf-reglas-clave">
+                  <div>
+                    <span class="pf-reglas-titulo">Tu contraseña debe tener</span>
+                    <ul class="pf-reglas">
+                      @for (regla of composicion(); track regla.clave) {
+                        <li [class.ok]="regla.ok">@if (regla.ok) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }{{ regla.texto }}</li>
+                      }
+                    </ul>
+                  </div>
+                  <div>
+                    <span class="pf-reglas-titulo">Además</span>
+                    <ul class="pf-reglas">
+                      <li [class.ok]="reglasClave().distinta">@if (reglasClave().distinta) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }{{ obligatorio() ? 'Distinta de la contraseña temporal' : 'Distinta de la actual' }}</li>
+                      <li [class.ok]="reglasClave().coincide">@if (reglasClave().coincide) { <svg lucideCheck [size]="13"></svg> } @else { <svg lucideCircle [size]="13"></svg> }Ambas contraseñas coinciden</li>
+                    </ul>
+                  </div>
+                </div>
+              </section>
+
+              <p class="pf-nota"><svg lucideLock [size]="15"></svg>{{ obligatorio()
+                ? 'Tu contraseña es personal y nadie más podrá verla. Al guardarla, ingresarás de nuevo con ella.'
+                : 'Al cambiarla se cerrará tu sesión y deberás ingresar con la contraseña nueva.' }}</p>
+            </form>
+          }
+        }
+      </div>
+
+      <footer class="pf-pie">
+        @if (modo() === 'ver') {
+          <button type="button" class="pf-btn pf-btn--fantasma" (click)="cerrarVentana()">Cerrar</button>
+          @if (!reglas().compartida) {
+            <button type="button" class="pf-btn pf-btn--primario" (click)="editarDatos()"><svg lucidePencil [size]="15"></svg>Editar datos</button>
+          }
+        } @else {
+          @if (obligatorio()) {
+            <button type="button" class="pf-btn pf-btn--fantasma" [disabled]="guardando()" (click)="salir()">Cerrar sesión</button>
+          } @else {
+            <button type="button" class="pf-btn pf-btn--fantasma" [disabled]="guardando()" (click)="cancelar()"><svg lucideArrowLeft [size]="15"></svg>Cancelar</button>
+          }
+          <button type="submit" class="pf-btn pf-btn--primario" [attr.form]="modo() === 'datos' ? 'pf-form-datos' : 'pf-form-clave'" [disabled]="guardando() || (obligatorio() && !listaParaGuardar())">
+            {{ guardando() ? 'Guardando…' : modo() === 'datos' ? 'Guardar cambios' : obligatorio() ? 'Guardar y continuar' : 'Cambiar contraseña' }}
+          </button>
+        }
+      </footer>
+    }
+
+    @if (descartarPara()) {
+      <div class="pf-confirmar" role="alertdialog" aria-modal="true" aria-labelledby="pf-descartar-titulo">
+        <div class="pf-confirmar-caja">
+          <h4 id="pf-descartar-titulo"><svg lucideTriangleAlert [size]="18"></svg>¿Descartar los cambios?</h4>
+          <p>Hay cambios sin guardar. Si sales ahora se perderán.</p>
+          <div class="pf-acciones">
+            <button type="button" class="pf-btn" (click)="seguirEditando()">Seguir editando</button>
+            <button type="button" class="pf-btn pf-btn--peligro" (click)="confirmarDescarte()">Descartar</button>
+          </div>
+        </div>
+      </div>
+    }
+  </section>
+</div>
