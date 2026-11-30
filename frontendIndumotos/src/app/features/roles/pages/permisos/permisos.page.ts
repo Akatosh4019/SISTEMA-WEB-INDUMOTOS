@@ -1,4 +1,3 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -8,12 +7,9 @@ import {
 import { apiError } from '../../../../core/http/api-error';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { agruparPorArea } from '../../models/grupos-permisos.model';
+import { PermisosApi } from '../../data/permisos.api';
+import { Rol, Permiso, Detalle } from '../../models/permisos.model';
 
-export interface Rol { id: number; codigo: string; nombre: string; descripcion: string | null; estado: string; trabajadores: number; permisos: number; base: boolean; }
-/** {@code bloqueo}: motivo (del backend) por el que la casilla no se puede cambiar en este rol. */
-export interface Permiso { codigo: string; nombre: string; descripcion: string | null; asignado: boolean; bloqueo: string | null; }
-/** {@code rolFijo}: motivo (del backend) por el que los permisos del rol son de solo lectura. */
-export interface Detalle { rol: Rol; rolFijo: string | null; permisos: Permiso[]; }
 
 /** Administración → Roles y permisos. Las reglas de qué se puede marcar vienen del backend. */
 @Component({
@@ -24,7 +20,7 @@ export interface Detalle { rol: Rol; rolFijo: string | null; permisos: Permiso[]
   styleUrl: './permisos.page.css'
 })
 export class PermisosPage {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(PermisosApi);
 
   readonly iconoRol = LucideShieldCheck;
   readonly iconoForm = LucideKeyRound;
@@ -69,7 +65,7 @@ export class PermisosPage {
 
   cargar(): void {
     this.cargando.set(true); this.errorLista.set('');
-    this.http.get<Rol[]>('/api/v1/roles').subscribe({
+    this.api.roles().subscribe({
       next: roles => { this.roles.set(roles); this.cargando.set(false); },
       error: err => { this.errorLista.set(apiError(err)); this.cargando.set(false); }
     });
@@ -90,7 +86,7 @@ export class PermisosPage {
   abrir(rol: Rol): void {
     this.detalle.set(null); this.error.set(''); this.filtro.set(''); this.confirmarEliminar.set(false);
     this.cargandoDetalle.set(true);
-    this.http.get<Detalle>(`/api/v1/roles/${rol.codigo}`).subscribe({
+    this.api.detalle(rol.codigo).subscribe({
       next: d => { this.aplicar(d); this.cargandoDetalle.set(false); },
       error: err => { this.cargandoDetalle.set(false); this.errorLista.set(apiError(err)); }
     });
@@ -136,7 +132,7 @@ export class PermisosPage {
     const d = this.detalle();
     if (!d || !this.editable() || !this.cambios() || this.busy()) return;
     this.busy.set(true); this.error.set('');
-    this.http.put<Detalle>(`/api/v1/roles/${d.rol.codigo}/permisos`, { codigos: [...this.seleccionados()] }).subscribe({
+    this.api.guardarPermisos(d.rol.codigo, [...this.seleccionados()]).subscribe({
       next: nuevo => { this.aplicar(nuevo); this.busy.set(false); this.mostrarAviso(`Permisos de ${nuevo.rol.nombre} actualizados.`); this.cargar(); },
       error: err => { this.error.set(apiError(err)); this.busy.set(false); }
     });
@@ -146,7 +142,7 @@ export class PermisosPage {
     if (this.busy() || rol.base || rol.trabajadores > 0) return;
     if (!this.confirmarEliminar()) { this.confirmarEliminar.set(true); return; }
     this.busy.set(true); this.error.set('');
-    this.http.delete(`/api/v1/roles/${rol.codigo}`).subscribe({
+    this.api.eliminar(rol.codigo).subscribe({
       next: () => { this.busy.set(false); this.detalle.set(null); this.mostrarAviso(`Rol ${rol.nombre} eliminado.`); this.cargar(); },
       error: err => { this.busy.set(false); this.confirmarEliminar.set(false); this.error.set(apiError(err)); }
     });
@@ -178,8 +174,8 @@ export class PermisosPage {
     this.busy.set(true); this.errorRol.set('');
     const datos = { nombre: this.formRol.nombre.trim(), descripcion: this.formRol.descripcion.trim() };
     const solicitud = actual
-      ? this.http.put<Rol>(`/api/v1/roles/${actual.codigo}`, { ...datos, estado: this.formRol.estado })
-      : this.http.post<Rol>('/api/v1/roles', { codigo, ...datos });
+      ? this.api.editar(actual.codigo, { ...datos, estado: this.formRol.estado })
+      : this.api.crear({ codigo, ...datos });
     solicitud.subscribe({
       next: rol => {
         this.busy.set(false); this.formularioAbierto.set(false); this.cargar();

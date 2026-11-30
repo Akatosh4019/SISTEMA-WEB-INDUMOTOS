@@ -1,5 +1,4 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -11,32 +10,10 @@ import { apiError } from '../core/http/api-error';
 import { reglasDeComposicion } from '../core/auth/clave';
 import { AuthService } from '../core/auth/auth.service';
 import { documentoCompleto, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
+import { PerfilModalApi } from './data/perfil-modal.api';
+import { Perfil, Modo, Campo, FormDatos, DatosTrabajador } from './models/perfil-modal.model';
 
-interface Perfil {
-  nombreCompleto: string;
-  nombreUsuario: string;
-  rolCodigo: string;
-  rolNombre: string;
-  estado: string;
-  tiendaNombre: string | null;
-  documento: string | null;
-  telefono: string | null;
-  correo?: string | null;
-  debeCambiarClave?: boolean;
-  /** Último cambio o restablecimiento de la contraseña (null si nunca cambió). */
-  claveActualizadaEn?: string | null;
-  /** Vencimiento de la contraseña temporal pendiente de cambio. */
-  claveTemporalVence?: string | null;
-  creadoEn: string;
-  actualizadoEn: string;
-}
 
-type Modo = 'ver' | 'datos' | 'clave';
-type Campo = 'nombreCompleto' | 'documento' | 'telefono' | 'correo' | 'nombreUsuario';
-type FormDatos = { nombreCompleto: string; tipoDocumento: string; documento: string; telefono: string; correo: string; nombreUsuario: string };
-/** Datos del trabajador que guarda la API de Trabajadores (incluye tipo de documento y correo). */
-interface DatosTrabajador { nombreCompleto: string; nombreUsuario: string; tipoDocumento: string | null; documento: string | null;
-  telefono: string | null; correo: string | null; }
 
 /**
  * Ventana "Mi perfil": primero muestra los datos; "Editar datos" convierte la misma pantalla en formulario.
@@ -52,7 +29,7 @@ interface DatosTrabajador { nombreCompleto: string; nombreUsuario: string; tipoD
   styleUrl: './perfil-modal.component.css'
 })
 export class PerfilModalComponent implements OnInit, OnDestroy {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(PerfilModalApi);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly cerrar = output<void>();
@@ -123,7 +100,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
   cerrarOtrasSesiones(): void {
     if (this.cerrandoSesiones()) return;
     this.cerrandoSesiones.set(true); this.error.set('');
-    this.http.post<{ cerradas: number }>('/api/v1/auth/perfil/cerrar-otras-sesiones', {}).subscribe({
+    this.api.cerrarOtrasSesiones().subscribe({
       next: r => {
         this.cerrandoSesiones.set(false); this.confirmandoSesiones.set(false);
         this.mostrarAviso(r.cerradas === 0 ? 'No había otras sesiones abiertas'
@@ -138,7 +115,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
 
   cargar(): void {
     this.cargando.set(true); this.errorCarga.set('');
-    this.http.get<Perfil>('/api/v1/auth/perfil').subscribe({
+    this.api.perfil().subscribe({
       next: perfil => { this.perfil.set(perfil); this.cargando.set(false); },
       error: err => { this.errorCarga.set(apiError(err)); this.cargando.set(false); }
     });
@@ -201,7 +178,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     const id = this.auth.access()?.usuarioId;
     if (!id) { this.error.set('No se pudo identificar tu cuenta. Vuelve a abrir tu perfil.'); return; }
     this.guardando.set(true);
-    this.http.get<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`).subscribe({
+    this.api.datos(id).subscribe({
       next: d => {
         this.guardando.set(false);
         this.empezarEdicion({ nombreCompleto: d.nombreCompleto, tipoDocumento: d.tipoDocumento ?? 'DNI', documento: d.documento ?? '',
@@ -259,8 +236,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
       const id = this.auth.access()?.usuarioId;
       if (!id) { this.guardando.set(false); this.error.set('No se pudo identificar tu cuenta. Vuelve a abrir tu perfil.'); return; }
       const cambiaUsuario = usuario !== p.nombreUsuario;
-      this.http.put<DatosTrabajador>(`/api/v1/usuarios/${id}/datos`, { nombreCompleto: nombre, nombreUsuario: usuario,
-        tipoDocumento: documento ? f.tipoDocumento : null, documento, telefono, correo }).subscribe({
+      this.api.guardarDatos(id, { nombreCompleto: nombre, nombreUsuario: usuario, tipoDocumento: documento ? f.tipoDocumento : null, documento, telefono, correo }).subscribe({
         next: datos => {
           // Cambiar el usuario invalida la sesión en la API: hay que volver a ingresar con el nombre nuevo.
           if (cambiaUsuario) { this.volverAlLogin('Datos actualizados. Ingresa con tu nuevo nombre de usuario.'); return; }
@@ -270,7 +246,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
         error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
       });
     } else {
-      this.http.put<Perfil>('/api/v1/auth/perfil/telefono', { telefono }).subscribe({
+      this.api.cambiarTelefono(telefono).subscribe({
         next: perfil => { this.perfil.set(perfil); this.terminar(telefono ? 'Teléfono actualizado' : 'Teléfono quitado'); },
         error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
       });
@@ -295,7 +271,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     if (!r.distinta) { this.error.set('La contraseña nueva debe ser distinta de la actual.'); return; }
     if (!r.coincide) { this.error.set('La confirmación no coincide con la contraseña nueva.'); return; }
     this.guardando.set(true); this.error.set('');
-    this.http.put<void>('/api/v1/auth/perfil/clave', { claveActual: this.claveActual, claveNueva: this.claveNueva }).subscribe({
+    this.api.cambiarClave(this.claveActual, this.claveNueva).subscribe({
       next: () => this.volverAlLogin('Contraseña actualizada. Ingresa con tu contraseña nueva.'),
       error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
     });

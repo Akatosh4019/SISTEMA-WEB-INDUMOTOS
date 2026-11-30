@@ -1,4 +1,3 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, OnDestroy, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, concat, toArray } from 'rxjs';
@@ -11,8 +10,9 @@ import {
   FichaTecnica, FotoModelo, MAX_FOTOS, MOTORIZACIONES, ModeloDetalle, Motorizacion, TipoMoto, fichaVacia, iconoTipo
 } from '../../models/catalogo.model';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
+import { ModeloEditorApi } from '../../data/modelo-editor.api';
+import { Seccion } from '../../models/modelo-editor.model';
 
-type Seccion = 'datos' | 'ficha' | 'colores';
 
 /** Editor de un modelo del catálogo: datos generales, ficha técnica, colores y galería. */
 @Component({
@@ -24,7 +24,7 @@ type Seccion = 'datos' | 'ficha' | 'colores';
   styleUrl: './modelo-editor.component.css'
 })
 export class ModeloEditorComponent implements OnDestroy {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ModeloEditorApi);
 
   readonly id = input.required<number>();
   readonly tipos = input<TipoMoto[]>([]);
@@ -66,7 +66,7 @@ export class ModeloEditorComponent implements OnDestroy {
   private cargar(id: number): void {
     this.liberarUrls();
     this.error.set(''); this.detalle.set(null);
-    this.http.get<ModeloDetalle>(`/api/v1/catalogo-modelos/${id}`).subscribe({
+    this.api.detalle(id).subscribe({
       next: d => this.aplicar(d),
       error: e => this.error.set(apiError(e))
     });
@@ -78,13 +78,13 @@ export class ModeloEditorComponent implements OnDestroy {
     this.quitarPortada = false; this.nuevaPortada = null; this.limpiarNuevaPortada();
     this.ficha = { ...fichaVacia(), ...d.ficha };
     this.hex = Object.fromEntries(d.colores.map(c => [c.nombre, c.colorHex ?? '']));
-    if (d.tienePortada && !this.portadaUrl()) this.http.get(`/api/v1/catalogo-modelos/${d.id}/imagen`, { responseType: 'blob' })
+    if (d.tienePortada && !this.portadaUrl()) this.api.imagen(d.id)
       .subscribe({ next: b => this.portadaUrl.set(URL.createObjectURL(b)), error: () => {} });
     for (const f of d.fotos) if (!this.fotoUrls()[f.id]) this.cargarFoto(d.id, f.id);
   }
 
   private cargarFoto(idModelo: number, idFoto: number): void {
-    this.http.get(`/api/v1/catalogo-modelos/${idModelo}/fotos/${idFoto}`, { responseType: 'blob' }).subscribe({
+    this.api.foto(idModelo, idFoto).subscribe({
       next: b => this.fotoUrls.update(u => ({ ...u, [idFoto]: URL.createObjectURL(b) })), error: () => {}
     });
   }
@@ -138,8 +138,8 @@ export class ModeloEditorComponent implements OnDestroy {
     if (this.nuevaPortada) datos.append('imagen', this.nuevaPortada, this.nuevaPortada.name);
     this.busy.set(true); this.error.set('');
     const pasos: Observable<unknown>[] = [
-      this.http.put(`/api/v1/catalogo-modelos/${d.id}`, datos),
-      this.http.put(`/api/v1/catalogo-modelos/${d.id}/ficha`, this.fichaParaGuardar())
+      this.api.guardar(d.id, datos),
+      this.api.guardarFicha(d.id, this.fichaParaGuardar())
     ];
     concat(...pasos).pipe(toArray()).subscribe({
       next: () => { this.busy.set(false); this.guardado.emit(`${d.marca} ${d.modelo} actualizado.`); this.cerrar.emit(); },
@@ -155,7 +155,7 @@ export class ModeloEditorComponent implements OnDestroy {
     if (this.cambiandoEstadoColor() !== null) return;
     this.cambiandoEstadoColor.set(id);
     this.error.set('');
-    this.http.put<{ activo: boolean }>(`/api/v1/catalogo-motocicletas/${id}/estado`, { activo }).subscribe({
+    this.api.cambiarEstadoCombinacion(id, activo).subscribe({
       next: cambio => {
         this.detalle.update(d => d ? {
           ...d, colores: d.colores.map(color => color.id === id ? { ...color, activo: cambio.activo } : color)
@@ -169,7 +169,7 @@ export class ModeloEditorComponent implements OnDestroy {
   guardarColor(color: string, valor: string): void {
     const d = this.detalle(); if (!d) return;
     this.hex[color] = valor;
-    this.http.put<ModeloDetalle>(`/api/v1/catalogo-modelos/${d.id}/colores`, { color, colorHex: valor || null }).subscribe({
+    this.api.cambiarColor(d.id, color, valor || null).subscribe({
       next: r => { this.detalle.update(x => x ? { ...x, colores: r.colores } : x); this.colorGuardado.set(color);
         setTimeout(() => { if (this.colorGuardado() === color) this.colorGuardado.set(null); }, 1600); },
       error: e => this.error.set(apiError(e))
@@ -188,7 +188,7 @@ export class ModeloEditorComponent implements OnDestroy {
     const datos = new FormData(); datos.append('imagen', archivo, archivo.name);
     if (this.colorFoto) datos.append('color', this.colorFoto);
     this.busy.set(true); this.error.set('');
-    this.http.post<FotoModelo>(`/api/v1/catalogo-modelos/${d.id}/fotos`, datos).subscribe({
+    this.api.subirFoto(d.id, datos).subscribe({
       next: f => { this.busy.set(false); this.detalle.update(x => x ? { ...x, fotos: [...x.fotos, f] } : x);
         this.fotoUrls.update(u => ({ ...u, [f.id]: typeof URL.createObjectURL === 'function' ? URL.createObjectURL(archivo) : '' })); },
       error: e => { this.busy.set(false); this.error.set(apiError(e)); }
@@ -200,7 +200,7 @@ export class ModeloEditorComponent implements OnDestroy {
     const ids = d.fotos.map(f => f.id); const destino = indice + paso;
     if (destino < 0 || destino >= ids.length) return;
     [ids[indice], ids[destino]] = [ids[destino], ids[indice]];
-    this.http.put<FotoModelo[]>(`/api/v1/catalogo-modelos/${d.id}/fotos/orden`, { ids }).subscribe({
+    this.api.ordenarFotos(d.id, ids).subscribe({
       next: fotos => this.detalle.update(x => x ? { ...x, fotos } : x), error: e => this.error.set(apiError(e))
     });
   }
@@ -209,7 +209,7 @@ export class ModeloEditorComponent implements OnDestroy {
     const d = this.detalle(); if (!d) return;
     if (this.confirmarBorrado() !== foto.id) { this.confirmarBorrado.set(foto.id); return; }
     this.confirmarBorrado.set(null);
-    this.http.delete(`/api/v1/catalogo-modelos/${d.id}/fotos/${foto.id}`).subscribe({
+    this.api.quitarFoto(d.id, foto.id).subscribe({
       next: () => { const url = this.fotoUrls()[foto.id]; if (url) URL.revokeObjectURL(url);
         this.detalle.update(x => x ? { ...x, fotos: x.fotos.filter(f => f.id !== foto.id) } : x); },
       error: e => this.error.set(apiError(e))

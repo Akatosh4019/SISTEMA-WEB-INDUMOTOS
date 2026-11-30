@@ -1,25 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SeguimientoApi } from '../../data/seguimiento.api';
+import { Linea, Solicitud, Evento, Unidad, Candidata, Envio, Moto, Sede, PasoRecorrido, Recorrido, Motivo } from '../../models/seguimiento.model';
 
-interface Linea { id: number; marca: string; modelo: string; color: string; cantidad: number }
-interface Solicitud { id: number; estado: string; lineas: Linea[]; solicitante: string; destinoNombre?: string }
-interface Evento { id: number; estado: string; fecha: string; registrador: string; motivo: string | null }
-interface Unidad { asociacionId: number; chasis: string }
-interface Candidata { motocicletaId: number; chasis: string; modelo: string; color: string }
-interface Envio { motocicletaId: number; chasis: string; origen: string; destino: string;
-  estado: string; despachadoEn: string; recibidoEn: string | null }
-interface Moto { id: number; marca: string; modelo: string; color: string; chasisVista: string }
-interface Sede { id: number; nombre: string; tipo: string }
-interface PasoRecorrido { tipo: string; titulo: string; detalle: string | null; origen: string | null;
-  destino: string | null; responsable: string; fecha: string }
-interface Recorrido { moto: { id: number; marca: string; modelo: string; color: string; chasis: string };
-  ubicacionActual: string | null; enCamino: { origen: string; destino: string; desde: string } | null;
-  vendida: boolean; eventos: PasoRecorrido[] }
-type Motivo = { accion: 'RECHAZADA' | 'ANULAR' | 'RETIRAR'; titulo: string; linea?: number; asociacion?: number };
 
 const ESTADOS: Record<string, string> = { PENDIENTE: 'Pendiente', EN_PREPARACION: 'En preparación', ATENDIDA: 'Atendida',
   RECHAZADA: 'Rechazada', ANULADA: 'Anulada' };
@@ -165,7 +151,7 @@ const ESTADOS: Record<string, string> = { PENDIENTE: 'Pendiente', EN_PREPARACION
   styles: [`:host-context([data-theme=dark]) .muted{color:var(--im-text-subtle)}:host-context([data-theme=dark]) .status-grid div{background:var(--im-surface-soft);border-color:var(--im-border)}:host-context([data-theme=dark]) .status-grid span{color:var(--im-text-subtle)}:host-context([data-theme=dark]) .status-grid strong{color:var(--im-ink)}:host-context([data-theme=dark]) .linea{background:var(--im-surface-soft);border-color:var(--im-border)}:host-context([data-theme=dark]) .unidad{background:var(--im-card)}.card-title{font-size:18px;margin:0 0 14px}h2{font-size:21px;margin:5px 0}h3{font-size:15px;margin:18px 0 10px}.muted{color:#7d8fa3;margin:4px 0 0}.moto-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}.actions{display:flex;gap:8px;flex-wrap:wrap}.status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 22px}.status-grid div{background:#f6f9fc;border:1px solid #e5edf4;border-radius:11px;padding:12px 14px;display:grid;gap:6px}.status-grid span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7d8fa3;font-weight:700}.status-grid strong{color:#102a49}.grow{flex:1 1 280px}.linea{border:1px solid #e5edf4;background:#f8fafc;border-radius:12px;padding:14px 16px;margin:12px 0}.linea h3{margin:0}.unidad{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-radius:8px;margin:6px 0}.candidata{margin:4px 6px 4px 0}@media(max-width:700px){.status-grid{grid-template-columns:1fr}}`]
 })
 export class SeguimientoPage {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(SeguimientoApi);
   readonly access = inject(AuthService);
   readonly vista = signal<'recorrido' | 'solicitudes' | null>(null);
   readonly vistaActual = computed(() => this.vista() ??
@@ -216,7 +202,7 @@ export class SeguimientoPage {
     if (chasis.length < 4 || (chasis.length === 4 && !/^\d{4}$/.test(chasis))) return;
     const consulta = ++this.consultaMoto;
     this.buscando.set(true);
-    this.http.get<Moto[]>('/api/v1/motocicletas/recorridos', {params:{chasis}}).subscribe({
+    this.api.buscarMotos(chasis).subscribe({
       next: motos => { if (consulta !== this.consultaMoto) return; this.buscando.set(false); this.coincidencias.set(motos);
         if (!motos.length) this.error.set('No se encontraron motocicletas con ese chasis.'); },
       error: err => { if (consulta !== this.consultaMoto) return; this.buscando.set(false); this.error.set(apiError(err)); }
@@ -225,7 +211,7 @@ export class SeguimientoPage {
   seleccionar(moto: Moto): void { this.coincidencias.set([]); this.mensaje.set(''); this.cargarRecorrido(moto.id); }
   cargarRecorrido(id: number): void {
     this.error.set('');
-    this.http.get<Recorrido>(`/api/v1/motocicletas/${id}/recorrido`).subscribe({
+    this.api.recorrido(id).subscribe({
       next: r => this.recorrido.set(r), error: err => this.error.set(apiError(err))
     });
   }
@@ -236,14 +222,14 @@ export class SeguimientoPage {
   abrirMovimiento(): void {
     this.destinoId = 0; this.error.set(''); this.mensaje.set(''); this.movimientoAbierto.set(true);
     if (!this.sedes().length)
-      this.http.get<Sede[]>('/api/v1/ubicaciones').subscribe({ next: s => this.sedes.set(s), error: err => this.error.set(apiError(err)) });
+      this.api.sedes().subscribe({ next: s => this.sedes.set(s), error: err => this.error.set(apiError(err)) });
   }
   guardarMovimiento(): void {
     const r = this.recorrido();
     if (!r || !this.destinoId || this.ocupado()) return;
     this.ocupado.set(true); this.error.set('');
     const ruta = r.ubicacionActual ? 'traslados' : 'ubicacion';
-    this.http.post(`/api/v1/motocicletas/${r.moto.id}/${ruta}`, {destinoId: this.destinoId}).subscribe({
+    this.api.moverMoto(r.moto.id, ruta, this.destinoId).subscribe({
       next: () => { this.ocupado.set(false); this.movimientoAbierto.set(false); this.mensaje.set('Movimiento registrado.'); this.cargarRecorrido(r.moto.id); },
       error: err => { this.ocupado.set(false); this.error.set(apiError(err)); }
     });
@@ -252,7 +238,7 @@ export class SeguimientoPage {
   // ---------- Preparación de solicitudes ----------
   cargarSolicitudes(): void {
     this.ocupado.set(true);
-    this.http.get<Solicitud[]>('/api/v1/solicitudes', {params:{pagina:this.paginaSolicitudes,tamano:20}}).subscribe({
+    this.api.solicitudes(this.paginaSolicitudes).subscribe({
       next: lista => { this.solicitudes.update(actual => [...actual, ...lista]);
         this.paginaSolicitudes++; this.hayMas.set(lista.length === 20); this.ocupado.set(false); },
       error: err => { this.error.set(apiError(err)); this.ocupado.set(false); }
@@ -260,25 +246,25 @@ export class SeguimientoPage {
   }
   consultar(): void {
     this.ocupado.set(true); this.error.set(''); this.solicitud.set(null); this.envios.set([]);
-    this.http.get<Solicitud>(`/api/v1/solicitudes/${this.solicitudId}`).subscribe({
+    this.api.solicitud(this.solicitudId).subscribe({
       next: s => { this.solicitud.set(s); this.ocupado.set(false); this.historial(); this.cargarEnvios(); },
       error: err => { this.error.set(apiError(err)); this.ocupado.set(false); }
     });
   }
   historial(): void {
-    this.http.get<Evento[]>(`/api/v1/solicitudes/${this.solicitudId}/seguimiento`).subscribe({
+    this.api.seguimiento(this.solicitudId).subscribe({
       next: lista => this.eventos.set(lista), error: err => this.error.set(apiError(err))
     });
   }
   cargarEnvios(): void {
-    this.http.get<Envio[]>(`/api/v1/solicitudes/${this.solicitudId}/envios`).subscribe({
+    this.api.envios(this.solicitudId).subscribe({
       next: lista => this.envios.set(lista), error: err => this.error.set(apiError(err))
     });
   }
   despachar(): void {
     if (this.ocupado()) return;
     this.ocupado.set(true); this.error.set('');
-    this.http.post<Envio[]>(`/api/v1/solicitudes/${this.solicitudId}/envios/despacho`,{}).subscribe({
+    this.api.despachar(this.solicitudId).subscribe({
       next: lista => { this.envios.set(lista); this.ocupado.set(false); this.mensaje.set('Salida registrada. Las motos figuran en camino.'); },
       error: err => { this.ocupado.set(false); this.error.set(apiError(err)); }
     });
@@ -286,8 +272,7 @@ export class SeguimientoPage {
   recibir(motocicletaId: number): void {
     if (this.ocupado()) return;
     this.ocupado.set(true); this.error.set('');
-    this.http.post<Envio[]>(`/api/v1/solicitudes/${this.solicitudId}/envios/recepcion`,
-      {motocicletaId}).subscribe({
+    this.api.recibir(this.solicitudId, motocicletaId).subscribe({
       next: lista => { this.envios.set(lista); this.ocupado.set(false); this.mensaje.set('Recepción confirmada y ubicaciones actualizadas.'); },
       error: err => { this.ocupado.set(false); this.error.set(apiError(err)); }
     });
@@ -308,29 +293,29 @@ export class SeguimientoPage {
     if (m.accion === 'RECHAZADA') { this.enviarEstado('RECHAZADA', motivo); return; }
     this.ocupado.set(true); this.error.set('');
     if (m.accion === 'ANULAR') {
-      this.http.post(`/api/v1/solicitudes/${this.solicitudId}/anulacion`,{motivo}).subscribe({
+      this.api.anular(this.solicitudId, motivo).subscribe({
         next: () => { this.terminarMotivo('Solicitud anulada.'); this.consultar(); },
         error: err => { this.ocupado.set(false); this.error.set(apiError(err)); }
       });
       return;
     }
-    this.http.request('DELETE',`/api/v1/solicitudes/${this.solicitudId}/lineas/${m.linea}/unidades/${m.asociacion}`,{body:{motivo}}).subscribe({
+    this.api.retirarUnidad(this.solicitudId, m.linea!, m.asociacion!, motivo).subscribe({
       next: () => { this.terminarMotivo('Unidad retirada.'); this.verUnidades(m.linea!); },
       error: err => { this.ocupado.set(false); this.error.set(apiError(err)); }
     });
   }
   verUnidades(linea: number): void {
-    this.http.get<Unidad[]>(`/api/v1/solicitudes/${this.solicitudId}/lineas/${linea}/unidades`).subscribe({
+    this.api.unidades(this.solicitudId, linea).subscribe({
       next: lista => this.unidades.update(actual => ({...actual,[linea]:lista})), error: err => this.error.set(apiError(err))
     });
   }
   buscar(): void {
-    this.http.get<Candidata[]>('/api/v1/motocicletas/elegibles',{params:{chasis:this.chasisLibre}}).subscribe({
+    this.api.elegibles(this.chasisLibre).subscribe({
       next: lista => this.candidatas.set(lista), error: err => this.error.set(apiError(err))
     });
   }
   asignar(linea: number,motocicletaId: number): void {
-    this.http.post(`/api/v1/solicitudes/${this.solicitudId}/lineas/${linea}/unidades`,{motocicletaId}).subscribe({
+    this.api.asignarUnidad(this.solicitudId, linea, motocicletaId).subscribe({
       next: () => { this.candidatas.set([]); this.verUnidades(linea); this.mensaje.set('Unidad asignada.'); },
       error: err => this.error.set(apiError(err))
     });
@@ -340,7 +325,7 @@ export class SeguimientoPage {
   private terminarMotivo(texto: string): void { this.ocupado.set(false); this.motivoAbierto.set(null); this.mensaje.set(texto); }
   private enviarEstado(estado: string, motivo: string | null): void {
     this.ocupado.set(true); this.error.set('');
-    this.http.post(`/api/v1/solicitudes/${this.solicitudId}/seguimiento`,{estado,motivo}).subscribe({
+    this.api.avanzar(this.solicitudId, estado, motivo).subscribe({
       next: () => { this.terminarMotivo('Estado actualizado.'); this.consultar(); },
       error: err => { this.ocupado.set(false); this.error.set(apiError(err)); }
     });

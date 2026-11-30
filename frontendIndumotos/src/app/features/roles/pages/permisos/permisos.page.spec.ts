@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Detalle, PermisosPage, Rol } from './permisos.page';
+import { PermisosPage } from './permisos.page';
+import { Detalle, Rol } from '../../models/permisos.model';
 
 const almacen: Rol = { id: 2, codigo: 'ALMACEN', nombre: 'Almacén', descripcion: 'Recepción', estado: 'ACTIVO', trabajadores: 3, permisos: 1, base: true };
 const vitrina: Rol = { id: 8, codigo: 'VITRINA', nombre: 'Vitrina', descripcion: 'Pantalla de mostrador', estado: 'ACTIVO', trabajadores: 1, permisos: 1, base: true };

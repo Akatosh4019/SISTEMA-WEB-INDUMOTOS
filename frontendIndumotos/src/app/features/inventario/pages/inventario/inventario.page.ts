@@ -1,5 +1,5 @@
 import { OpcionBuscableComponent } from '../../../../shared/components/opcion-buscable/opcion-buscable.component';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -15,24 +15,10 @@ import { FilterBarComponent, FilterChip } from '../../../../shared/components/fi
 import { DiferenciasPanel } from '../../components/diferencias-panel/diferencias.panel';
 import { FichaDialogComponent } from '../../components/ficha-dialog/ficha-dialog.component';
 import { FichasPage } from '../fichas/fichas.page';
+import { InventarioApi } from '../../data/inventario.api';
+import { FilaMoto, PaginaMotos, ResumenApi, PaginaApi, UnidadApi, Sede, Opcion, Vista, Filtros } from '../../models/inventario.model';
 
-/** Fila de la tabla. Los campos opcionales dependen del endpoint y de la versión del backend. */
-export interface FilaMoto {
-  id: number; marca: string; modelo: string; color: string; chasis: string;
-  llegadaId?: number | null; numeroGuia?: string | null; ubicacion?: string | null;
-  estado?: string | null; puedeOfrecerse?: boolean;
-}
-interface PaginaMotos { items: FilaMoto[]; pagina: number; tamano: number; totalElementos: number; totalPaginas: number }
-interface ResumenApi { id: number; marca: string; modelo: string; color: string; chasisVista: string;
-  llegadaId?: number | null; numeroGuia?: string | null; ubicacion?: string | null; estado?: string | null; puedeOfrecerse?: boolean }
-interface PaginaApi { items: ResumenApi[]; pagina: number; tamano: number; totalElementos: number; totalPaginas: number }
-interface UnidadApi { id: number; chasis: string; marca: string; modelo: string; color: string; ubicacion: string | null;
-  estado: string; puedeOfrecerse: boolean }
-interface Sede { id: number; codigo: string; nombre: string; tipo: string }
-interface Opcion { marca: string; modelo: string; color: string }
 
-type Vista = 'motos' | 'registro' | 'diferencias';
-type Filtros = { chasis: string; marca: string; modelo: string; color: string };
 const TAMANO = 10;
 
 @Component({
@@ -44,7 +30,7 @@ const TAMANO = 10;
   styleUrl: './inventario.page.css'
 })
 export class InventarioPage implements OnInit, OnDestroy {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(InventarioApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly auth = inject(AuthService);
@@ -79,11 +65,11 @@ export class InventarioPage implements OnInit, OnDestroy {
  cambiarMarca(valor:string){if(valor===this.filtros.marca)return;this.filtros.marca=valor;this.filtros.modelo='';this.filtros.color='';this.alCambiarFiltro();}
  cambiarModelo(valor:string){if(valor===this.filtros.modelo)return;this.filtros.modelo=valor;this.filtros.color='';this.alCambiarFiltro();}
   ngOnInit(): void {
-    if (this.auth.can('UBICACIONES_CONSULTAR')) this.http.get<Sede[]>('/api/v1/ubicaciones').subscribe({
+    if (this.auth.can('UBICACIONES_CONSULTAR')) this.api.sedes().subscribe({
       next: sedes => this.sedes.set(sedes), error: () => this.sedes.set([])
     });
     if (this.modoInventario())
-      this.http.get<Opcion[]>('/api/v1/comercial/opciones').subscribe({
+      this.api.opciones().subscribe({
         next: o => this.catalogo.set(o), error: () => this.catalogo.set([])
       });
     this.cargarContadores();
@@ -102,7 +88,7 @@ export class InventarioPage implements OnInit, OnDestroy {
       const cambioGuia = (this.guiaFiltro()?.id ?? null) !== nuevaGuia;
       if (cambioGuia) {
         this.guiaFiltro.set(nuevaGuia ? { id: nuevaGuia, numeroGuia: '…' } : null);
-        if (nuevaGuia) this.http.get<{ id: number; numeroGuia: string }>(`/api/v1/llegadas/${nuevaGuia}`).subscribe({
+        if (nuevaGuia) this.api.guia(nuevaGuia).subscribe({
           next: g => this.guiaFiltro.set({ id: g.id, numeroGuia: g.numeroGuia }), error: () => {}
         });
       }
@@ -124,10 +110,10 @@ export class InventarioPage implements OnInit, OnDestroy {
 
   private cargarContadores(): void {
     if (this.auth.can('FICHAS_REGISTRAR') && this.auth.can('INVENTARIO_CONSULTAR'))
-      this.http.get<{ totalElementos: number }>('/api/v1/llegadas/pagina', { params: { estado: 'PENDIENTE', pagina: 0 } })
+      this.api.guiasPendientes()
         .subscribe({ next: p => this.guiasPendientes.set(p.totalElementos), error: () => {} });
     if (this.auth.can('DIFERENCIAS_CONSULTAR'))
-      this.http.get<{ totalElementos: number }>('/api/v1/diferencias', { params: { estado: 'PENDIENTE', pagina: 0 } })
+      this.api.diferenciasPendientes()
         .subscribe({ next: p => this.casosPendientes.set(p.totalElementos), error: () => {} });
   }
 
@@ -250,7 +236,7 @@ export class InventarioPage implements OnInit, OnDestroy {
     }
     if (this.aplicados.ubicacionId) params = params.set('ubicacionId', this.aplicados.ubicacionId);
     if (this.guiaFiltro()) params = params.set('llegadaId', this.guiaFiltro()!.id);
-    this.consultaEnCurso = this.http.get<PaginaApi>('/api/v1/motocicletas', { params }).subscribe({
+    this.consultaEnCurso = this.api.motos(params).subscribe({
       next: r => {
         if (consulta !== this.consulta) return;
         this.page.set({ ...r, items: r.items.map(i => ({ id: i.id, marca: i.marca, modelo: i.modelo, color: i.color,
@@ -268,8 +254,7 @@ export class InventarioPage implements OnInit, OnDestroy {
     if (chasis.length < 4) { this.page.set(null); return; }
     const consulta = this.consulta;
     this.error.set(''); this.loading.set(true);
-    this.consultaEnCurso = this.http.get<{ items: UnidadApi[]; pagina: number; totalElementos: number }>('/api/v1/disponibilidad',
-      { params: { chasis, pagina } }).subscribe({
+    this.consultaEnCurso = this.api.disponibilidad(chasis, pagina).subscribe({
       next: r => {
         if (consulta !== this.consulta) return;
         this.page.set({ items: r.items.map(u => ({ id: u.id, marca: u.marca, modelo: u.modelo, color: u.color, chasis: u.chasis,

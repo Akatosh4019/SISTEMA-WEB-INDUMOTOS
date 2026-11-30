@@ -1,27 +1,12 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideDownload, LucideGauge, LucideInfo, LucideStore, LucideTriangleAlert } from '@lucide/angular';
 import { apiError } from '../../../../core/http/api-error';
 import { Celda, descargarCsv } from '../../../../shared/utils/csv';
 import { POR_PAGINA as FILAS, PaginadorComponent, paginasVisibles } from '../../../../shared/components/paginador/paginador.component';
+import { RotacionStockApi } from '../../data/rotacion-stock.api';
+import { Rotacion, ModeloRotacion, TiendaReporte, ReporteRotacion } from '../../models/rotacion-stock.model';
 
-export type Rotacion = 'ALTA' | 'MEDIA' | 'BAJA' | 'SIN_VENTAS';
-export interface ModeloRotacion {
-  marca: string; modelo: string; rotacion: Rotacion; vendidas: number; ventaMensual: number;
-  enAlmacen: number; enTienda: number; enCamino: number; stock: number; minimoSugerido: number; faltante: number;
-  sinStockEnTienda: boolean;
-  /** Tiendas donde falta un modelo de alta rotación (sin unidades ni envíos en camino). */
-  tiendasSinStock: string[];
-}
-export interface TiendaReporte { id: number; nombre: string; }
-export interface ReporteRotacion {
-  dias: number; desde: string; hasta: string; criterio: string;
-  /** null = toda la empresa. */
-  tienda: TiendaReporte | null; tiendas: TiendaReporte[];
-  resumen: { alta: number; media: number; baja: number; sinVentas: number; alertasTienda: number; conFaltante: number };
-  modelos: ModeloRotacion[];
-}
 
 export const NIVELES: { codigo: Rotacion; nombre: string; tono: string }[] = [
   { codigo: 'ALTA', nombre: 'Alta', tono: 'success' }, { codigo: 'MEDIA', nombre: 'Media', tono: 'info' },
@@ -40,7 +25,7 @@ const DECIMAL = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
   styleUrl: './rotacion-stock.component.css'
 })
 export class RotacionStockComponent {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(RotacionStockApi);
   readonly ventanas = VENTANAS;
   readonly niveles = NIVELES;
   readonly dias = signal(90);
@@ -101,7 +86,7 @@ export class RotacionStockComponent {
     this.cargando.set(true); this.error.set('');
     const tienda = this.tiendaId();
     const params: Record<string, number> = tienda === null ? { dias: this.dias() } : { dias: this.dias(), tiendaId: tienda };
-    this.http.get<ReporteRotacion>('/api/v1/reportes/rotacion', { params }).subscribe({
+    this.api.rotacion(params).subscribe({
       next: r => { if (consulta === this.consulta) { this.reporte.set(r); this.tiendas.set(r.tiendas ?? []); this.cargando.set(false); } },
       error: e => { if (consulta === this.consulta) { this.error.set(apiError(e)); this.cargando.set(false); } }
     });

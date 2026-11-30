@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { Reporte, ReportesPage, topeEje } from './reportes.page';
+import { ReportesPage, topeEje } from './reportes.page';
+import { Reporte } from '../../models/reportes.model';
 
 const reporte: Reporte = {
   periodo: 'MES', desde: '2026-10-30', hasta: '2026-11-28', unidadesVendidas: 4, importeTotal: 40000,

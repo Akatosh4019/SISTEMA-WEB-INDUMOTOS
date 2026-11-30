@@ -1,5 +1,4 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -11,13 +10,9 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { nombreCampo } from '../../../../core/models/estados-moto.model';
 import { FilterBarComponent } from '../../../../shared/components/filter-bar/filter-bar.component';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
+import { DiferenciasApi } from '../../data/diferencias.api';
+import { CasoDiferencia, Pagina } from '../../models/diferencias.model';
 
-export interface CasoDiferencia {
-  id: number; motocicletaId: number; chasis: string; campo: string; valorObservado: string; descripcion: string;
-  estado: 'PENDIENTE' | 'RESUELTA' | string; reportante: string; reportadaEn: string; valorAnterior: string | null;
-  valorCorregido: string | null; fuente: string | null; resolucion: string | null; resolutor: string | null; resueltaEn: string | null;
-}
-interface Pagina { items: CasoDiferencia[]; pagina: number; totalElementos: number }
 
 const TAMANO = 10;
 
@@ -30,7 +25,7 @@ const TAMANO = 10;
   styleUrl: './diferencias.panel.css'
 })
 export class DiferenciasPanel implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(DiferenciasApi);
   readonly auth = inject(AuthService);
 
   /** Pide al contenedor abrir la ficha de la moto del caso. */
@@ -70,7 +65,7 @@ export class DiferenciasPanel implements OnInit {
   cargar(pagina: number): void {
     if (pagina < 0) return;
     this.cargando.set(true); this.error.set('');
-    this.http.get<Pagina>('/api/v1/diferencias', { params: { estado: this.filtro, pagina } }).subscribe({
+    this.api.listar(this.filtro, pagina).subscribe({
       next: v => {
         this.casos.set(v); this.pagina.set(pagina); this.cargando.set(false);
         if (this.filtro === 'PENDIENTE') this.pendientes.emit(v.totalElementos);
@@ -96,8 +91,7 @@ export class DiferenciasPanel implements OnInit {
     const c = this.caso();
     if (!c || this.busy() || !this.valorCorregido.trim() || !this.fuente.trim() || !this.resolucion.trim()) return;
     this.busy.set(true); this.errorCaso.set('');
-    this.http.post(`/api/v1/diferencias/${c.id}/resolucion`, { valorCorregido: this.valorCorregido.trim(),
-      fuente: this.fuente.trim(), resolucion: this.resolucion.trim() }).subscribe({
+    this.api.resolver(c.id, { valorCorregido: this.valorCorregido.trim(), fuente: this.fuente.trim(), resolucion: this.resolucion.trim() }).subscribe({
       next: () => { this.busy.set(false); this.caso.set(null); this.cargar(this.pagina()); },
       error: e => { this.busy.set(false); this.errorCaso.set(apiError(e)); }
     });

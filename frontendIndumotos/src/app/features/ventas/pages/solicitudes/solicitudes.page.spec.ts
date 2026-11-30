@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { SolicitudVenta } from '../../data/ventas.api';
+import { SolicitudVenta } from '../../models/ventas.model';
 import { SolicitudesVentaPage } from './solicitudes.page';
 
 const solicitud: SolicitudVenta = { id: 2, motocicletaId: 1, solicitante: 'sixto', responsable: null, tienda: 'Tienda Puruchuco',

@@ -1,4 +1,3 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,21 +10,10 @@ import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { InformeEncabezadoComponent, imprimirInforme } from '../../utils/informe-pdf';
 import { RotacionStockComponent } from '../../components/rotacion-stock/rotacion-stock.component';
+import { ReportesApi } from '../../data/reportes.api';
+import { Periodo, VistaReporte, ModeloVendido, TiendaVentas, Punto, StockModelo, Reporte, Barra } from '../../models/reportes.model';
 
-export type Periodo = 'SEMANA' | 'MES' | 'ANIO';
-/** Pestañas de Reportes; la elegida queda en la dirección (?vista=rotacion). */
-export type VistaReporte = 'ventas' | 'rotacion';
-export interface ModeloVendido { marca: string; modelo: string; cantidad: number; importe: number; }
-export interface TiendaVentas { tienda: string; cantidad: number; importe: number; }
-export interface Punto { fecha: string; cantidad: number; }
-export interface StockModelo { marca: string; modelo: string; total: number; enAlmacen: number; enTienda: number; enCamino: number; }
-export interface Reporte {
-  periodo: Periodo; desde: string; hasta: string; unidadesVendidas: number; importeTotal: number;
-  masVendidos: ModeloVendido[]; menosVendidos: ModeloVendido[]; porTienda: TiendaVentas[]; serie: Punto[]; stock: StockModelo[];
-}
 
-/** Una barra del gráfico, ya posicionada en el lienzo SVG. */
-interface Barra { x: number; y: number; ancho: number; alto: number; centro: number; punto: Punto; etiqueta: string; d: string; }
 
 const PERIODOS: { codigo: Periodo; nombre: string }[] = [
   { codigo: 'SEMANA', nombre: '7 días' }, { codigo: 'MES', nombre: '30 días' }, { codigo: 'ANIO', nombre: '12 meses' }
@@ -53,7 +41,7 @@ export function topeEje(maximo: number): number {
   styleUrl: './reportes.page.css'
 })
 export class ReportesPage {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ReportesApi);
   private readonly documento = inject(DOCUMENT);
   private readonly auth = inject(AuthService);
   readonly usuario = computed(() => this.auth.access()?.nombreUsuario ?? null);
@@ -128,7 +116,7 @@ export class ReportesPage {
   cargar(): void {
     const consulta = ++this.consulta;
     this.cargando.set(true); this.error.set('');
-    this.http.get<Reporte>('/api/v1/reportes/ventas', { params: { periodo: this.periodo() } }).subscribe({
+    this.api.ventas(this.periodo()).subscribe({
       next: r => { if (consulta === this.consulta) { this.reporte.set(r); this.cargando.set(false); } },
       error: e => { if (consulta === this.consulta) { this.error.set(apiError(e)); this.cargando.set(false); } }
     });

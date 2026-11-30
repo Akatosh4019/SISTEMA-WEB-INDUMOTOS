@@ -1,18 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SolicitudesApi } from '../../data/solicitudes.api';
+import { Linea, OpcionMotocicleta, Solicitud, Evento, Edicion, Sede } from '../../models/solicitudes.model';
 
-interface Linea { id?: number; marca: string; modelo: string; color: string; cantidad: number }
-interface OpcionMotocicleta { marca: string; modelo: string; color: string }
-interface Solicitud { id: number; estado: string; solicitante: string; destinoId: number; destinoNombre: string;
-  creadaEn?: string; observacion?: string | null; lineas: Linea[] }
-interface Evento { id: number; estado: string; fecha: string; registrador: string; motivo: string | null }
-interface Edicion { id: number; editor: string; fecha: string; destinoAnterior: string;
-  observacionAnterior: string | null; lineasAnteriores: string }
-interface Sede { id: number; codigo: string; nombre: string; tipo: string }
 
 const ESTADOS: Record<string, string> = { PENDIENTE: 'Pendiente', EN_PREPARACION: 'En preparación', ATENDIDA: 'Atendida',
   RECHAZADA: 'Rechazada', ANULADA: 'Anulada' };
@@ -110,9 +104,9 @@ const POR_PAGINA = 10;
   styles: [`:host-context([data-theme=dark]) .muted{color:var(--im-text-subtle)}:host-context([data-theme=dark]) .linea{background:var(--im-surface-soft);border-color:var(--im-border)}:host-context([data-theme=dark]) .obs{background:var(--im-surface-soft);color:var(--im-text-secondary)}.muted{color:#7d8fa3;font-size:12px}.wide{width:min(940px,100%)}.linea{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 100px auto;gap:10px;align-items:end;padding:14px;background:#f6f9fc;border:1px solid #e5edf4;border-radius:12px}.add-line{justify-self:start}h3{font-size:15px;margin:20px 0 10px}.obs{background:#f6f9fc;border-radius:9px;padding:10px 12px;margin:14px 0 0;color:#33475c}@media(max-width:850px){.linea{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.linea{grid-template-columns:1fr}}`]
 })
 export class SolicitudesPage implements OnInit, OnDestroy {
+  private readonly api = inject(SolicitudesApi);
   private temporizadorBorrador?: ReturnType<typeof setTimeout>;
   private enviado = false;
-  private readonly http = inject(HttpClient);
   readonly access = inject(AuthService);
   readonly estados = Object.entries(ESTADOS);
   readonly solicitudes = signal<Solicitud[]>([]);
@@ -155,15 +149,13 @@ export class SolicitudesPage implements OnInit, OnDestroy {
     if (this.editando() || this.enviado || this.guardando() || !this.formAbierto()) return;
     clearTimeout(this.temporizadorBorrador);
     this.temporizadorBorrador = setTimeout(() => {
-      this.http.put('/api/v1/solicitudes/borrador',
-        { destinoId: this.destinoId, observacion: this.observacion, lineas: this.lineas }).subscribe({
+      this.api.guardarBorrador({ destinoId: this.destinoId, observacion: this.observacion, lineas: this.lineas }).subscribe({
           error: err => this.error.set(apiError(err))
         });
     }, 500);
   }
   private cargarBorrador(): void {
-    this.http.get<{ contenido?: { destinoId?: number; observacion?: string; lineas?: Linea[] } }>(
-      '/api/v1/solicitudes/borrador').subscribe({
+    this.api.borrador().subscribe({
         next: borrador => {
           if (!borrador.contenido || this.enviado || this.editando()) return;
           this.destinoId = borrador.contenido.destinoId ?? 0;
@@ -209,7 +201,7 @@ export class SolicitudesPage implements OnInit, OnDestroy {
     let params = new HttpParams().set('pagina', this.pagina()).set('tamano', POR_PAGINA);
     if (this.busqueda.trim()) params = params.set('buscar', this.busqueda.trim());
     if (this.estado) params = params.set('estado', this.estado);
-    this.http.get<Solicitud[]>('/api/v1/solicitudes', { params, observe: 'response' }).subscribe({
+    this.api.listar(params).subscribe({
       next: respuesta => { if (consulta !== this.consulta) return;
         const datos = respuesta.body ?? [];
         this.solicitudes.set(datos);
@@ -239,13 +231,13 @@ export class SolicitudesPage implements OnInit, OnDestroy {
     this.error.set(''); this.guardando.set(true); clearTimeout(this.temporizadorBorrador);
     const datos = { destinoId:this.destinoId, observacion:this.observacion, lineas:this.lineas };
     const editada = this.editando();
-    const peticion = editada ? this.http.put<Solicitud>(`/api/v1/solicitudes/${editada.id}`, datos)
-      : this.http.post<Solicitud>('/api/v1/solicitudes', datos);
+    const peticion = editada ? this.api.editar(editada.id, datos)
+      : this.api.crear(datos);
     peticion.subscribe({
       next: s => { this.guardando.set(false); this.formAbierto.set(false);
         if (!editada) {
           this.enviado = true;
-          this.http.delete('/api/v1/solicitudes/borrador').subscribe({
+          this.api.borrarBorrador().subscribe({
             next: () => { this.enviado = false; },
             error: err => { this.enviado = false; this.error.set(apiError(err)); }
           });
@@ -258,8 +250,8 @@ export class SolicitudesPage implements OnInit, OnDestroy {
 
   ver(s: Solicitud): void {
     this.detalle.set(s); this.eventos.set([]); this.ediciones.set([]);
-    this.http.get<Evento[]>(`/api/v1/solicitudes/${s.id}/seguimiento`).subscribe({ next: e => this.eventos.set(e), error: () => {} });
-    this.http.get<Edicion[]>(`/api/v1/solicitudes/${s.id}/ediciones`).subscribe({ next: e => this.ediciones.set(e), error: () => {} });
+    this.api.seguimiento(s.id).subscribe({ next: e => this.eventos.set(e), error: () => {} });
+    this.api.ediciones(s.id).subscribe({ next: e => this.ediciones.set(e), error: () => {} });
   }
 
   pedirAnulacion(s: Solicitud): void { this.motivo = ''; this.error.set(''); this.confirmacion.set(''); this.anulando.set(s); }
@@ -268,7 +260,7 @@ export class SolicitudesPage implements OnInit, OnDestroy {
     const s = this.anulando();
     if (!s || !this.motivo.trim() || this.guardando()) return;
     this.guardando.set(true); this.error.set('');
-    this.http.post(`/api/v1/solicitudes/${s.id}/anulacion`, { motivo: this.motivo.trim() }).subscribe({
+    this.api.anular(s.id, this.motivo.trim()).subscribe({
       next: () => { this.guardando.set(false); this.anulando.set(null); this.confirmacion.set(`Solicitud #${s.id} anulada.`); this.cargar(); },
       error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
     });
@@ -277,11 +269,11 @@ export class SolicitudesPage implements OnInit, OnDestroy {
   private cargarOpciones(): void {
     if (this.opcionesCargadas) return;
     this.opcionesCargadas = true;
-    this.http.get<OpcionMotocicleta[]>('/api/v1/solicitudes/opciones-motocicleta').subscribe({
+    this.api.opciones().subscribe({
       next: opciones => { this.opciones.set(opciones); this.marcas.set([...new Set(opciones.map(o => o.marca))]); },
       error: err => { this.opcionesCargadas = false; this.error.set(apiError(err)); }
     });
-    this.http.get<Sede[]>('/api/v1/ubicaciones').subscribe({
+    this.api.sedes().subscribe({
       next: sedes => this.sedes.set(sedes.filter(sede => sede.tipo === 'TIENDA' && !sede.codigo?.startsWith('DEMO_'))),
       error: err => this.error.set(apiError(err))
     });

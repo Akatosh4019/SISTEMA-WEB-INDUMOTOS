@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { MotoVenta } from '../../data/ventas.api';
+import { MotoVenta } from '../../models/ventas.model';
 import { BuscarMotosPage } from './buscar.page';
 
 const moto: MotoVenta = { id: 1, marca: 'RONCO', modelo: 'CITY', color: 'GRIS', chasisVista: '**** 1234', ubicacion: 'Tienda Puruchuco',

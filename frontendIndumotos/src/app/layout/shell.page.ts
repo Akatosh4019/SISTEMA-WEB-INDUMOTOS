@@ -1,4 +1,3 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -16,17 +15,10 @@ import { PreferenciaTema, ThemeService } from '../core/theme/theme.service';
 import { ModalComponent } from '../shared/components/modal/modal.component';
 import { PerfilModalComponent } from './perfil-modal.component';
 import { LogoComponent } from '../shared/components/logo/logo.component';
+import { ShellApi } from './data/shell.api';
+import { NavItem, NavSection } from './models/shell.model';
 
-interface NavItem {
-  label: string;
-  route: string;
-  icon: LucideIcon;
-  /** Basta con uno de estos permisos para ver la opción. Vacío = siempre visible. */
-  permissions: string[];
-  exact?: boolean;
-}
 
-interface NavSection { title: string; items: NavItem[]; }
 
 const NAV: NavSection[] = [
   {
@@ -79,6 +71,7 @@ const NAV: NavSection[] = [
   styleUrl: './shell.page.css'
 })
 export class ShellPage {
+  private readonly api = inject(ShellApi);
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -124,7 +117,6 @@ export class ShellPage {
     const acceso = this.auth.access();
     return acceso && acceso.modo !== 'PANTALLA' ? acceso.avisoSede ?? null : null;
   });
-  private readonly http = inject(HttpClient);
 
   constructor() {
     // Una cuenta de pantalla (Vitrina) nunca recibe el aviso de inactividad; lo decide el backend (modo).
@@ -136,7 +128,7 @@ export class ShellPage {
     });
     inject(DestroyRef).onDestroy(() => this.inactividad.detener());
     this.auth.loadAccess().subscribe({ error: () => { /* El interceptor gestiona 401. */ } });
-    this.http.get<{ debeCambiarClave?: boolean }>('/api/v1/auth/perfil').subscribe({
+    this.api.perfil().subscribe({
       next: perfil => this.debeCambiarClave.set(!!perfil.debeCambiarClave),
       error: () => { /* Aviso opcional: no bloquea el uso del sistema. */ }
     });
