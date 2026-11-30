@@ -81,5 +81,17 @@ export function esCorreoGmail(valor: string): boolean {
   return correo.length <= 160 && /^[a-z0-9](?:[a-z0-9.]*[a-z0-9])?@gmail\.com$/.test(correo) && !correo.includes('..');
 }
 
-export const MENSAJE_CELULAR = 'Escribe un celular de 9 dígitos que empiece con 9.';
+
+/**
+ * Qué le falta al celular, con un mensaje según el problema (null si está bien):
+ * vacío, no empieza con 9, o faltan dígitos para llegar a 9.
+ */
+export function errorCelular(valor: string | null | undefined, vacio = 'Escribe el número de celular.'): string | null {
+  const digitos = digitosCelular(valor);
+  if (!digitos) return vacio;
+  if (digitos[0] !== '9') return 'El celular debe empezar con 9.';
+  const faltan = 9 - digitos.length;
+  if (faltan > 0) return `Faltan ${faltan} ${faltan === 1 ? 'dígito' : 'dígitos'}: el celular debe tener 9 dígitos.`;
+  return null;
+}
 export const MENSAJE_GMAIL = 'Escribe un correo de Gmail, por ejemplo nombre@gmail.com.';

@@ -10,7 +10,7 @@ import {
 import { apiError } from '../../core/api-error';
 import { reglasDeComposicion } from '../../core/clave';
 import { AuthService } from '../../core/auth.service';
-import { MENSAJE_CELULAR, MENSAJE_GMAIL, celularConEspacios, documentoCompleto, esCorreoGmail, formatearCelularEn, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
+import { MENSAJE_GMAIL, celularConEspacios, documentoCompleto, errorCelular, esCorreoGmail, formatearCelularEn, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
 
 interface Perfil {
   nombreCompleto: string;
@@ -240,8 +240,8 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     if (this.guardando() || !p || this.modo() !== 'datos') return;
     const f = this.form, errores: Partial<Record<Campo, string>> = {};
     const telefono = normalizarCelular(f.telefono);
-    if (!f.telefono.trim()) errores.telefono = 'Escribe tu celular.';
-    else if (telefono === null) errores.telefono = MENSAJE_CELULAR;
+    const errorTelefono = errorCelular(f.telefono, 'Escribe tu celular.');
+    if (errorTelefono) errores.telefono = errorTelefono;
     const nombre = f.nombreCompleto.trim().replace(/\s+/g, ' ');
     const documento = f.documento.trim().toUpperCase();
     const usuario = f.nombreUsuario.trim().toLowerCase();
