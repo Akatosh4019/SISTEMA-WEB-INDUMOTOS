@@ -65,13 +65,13 @@ describe('Nuevo trabajador: datos completos y contraseña', () => {
   it('envía tipo de documento, correo y teléfono, y exige sede para Comercial', async () => {
     const { http, page } = crear();
     page.form = { tipoDocumento: 'DNI', documento: '27427864', nombreCompleto: 'Jose Pedro Castillo Terrones',
-      nombreUsuario: 'jcastillo', telefono: '987 654 321', correo: 'jose@gmail.com', rolCodigo: 'ALMACEN', tiendaId: null, clave: '', sedes: [5], sedePrincipalId: 5 };
+      nombreUsuario: 'jcastillo', telefono: '987 654 321', correo: 'jose.castillo@gmail.com', rolCodigo: 'ALMACEN', tiendaId: null, clave: '', sedes: [5], sedePrincipalId: 5 };
     page.generarClaveNueva();
     expect(page.form.clave.length).toBe(16);
     expect(page.verClave()).toBe(true);
     page.guardar();
     const req = http.expectOne('/api/v1/usuarios');
-    expect(req.request.body).toMatchObject({ tipoDocumento: 'DNI', documento: '27427864', correo: 'jose@gmail.com',
+    expect(req.request.body).toMatchObject({ tipoDocumento: 'DNI', documento: '27427864', correo: 'jose.castillo@gmail.com',
       telefono: '987 654 321', rolCodigo: 'ALMACEN', tiendaId: null, sedes: [5], sedePrincipalId: 5 });
     req.flush({ id: 9, nombreCompleto: 'Jose Pedro Castillo Terrones', nombreUsuario: 'jcastillo', rolCodigo: 'ALMACEN' });
     expect(page.created()?.nombreUsuario).toBe('jcastillo');
@@ -112,7 +112,8 @@ describe('Sedes del trabajador', () => {
     const { page } = crear();
     page.sedesEmpresa.set([{ id: 1, nombre: 'Almacén Puruchuco', tipo: 'ALMACEN' }, { id: 2, nombre: 'Tienda Puruchuco', tipo: 'TIENDA' },
       { id: 3, nombre: 'Tienda Norte', tipo: 'TIENDA' }]);
-    page.form = { ...page.form, documento: '27427864', nombreCompleto: 'Ana', nombreUsuario: 'ana', telefono: '912345678', correo: 'ana.prueba@gmail.com', clave: 'Clave-Segura12345', rolCodigo: 'ALMACEN' };
+    page.form = { ...page.form, documento: '27427864', nombreCompleto: 'Ana', nombreUsuario: 'ana', clave: 'Clave-Segura12345', rolCodigo: 'ALMACEN',
+      telefono: '987654321', correo: 'ana.lima@gmail.com' };
     page.guardar();
     expect(page.error()).toContain('la sede donde trabaja');
     expect(page.err('sedes')).toContain('la sede donde trabaja');
@@ -191,11 +192,11 @@ describe('Formulario: obligatorios y errores por campo', () => {
     expect(el.querySelectorAll('#form-trabajador .im-required').length).toBeGreaterThanOrEqual(6);
     const guardar = el.querySelector('button[form="form-trabajador"]') as HTMLButtonElement;
     expect(guardar.disabled).toBe(false);
-    page.form.telefono = 'abc'; page.form.correo = 'malo@';
+    page.form.telefono = '997 652 79'; page.form.correo = 'malo@';
     page.guardar();
     fixture.detectChanges();
     expect(page.err('documento')).toContain('número de documento');
-    expect(page.err('telefono')).toContain('celular de 9 dígitos'); // misma regla que Mi perfil y la API
+    expect(page.err('telefono')).toBe('Faltan 1 dígito: el celular debe tener 9 dígitos.'); // misma regla que Mi perfil
     expect(page.err('correo')).toContain('correo válido');
     expect(page.err('clave')).toContain('contraseña inicial');
     expect(el.querySelectorAll('.im-field-error').length).toBeGreaterThanOrEqual(5);
@@ -234,5 +235,129 @@ describe('Bandeja de solicitudes de acceso', () => {
     fixture.detectChanges();
     expect(page.errorBandeja()).toContain('venció');
     http.expectOne('/api/v1/solicitudes-acceso').flush([]);
+  });
+});
+
+describe('Nuevo trabajador: avisos mientras se llena', () => {
+  it('el celular dice qué le falta: dígitos o empezar con 9', () => {
+    const { page } = crear();
+    page.form.telefono = '997 652';
+    expect(page.err('telefono')).toBe(''); // mientras escribe no molesta
+    page.tocar('telefono');
+    expect(page.err('telefono')).toBe('Faltan 3 dígitos: el celular debe tener 9 dígitos.');
+    page.form.telefono = '';
+    expect(page.err('telefono')).toBe('Escribe el celular del trabajador.');
+    page.tocados.set(new Set());
+    page.form.telefono = '887';
+    expect(page.err('telefono')).toBe('El celular debe empezar con 9.'); // se avisa de inmediato
+    page.form.telefono = '997 652 791';
+    expect(page.err('telefono')).toBe('');
+  });
+
+  it('avisa si el nombre de usuario ya existe y confirma cuando está libre', async () => {
+    const { fixture, http, page } = crear();
+    page.form.nombreUsuario = 'JSanchez'; page.alEscribirUsuario('JSanchez');
+    await espera(450);
+    http.expectOne(r => r.url === '/api/v1/usuarios/disponibilidad' && r.params.get('nombreUsuario') === 'jsanchez')
+      .flush({ nombreUsuario: 'jsanchez', disponible: false });
+    fixture.detectChanges();
+    expect(page.err('nombreUsuario')).toContain('ya existe');
+    page.form.nombreUsuario = 'jsanchez2'; page.alEscribirUsuario('jsanchez2');
+    await espera(450);
+    http.expectOne(r => r.url === '/api/v1/usuarios/disponibilidad').flush({ nombreUsuario: 'jsanchez2', disponible: true });
+    fixture.detectChanges();
+    expect(page.err('nombreUsuario')).toBe('');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Usuario disponible');
+  });
+
+  it('el correo queda en minúsculas al salir del campo', () => {
+    const { page } = crear();
+    page.form.correo = '  Jade.Sanchez@Gmail.com ';
+    page.alSalirDelCorreo();
+    expect(page.form.correo).toBe('jade.sanchez@gmail.com');
+    expect(page.err('correo')).toBe('');
+  });
+
+  it('pide confirmar antes de cerrar con datos escritos; vacío se cierra directo', () => {
+    const { page } = crear();
+    page.cerrarNuevo();
+    expect(page.nuevoAbierto()).toBe(false);
+    page.abrirNuevo(); page.form.nombreCompleto = 'Ana Lima';
+    page.cerrarNuevo();
+    expect(page.nuevoAbierto()).toBe(true);
+    expect(page.confirmandoSalida()).toBe(true);
+    page.seguirEditando();
+    expect(page.confirmandoSalida()).toBe(false);
+    page.cerrarNuevo(); page.cerrarNuevo(); // Cancelar y luego confirmar
+    expect(page.nuevoAbierto()).toBe(false);
+  });
+
+  it('al registrar muestra el usuario y la contraseña inicial para entregarla', () => {
+    const { fixture, http, page } = crear();
+    page.form = { ...page.form, tipoDocumento: 'DNI', documento: '27427864', nombreCompleto: 'Ana Lima', nombreUsuario: 'alima',
+      telefono: '987 654 321', correo: 'ana.lima@gmail.com', rolCodigo: 'ADMIN', clave: 'Clave-Segura-2026!' };
+    page.guardar();
+    http.expectOne(r => r.method === 'POST' && r.url === '/api/v1/usuarios')
+      .flush({ id: 9, nombreCompleto: 'Ana Lima', nombreUsuario: 'alima', rolCodigo: 'ADMIN' });
+    http.match(() => true).forEach(r => r.flush({ items: [], pagina: 0, totalElementos: 0 }));
+    fixture.detectChanges();
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Trabajador Ana Lima registrado');
+    expect(texto).toContain('alima');
+    expect(texto).not.toContain('Clave-Segura-2026!'); // oculta hasta pulsar "Ver"
+    page.verClaveCreada.set(true); fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Clave-Segura-2026!');
+    expect(page.form.clave).toBe('');
+    page.cerrarResumen();
+    expect(page.created()).toBeNull();
+  });
+});
+
+describe('Ficha: editar datos del trabajador', () => {
+  const datos = { nombreCompleto: 'Miguel Rojas', nombreUsuario: 'miguel', tipoDocumento: 'DNI', documento: '75711318',
+    telefono: '987 654 321', correo: 'miguel@indumotos.test', creadoPor: 'admin', debeCambiarClave: false };
+  function editar() {
+    const r = crear();
+    r.page.cerrarNuevo();
+    r.page.seleccionId.set(2); r.page.datos.set(datos as never);
+    r.page.abrirEdicion(2);
+    return r;
+  }
+
+  it('muestra cada error debajo de su campo y no guarda', () => {
+    const { page, http } = editar();
+    page.datosForm.nombreCompleto = ' '; page.datosForm.telefono = '987 65'; page.datosForm.correo = 'miguel@';
+    page.guardarDatos(2);
+    expect(page.errDato('nombreCompleto')).toBe('Escribe el nombre completo.');
+    expect(page.errDato('telefono')).toBe('Faltan 4 dígitos: el celular debe tener 9 dígitos.');
+    expect(page.errDato('correo')).toContain('correo válido');
+    expect(page.errorDetalle()).toBe('');
+    http.expectNone(r => r.method === 'PUT');
+    page.datosForm.telefono = '987 654 321'; page.quitarErrorDato('telefono');
+    expect(page.errDato('telefono')).toBe('');
+  });
+
+  it('guarda los datos conservando el correo ya registrado', () => {
+    const { page, http } = editar();
+    page.datosForm.nombreCompleto = 'Miguel Rojas Díaz';
+    page.guardarDatos(2);
+    const req = http.expectOne(r => r.method === 'PUT' && r.url === '/api/v1/usuarios/2/datos');
+    expect(req.request.body).toMatchObject({ correo: 'miguel@indumotos.test', telefono: '987 654 321' });
+  });
+
+  it('pide confirmar antes de descartar cambios; sin cambios cancela directo', () => {
+    const { page } = editar();
+    page.cancelarEdicion();
+    expect(page.editandoDatos()).toBe(false);
+    page.abrirEdicion(2); page.datosForm.correo = 'miguel.rojas@gmail.com';
+    page.cancelarEdicion();
+    expect(page.editandoDatos()).toBe(true);
+    expect(page.confirmandoCancelar()).toBe(true);
+    page.confirmandoCancelar.set(false);
+    page.cerrarDetalle(); // Esc tampoco descarta sin confirmar
+    expect(page.seleccionId()).toBe(2);
+    expect(page.confirmandoCancelar()).toBe(true);
+    page.descartarEdicion();
+    expect(page.editandoDatos()).toBe(false);
   });
 });

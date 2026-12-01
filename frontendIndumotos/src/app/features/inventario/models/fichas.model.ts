@@ -72,6 +72,7 @@ export interface FotoGuia {
   url: string;
 }
 export interface EstadoRegistro {
+  version?: string;
   terminado: boolean;
   recibidas: number;
   registradas: number;

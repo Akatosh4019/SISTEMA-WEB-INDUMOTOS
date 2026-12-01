@@ -77,6 +77,7 @@ export class FichasPage implements OnInit, OnDestroy {
   readonly paginaLlegadas = signal<PaginaLlegadas | null>(null);
   readonly detalleLlegada = signal<DetalleLlegada | null>(null);
   readonly bloques = signal<BorradorMoto[]>([]);
+  private versionRegistro: string | undefined;
   readonly registroTerminado = signal(false);
   readonly registroCargado = signal(false);
   readonly paginaBloques = signal(0);
@@ -281,6 +282,7 @@ export class FichasPage implements OnInit, OnDestroy {
     this.detalleLlegada.set(null);
     this.form.llegadaId = null;
     this.bloques.set([]);
+    this.versionRegistro = undefined;
     this.registroTerminado.set(false);
     this.registroCargado.set(false);
     this.paginaBloques.set(0);
@@ -316,6 +318,7 @@ export class FichasPage implements OnInit, OnDestroy {
     this.guiaBusqueda = llegada.numeroGuia;
     this.detalleLlegada.set(null);
     this.bloques.set([]);
+    this.versionRegistro = undefined;
     this.registroTerminado.set(false);
     this.registroCargado.set(false);
     this.paginaBloques.set(0);
@@ -331,6 +334,7 @@ export class FichasPage implements OnInit, OnDestroy {
         this.api.registro(llegada.id).subscribe({
           next: (estado) => {
             if (this.form.llegadaId !== llegada.id) return;
+            this.versionRegistro = estado.version;
             this.registroTerminado.set(estado.terminado);
             this.registroCargado.set(true);
             const borradores = new Map(estado.borradores.map((b) => [b.posicion, b]));
@@ -529,8 +533,9 @@ export class FichasPage implements OnInit, OnDestroy {
       dua: bloque.dua,
       itemDua: bloque.itemDua,
     };
-    this.api.guardarBorrador(llegadaId, indice + 1, datos).subscribe({
-      next: () => {
+    this.api.guardarBorrador(llegadaId, indice + 1, datos, this.versionRegistro).subscribe({
+      next: (estado) => {
+        if (this.form.llegadaId === llegadaId) this.versionRegistro = estado.version;
         this.busy.set(false);
         this.actualizarBloque(indice, { guardada: true, error: '', fieldErrors: {} });
       },
@@ -569,6 +574,7 @@ export class FichasPage implements OnInit, OnDestroy {
     this.detalleLlegada.set(null);
     this.form.llegadaId = null;
     this.bloques.set([]);
+    this.versionRegistro = undefined;
     this.registroTerminado.set(false);
     this.registroCargado.set(false);
     this.ocrMensaje.set('');

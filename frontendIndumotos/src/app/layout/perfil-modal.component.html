@@ -44,12 +44,12 @@
                   <div>
                     <h3 id="pf-b-personal">Información personal</h3>
                     <p>{{ reglas().editaTodo ? 'Puedes actualizarla con «Editar datos».'
-                      : 'Tú actualizas tu teléfono. El nombre, el documento y el correo los corrige Administración.' }}</p>
+                      : 'Tú actualizas tu teléfono. El nombre, el DNI y el correo los corrige Administración.' }}</p>
                   </div>
                 </header>
                 <dl class="pf-lista">
                   <div class="pf-fila"><dt>Nombre completo</dt><dd>{{ p.nombreCompleto }}</dd></div>
-                  <div class="pf-fila"><dt>Documento</dt>
+                  <div class="pf-fila"><dt>DNI</dt>
                     <dd>@if (documento(); as d) { {{ d }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
                   <div class="pf-fila"><dt>Teléfono</dt>
                     <dd>@if (p.telefono) { +51 {{ p.telefono }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd></div>
@@ -144,7 +144,7 @@
               } @else {
                 <dl class="pf-lista pf-bloqueado">
                   <div class="pf-fila"><dt>Nombre completo</dt><dd>{{ p.nombreCompleto }}</dd><span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
-                  <div class="pf-fila"><dt>Documento</dt>
+                  <div class="pf-fila"><dt>DNI</dt>
                     <dd>@if (documento(); as d) { {{ d }} } @else { <span class="pf-vacio">Sin registrar</span> }</dd>
                     <span class="pf-candado"><svg lucideLock [size]="13"></svg>Administración</span></div>
                   <div class="pf-fila"><dt>Correo</dt>
@@ -156,10 +156,10 @@
               <label for="pf-telefono">Teléfono celular</label>
               <div class="pf-campo" [class.pf-campo--error]="errores().telefono">
                 <span class="pf-prefijo">+51</span>
-                <input id="pf-telefono" name="telefono" type="tel" inputmode="tel" [(ngModel)]="form.telefono" (ngModelChange)="quitarError('telefono')" maxlength="16" placeholder="987 654 321" autocomplete="tel-national">
+                <input id="pf-telefono" name="telefono" type="tel" inputmode="numeric" [ngModel]="form.telefono" (input)="form.telefono = formatearCelular(pfTelefono); quitarError('telefono')" #pfTelefono placeholder="987 654 321" autocomplete="tel-national">
               </div>
               @if (errores().telefono; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
-              @else { <p class="pf-ayuda">9 dígitos que empiecen con 9. Déjalo vacío para quitarlo.</p> }
+              @else { <p class="pf-ayuda">Ingrese 9 dígitos.</p> }
 
               @if (reglas().editaTodo) {
                 <label for="pf-correo">Correo</label>
@@ -167,7 +167,7 @@
                   <input id="pf-correo" name="correo" type="email" [(ngModel)]="form.correo" (ngModelChange)="quitarError('correo')" maxlength="160" autocomplete="email" placeholder="nombre@empresa.com">
                 </div>
                 @if (errores().correo; as e) { <p class="pf-ayuda pf-ayuda--error"><svg lucideCircleAlert [size]="13"></svg>{{ e }}</p> }
-                @else { <p class="pf-ayuda">Sirve para recuperar el acceso. Déjalo vacío si no tienes.</p> }
+                @else { <p class="pf-ayuda">Opcional.</p> }
 
                 <label for="pf-usuario">Nombre de usuario</label>
                 <div class="pf-campo" [class.pf-campo--error]="errores().nombreUsuario">

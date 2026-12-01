@@ -240,3 +240,13 @@
     flex: 1;
   }
 }
+
+/* Fotografías propias de la moto */
+.fotos-moto { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--im-space-3); }
+.fotos-moto li { display: grid; gap: var(--im-space-1); }
+.fotos-moto img, .foto-cargando { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--im-radius-lg); border: 1px solid var(--im-border); background: var(--im-surface-soft); }
+.foto-cargando { display: grid; place-items: center; font-size: var(--im-text-xs); color: var(--im-text-subtle); }
+.fotos-moto small { font-size: var(--im-text-xs); color: var(--im-text-subtle); }
+.fotos-moto .im-link { justify-self: start; display: inline-flex; align-items: center; gap: var(--im-space-1); }
+.foto-adjuntar { margin-top: var(--im-space-3); cursor: pointer; }
+.foto-adjuntar.disabled { opacity: .55; pointer-events: none; }

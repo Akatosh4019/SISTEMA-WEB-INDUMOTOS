@@ -25,6 +25,12 @@
 .doc-grid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); }
 .im-field > span svg { vertical-align: -2px; margin-right: 2px; color: var(--im-text-subtle); }
 /* Campo DNI: lupa e indicador de estado dentro del campo */
+.celular { display: flex; align-items: stretch; }
+.celular-prefijo { display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid var(--im-border); border-right: 0;
+  border-radius: var(--im-radius-sm, 8px) 0 0 var(--im-radius-sm, 8px); background: var(--im-surface-muted, var(--im-surface)); color: var(--im-text-muted);
+  font-size: var(--im-text-sm); font-variant-numeric: tabular-nums; }
+.celular input { flex: 1; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.celular.invalido .celular-prefijo { border-color: var(--im-danger); }
 .dni-input { position: relative; display: flex; }
 .dni-input input { flex: 1; min-width: 0; padding-right: 40px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .dni-input.con-lupa input { padding-right: 76px; }
@@ -79,7 +85,7 @@
 .edit-worker { margin: 0 8px var(--im-space-4) 0; }
 .worker-edit { display: grid; gap: var(--im-space-3); padding: var(--im-space-4); border: 1px solid var(--im-border); border-radius: var(--im-radius-md); background: var(--im-surface-soft); margin-bottom: var(--im-space-4); }
 .worker-edit h3 { margin: 0; font-size: var(--im-text); }
-.form-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.form-actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .section-title { display: flex; align-items: center; gap: 6px; font-size: 15px; margin: var(--im-space-5) 0 var(--im-space-3); color: var(--im-navy-900); }
 .section-title:first-child { margin-top: 0; }
 .permission-grid { list-style: none; margin: 0 0 var(--im-space-4); padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -177,3 +183,15 @@
 .clave-historial li strong { color: var(--im-ink); font-weight: 700; }
 .clave-historial li span { color: var(--im-text-muted); }
 .clave-historial .im-field-hint { margin: 0; }
+/* Usuario disponible, aviso al cerrar y resumen del alta */
+.im-input.disponible { border-color: var(--im-success); }
+.usuario-libre { display: inline-flex; align-items: center; gap: 4px; color: var(--im-success); }
+.salida-aviso { display: flex; align-items: center; gap: 6px; margin: 0 auto 0 0; color: var(--im-warning); font-size: var(--im-text-sm); font-weight: 600; }
+.alta-resumen { margin: 0 0 var(--im-space-4); padding: var(--im-space-3) var(--im-space-4); border: 1px solid var(--im-success); border-radius: var(--im-radius-sm); background: var(--im-success-bg); }
+.alta-cabecera { display: flex; align-items: center; gap: 8px; color: var(--im-success); }
+.alta-cabecera button { margin-left: auto; }
+.alta-resumen p, .alta-resumen small { margin: 4px 0; color: var(--im-text-muted); font-size: var(--im-text-sm); }
+.alta-datos { display: flex; flex-wrap: wrap; gap: var(--im-space-2) var(--im-space-5); margin: var(--im-space-2) 0; }
+.alta-datos dt { font-size: var(--im-text-xs); color: var(--im-text-muted); }
+.alta-datos dd { display: flex; align-items: center; gap: 4px; margin: 0; font-weight: 600; }
+@media (max-width: 640px) { .footer { flex-wrap: wrap; } .salida-aviso { flex-basis: 100%; } }

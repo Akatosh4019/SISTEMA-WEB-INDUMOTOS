@@ -54,10 +54,11 @@ export class FichasApi {
   sugerenciasOcr(id: number) {
     return this.http.get<ResultadoOcr>(`/api/v1/llegadas/${id}/sugerencias-ocr`);
   }
-  guardarBorrador(id: number, posicion: number, datos: unknown) {
+  guardarBorrador(id: number, posicion: number, datos: unknown, version?: string) {
     return this.http.put<EstadoRegistro>(
       `/api/v1/llegadas/${id}/registro/borradores/${posicion}`,
       datos,
+      version ? { headers: { 'If-Match': version } } : {},
     );
   }
 }

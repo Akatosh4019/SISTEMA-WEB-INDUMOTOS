@@ -46,7 +46,7 @@ describe('UsuariosPage', () => {
     const opciones=[...fixture.nativeElement.querySelectorAll('#rol option')].map((o: HTMLOptionElement)=>o.textContent!.trim());
     expect(opciones).toEqual(['Almacén','Comercial','Supervisor de tienda']);
     await fixture.whenStable();
-    page.form={tipoDocumento:'DNI',documento:'27427864',nombreCompleto:'Ana Lima',nombreUsuario:'ana',telefono:'987654321',correo:'ana@gmail.com',rolCodigo:'COMERCIAL',tiendaId:null,clave:'Clave-Temporal123',sedes:[],sedePrincipalId:null};
+    page.form={tipoDocumento:'DNI',documento:'27427864',nombreCompleto:'Ana Lima',nombreUsuario:'ana',telefono:'987654321',correo:'ana.lima@gmail.com',rolCodigo:'COMERCIAL',tiendaId:null,clave:'Clave-Temporal123',sedes:[],sedePrincipalId:null};
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#sedesNuevo')).not.toBeNull();
     page.guardar();

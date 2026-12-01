@@ -9,7 +9,7 @@ import {
 import { apiError } from '../core/http/api-error';
 import { reglasDeComposicion } from '../core/auth/clave';
 import { AuthService } from '../core/auth/auth.service';
-import { documentoCompleto, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
+import { celularConEspacios, documentoCompleto, errorCelular, formatearCelularEn, iniciales, normalizarCelular, perfilDeRol } from './perfil-rol';
 import { PerfilModalApi } from './data/perfil-modal.api';
 import { Perfil, Modo, Campo, FormDatos, DatosTrabajador } from './models/perfil-modal.model';
 
@@ -171,7 +171,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     this.limpiar();
     if (!this.reglas().editaTodo) {
       this.empezarEdicion({ nombreCompleto: p.nombreCompleto, tipoDocumento: '', documento: p.documento ?? '',
-        telefono: p.telefono ?? '', correo: p.correo ?? '', nombreUsuario: p.nombreUsuario });
+        telefono: celularConEspacios(p.telefono), correo: p.correo ?? '', nombreUsuario: p.nombreUsuario });
       return;
     }
     // Administración edita con la API de Trabajadores: se leen todos los datos para no borrar el tipo de documento ni el correo.
@@ -182,7 +182,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
       next: d => {
         this.guardando.set(false);
         this.empezarEdicion({ nombreCompleto: d.nombreCompleto, tipoDocumento: d.tipoDocumento ?? 'DNI', documento: d.documento ?? '',
-          telefono: d.telefono ?? '', correo: d.correo ?? '', nombreUsuario: d.nombreUsuario });
+          telefono: celularConEspacios(d.telefono), correo: d.correo ?? '', nombreUsuario: d.nombreUsuario });
       },
       error: err => { this.guardando.set(false); this.error.set(apiError(err)); }
     });
@@ -204,6 +204,9 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     this.verClave.set({}); this.cambiosClave.update(n => n + 1);
   }
 
+  /** Celular con +51 fijo: solo 9 dígitos, mostrados como "987 654 321". */
+  formatearCelular(input: HTMLInputElement): string { return formatearCelularEn(input); }
+
   quitarError(campo: Campo): void {
     if (this.errores()[campo]) this.errores.update(e => ({ ...e, [campo]: undefined }));
     this.error.set('');
@@ -213,8 +216,9 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
     const p = this.perfil();
     if (this.guardando() || !p || this.modo() !== 'datos') return;
     const f = this.form, errores: Partial<Record<Campo, string>> = {};
-    const telefono = f.telefono.trim() ? normalizarCelular(f.telefono) : '';
-    if (telefono === null) errores.telefono = 'Escribe un celular de 9 dígitos que empiece con 9, o déjalo vacío.';
+    const telefono = normalizarCelular(f.telefono);
+    const errorTelefono = errorCelular(f.telefono, 'Escribe tu celular.');
+    if (errorTelefono) errores.telefono = errorTelefono;
     const nombre = f.nombreCompleto.trim().replace(/\s+/g, ' ');
     const documento = f.documento.trim().toUpperCase();
     const usuario = f.nombreUsuario.trim().toLowerCase();
@@ -247,7 +251,7 @@ export class PerfilModalComponent implements OnInit, OnDestroy {
       });
     } else {
       this.api.cambiarTelefono(telefono).subscribe({
-        next: perfil => { this.perfil.set(perfil); this.terminar(telefono ? 'Teléfono actualizado' : 'Teléfono quitado'); },
+        next: perfil => { this.perfil.set(perfil); this.terminar('Teléfono actualizado'); },
         error: err => { this.error.set(apiError(err)); this.guardando.set(false); }
       });
     }

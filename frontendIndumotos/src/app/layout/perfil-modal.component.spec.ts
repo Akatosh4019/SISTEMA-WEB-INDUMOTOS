@@ -41,12 +41,14 @@ describe('PerfilModalComponent', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('al abrir muestra primero los datos, sin permisos, y la opción Editar datos', () => {
-    const { c, texto, botones } = abrir(PERFILES['comercial']);
+    const { c, el, texto, botones } = abrir(PERFILES['comercial']);
     expect(c.modo()).toBe('ver');
     expect(texto()).toContain('Información personal');
     expect(texto()).toContain('MR');
     expect(texto()).toContain('45871236'); // el número se muestra completo
-    expect(texto()).not.toContain('DNI 45871236'); // sin la palabra DNI
+    // La etiqueta dice "DNI" y el valor es solo el número completo.
+    const filaDni = [...el.querySelectorAll('.pf-fila')].find(f => f.querySelector('dt')?.textContent?.trim() === 'DNI');
+    expect(filaDni?.querySelector('dd')?.textContent?.trim()).toBe('45871236');
     expect(texto()).not.toContain('••••');
     expect(texto()).toContain('Tienda Puruchuco');
     expect(texto()).not.toContain('permiso');
@@ -88,14 +90,12 @@ describe('PerfilModalComponent', () => {
     expect(texto()).toContain('+51 987 654 321');
   });
 
-  it('permite quitar el teléfono registrado', () => {
+  it('el teléfono es obligatorio: no se puede quitar', () => {
     const { c, http } = abrir(PERFILES['almacen']);
     c.editarDatos(); c.form.telefono = '';
     c.guardarDatos();
-    const req = http.expectOne('/api/v1/auth/perfil/telefono');
-    expect(req.request.body).toEqual({ telefono: '' });
-    req.flush({ ...PERFILES['almacen'], telefono: null });
-    expect(c.aviso()).toBe('Teléfono quitado');
+    http.expectNone('/api/v1/auth/perfil/telefono');
+    expect(c.errores().telefono).toBe('Escribe tu celular.');
   });
 
   it('sin cambios, guardar vuelve a los datos sin llamar a la API', () => {
@@ -167,7 +167,7 @@ describe('PerfilModalComponent', () => {
     const salir = vi.spyOn(auth, 'logout');
     c.editarDatos();
     http.expectOne('/api/v1/usuarios/1/datos').flush({ nombreCompleto: 'Administrador inicial', nombreUsuario: 'admin', tipoDocumento: null,
-      documento: null, telefono: '987 654 321', correo: null });
+      documento: null, telefono: '987 654 321', correo: 'admin@indumotos.pe' });
     c.form.nombreUsuario = 'Admin.Indumotos';
     c.guardarDatos();
     const req = http.expectOne('/api/v1/usuarios/1/datos');

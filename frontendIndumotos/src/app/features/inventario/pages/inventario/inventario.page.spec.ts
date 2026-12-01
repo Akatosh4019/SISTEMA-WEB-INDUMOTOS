@@ -112,6 +112,9 @@ describe('InventarioPage', () => {
         creadoEn: '2026-11-19T09:00:00Z',
       });
     http.expectOne('/api/v1/llegadas/2').flush({ id: 2, numeroGuia: 'TG01-38337' });
+    http.expectOne('/api/v1/motocicletas/8/ficha-ampliada').flush({datos:{anio:null,cilindrada:null,transmision:null,
+      combustible:null,descripcion:null,version:0},catalogo:{motorizacion:null,cilindrada:null,transmision:null,transmisionTipo:null},fotos:[],
+      actualizadoPor:null,actualizadoEn:null,aviso:null});
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')?.textContent).toContain(
       'DEMO-A-0042',

@@ -15,7 +15,7 @@ import { EMPTY, Subject, catchError, debounceTime, switchMap, tap } from 'rxjs';
 import { apiError } from '../../../../core/http/api-error';
 import { contieneDatoPersonal } from '../../../../core/auth/clave';
 import { ReglaClave, cumpleComposicion, generarClaveTemporal as nuevaClave, reglasDeComposicion } from '../../../../core/auth/clave';
-import { normalizarCelular } from '../../../../layout/perfil-rol';
+import { celularConEspacios, errorCelular, formatearCelularEn } from '../../../../layout/perfil-rol';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { nombrePermiso } from '../../../../core/auth/permisos';
 import { ROLES_ASIGNABLES, roleName, rolConTienda as rolConTiendaBase } from '../../../../core/auth/roles';
@@ -23,6 +23,8 @@ import { FilterBarComponent, FilterChip } from '../../../../shared/components/fi
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { UsuariosApi } from '../../data/usuarios.api';
 import { UsuarioCreado, RolAsignable, Tienda, SedeAsignada, EventoClave, DatosTrabajador, Cuenta, PaginaCuentas, EventoEstado, Excepcion, DetalleCuenta, SolicitudAcceso, Aprobacion, PersonaDni, TipoDocumento, Pestana, FiltroEstado } from '../../models/usuarios.model';
+/** Lo que se muestra al terminar el alta: la contraseña inicial queda a mano para entregarla. */
+interface TrabajadorRegistrado extends UsuarioCreado { clave: string; }
 
 /** Datos personales y de contacto del trabajador (GET/PUT /api/v1/usuarios/{id}/datos). */
 
@@ -90,35 +92,26 @@ export class UsuariosPage implements OnInit {
   readonly nuevoAbierto = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly created = signal<UsuarioCreado | null>(null);
+  readonly created = signal<TrabajadorRegistrado | null>(null);
+  readonly verClaveCreada = signal(false);
+  readonly claveCreadaCopiada = signal(false);
   readonly verClave = signal(false);
   readonly claveCopiada = signal(false);
   /** Se activa al intentar guardar: desde ahí se marcan en rojo los campos que faltan o están mal. */
   readonly intentado = signal(false);
+  /** Campos que la persona ya dejó (al salir de ellos se revisan, sin esperar a guardar). */
+  readonly tocados = signal<ReadonlySet<string>>(new Set());
+  /** Se pide confirmar antes de cerrar el formulario con datos escritos. */
+  readonly confirmandoSalida = signal(false);
+  /** Disponibilidad del nombre de usuario: se consulta mientras se escribe. */
+  readonly verificandoUsuario = signal(false);
+  readonly usuarioRevisado = signal<{ nombreUsuario: string; disponible: boolean } | null>(null);
+  private readonly consultasUsuario = new Subject<string>();
   form = formularioVacio();
   readonly buscandoDni = signal(false);
   readonly dniEncontrado = signal<PersonaDni | null>(null);
   readonly dniMensaje = signal('');
   /** Últimos valores puestos automáticamente: solo se reemplazan si la persona no los cambió a mano. */
-  readonly usuarioOcupado = signal<string | null>(null);
-
-  formatearCelular(valor: string): string {
-    const limpio = valor.trim().replace(/^\+51\s*/, '').replace(/\D/g, '').slice(0, 9);
-    return limpio.match(/.{1,3}/g)?.join(' ') ?? '';
-  }
-
-  comprobarUsuario(): void {
-    const nombre = this.form.nombreUsuario.trim().toLowerCase();
-    if (!/^[a-z0-9._-]{3,80}$/.test(nombre)) return;
-    this.api.disponibilidad(nombre).subscribe({
-      next: respuesta => {
-        if (this.form.nombreUsuario.trim().toLowerCase() === respuesta.nombreUsuario)
-          this.usuarioOcupado.set(respuesta.disponible ? null : respuesta.nombreUsuario);
-      },
-      error: () => this.usuarioOcupado.set(null)
-    });
-  }
-
   private autollenado = { nombreCompleto: '', nombreUsuario: '' };
   private readonly consultasDni = new Subject<string>();
 
@@ -133,6 +126,10 @@ export class UsuariosPage implements OnInit {
   readonly editandoDatos = signal(false);
   readonly guardandoDatos = signal(false);
   datosForm = { nombreCompleto: '', nombreUsuario: '', tipoDocumento: 'DNI' as TipoDocumento, documento: '', telefono: '', correo: '' };
+  /** Datos al abrir "Editar datos": sirven para saber si hay cambios sin guardar. */
+  private datosOriginales: typeof this.datosForm | null = null;
+  readonly erroresEdicion = signal<Record<string, string>>({});
+  readonly confirmandoCancelar = signal(false);
   /** Todas las sedes activas de la empresa (almacenes, tiendas y talleres). */
   readonly sedesEmpresa = signal<Tienda[]>([]);
   readonly tiendas = computed(() => this.sedesEmpresa().filter(t => t.tipo === 'TIENDA'));
@@ -168,6 +165,7 @@ export class UsuariosPage implements OnInit {
 
   ngOnInit(): void {
     this.iniciarConsultaDni();
+    this.iniciarConsultaUsuario();
     this.cargarSolicitudesAcceso();
     if (this.auth.can('USUARIOS_CREAR'))
       this.api.roles().subscribe({
@@ -265,9 +263,61 @@ export class UsuariosPage implements OnInit {
     this.error.set(''); this.created.set(null); this.form = formularioVacio(); this.limpiarDni();
     const roles = this.rolesAsignables();
     if (roles.length && !roles.some(r => r.codigo === this.form.rolCodigo)) this.form.rolCodigo = roles[0].codigo;
-    this.verClave.set(false); this.claveCopiada.set(false); this.intentado.set(false); this.nuevoAbierto.set(true);
+    this.verClave.set(false); this.claveCopiada.set(false); this.intentado.set(false);
+    this.tocados.set(new Set()); this.confirmandoSalida.set(false); this.usuarioRevisado.set(null); this.verificandoUsuario.set(false);
+    this.nuevoAbierto.set(true);
   }
-  cerrarNuevo(): void { if (!this.busy()) { this.nuevoAbierto.set(false); this.error.set(''); this.form.clave = ''; } }
+  /** Cerrar (X, Cancelar o Esc): si ya se escribió algo, primero se pide confirmar para no perderlo por un clic. */
+  cerrarNuevo(): void {
+    if (this.busy() || !this.nuevoAbierto()) return;
+    if (this.hayDatosNuevo() && !this.confirmandoSalida()) { this.confirmandoSalida.set(true); return; }
+    this.descartarNuevo();
+  }
+  descartarNuevo(): void {
+    this.nuevoAbierto.set(false); this.confirmandoSalida.set(false); this.error.set(''); this.form.clave = '';
+  }
+  seguirEditando(): void { this.confirmandoSalida.set(false); }
+  /** Hay algo escrito o elegido en el formulario de alta. */
+  hayDatosNuevo(): boolean {
+    const f = this.form;
+    return [f.documento, f.nombreCompleto, f.telefono, f.correo, f.nombreUsuario, f.clave].some(v => !!v?.trim()) || f.sedes.length > 0;
+  }
+
+  /** Marca un campo como revisado al salir de él: desde ahí muestra su error sin esperar a guardar. */
+  tocar(campo: string): void {
+    if (!this.tocados().has(campo)) this.tocados.update(t => new Set(t).add(campo));
+  }
+  /** El correo se guarda en minúsculas: al salir del campo se muestra igual que quedará. */
+  alSalirDelCorreo(): void { this.form.correo = this.form.correo.trim().toLowerCase(); this.tocar('correo'); }
+
+  // ---------- Nombre de usuario disponible ----------
+  alEscribirUsuario(valor: string): void {
+    const usuario = valor.trim().toLowerCase();
+    this.usuarioRevisado.set(null);
+    if (/^[a-z0-9._-]{3,80}$/.test(usuario)) { this.verificandoUsuario.set(true); this.consultasUsuario.next(usuario); }
+    else this.verificandoUsuario.set(false);
+  }
+  /** El usuario escrito ya está ocupado por otra cuenta (según la última consulta). */
+  usuarioOcupado(): boolean {
+    const r = this.usuarioRevisado();
+    return !!r && !r.disponible && r.nombreUsuario === this.form.nombreUsuario.trim().toLowerCase();
+  }
+  usuarioDisponible(): boolean {
+    const r = this.usuarioRevisado();
+    return !!r && r.disponible && r.nombreUsuario === this.form.nombreUsuario.trim().toLowerCase();
+  }
+  private iniciarConsultaUsuario(): void {
+    this.consultasUsuario.pipe(
+      debounceTime(400),
+      switchMap(usuario => this.api.disponibilidad(usuario).pipe(
+        // Si la consulta falla no se bloquea el alta: la API vuelve a revisarlo al guardar.
+        catchError(() => { this.verificandoUsuario.set(false); return EMPTY; }))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(r => {
+      if (r.nombreUsuario !== this.form.nombreUsuario.trim().toLowerCase()) return; // se cambió mientras se consultaba
+      this.verificandoUsuario.set(false); this.usuarioRevisado.set(r);
+    });
+  }
 
   esDni(valor: string | null | undefined): boolean { return /^[0-9]{8}$/.test((valor ?? '').trim()); }
   /** Al completar 8 dígitos de un DNI se consulta RENIEC; otros documentos se llenan a mano. */
@@ -292,7 +342,7 @@ export class UsuariosPage implements OnInit {
       if (!this.form.nombreCompleto.trim() || this.form.nombreCompleto === this.autollenado.nombreCompleto)
         this.form.nombreCompleto = this.autollenado.nombreCompleto = persona.nombreCompleto;
       if (persona.usuarioSugerido && (!this.form.nombreUsuario.trim() || this.form.nombreUsuario === this.autollenado.nombreUsuario))
-        this.form.nombreUsuario = this.autollenado.nombreUsuario = persona.usuarioSugerido;
+      { this.form.nombreUsuario = this.autollenado.nombreUsuario = persona.usuarioSugerido; this.alEscribirUsuario(persona.usuarioSugerido); }
     });
   }
   private mensajeDni(err: unknown): string {
@@ -300,6 +350,18 @@ export class UsuariosPage implements OnInit {
     if (typeof body?.error === 'string' && body.error.trim()) return body.error;
     return apiError(err);
   }
+  /** El campo de celular lleva el +51 fijo: solo acepta sus 9 dígitos y los muestra como "987 654 321". */
+  formatearCelular(input: HTMLInputElement): string { return formatearCelularEn(input); }
+
+  /** Lleva el foco al primer campo con error para corregirlo sin buscarlo. */
+  private enfocarPrimerError(errores: Record<string, string>): void {
+    const ids: Record<string, string> = { documento: 'documentoNuevo', nombreCompleto: 'nombreCompleto', telefono: 'telefonoNuevo',
+      correo: 'correoNuevo', nombreUsuario: 'nombreUsuario', sedes: 'sedesNuevo', clave: 'clave' };
+    const primero = Object.keys(errores)[0];
+    const el = primero ? document.getElementById(ids[primero] ?? '') : null;
+    (el?.querySelector<HTMLElement>('input') ?? el)?.focus?.();
+  }
+
   private limpiarDni(): void {
     this.buscandoDni.set(false); this.dniEncontrado.set(null); this.dniMensaje.set('');
     this.autollenado = { nombreCompleto: '', nombreUsuario: '' };
@@ -313,11 +375,13 @@ export class UsuariosPage implements OnInit {
     else if (f.tipoDocumento === 'DNI' && !this.esDni(doc)) e['documento'] = 'El DNI debe tener 8 dígitos.';
     else if (!/^[A-Za-z0-9-]{5,20}$/.test(doc)) e['documento'] = 'Usa entre 5 y 20 letras, números o guiones.';
     if (!f.nombreCompleto.trim()) e['nombreCompleto'] = 'Escribe el nombre completo.';
-    if (!normalizarCelular(f.telefono)) e['telefono'] = 'Escribe un celular de 9 dígitos que empiece con 9.';
+    const celular = errorCelular(f.telefono, 'Escribe el celular del trabajador.');
+    if (celular) e['telefono'] = celular;
     if (f.correo.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.correo.trim())) e['correo'] = 'Escribe un correo válido, por ejemplo nombre@correo.com.';
     const usuario = f.nombreUsuario.trim();
     if (!usuario) e['nombreUsuario'] = 'Escribe el nombre de usuario.';
     else if (!/^[A-Za-z0-9._-]{3,80}$/.test(usuario)) e['nombreUsuario'] = 'Mínimo 3 caracteres: letras, números, punto, guion o guion bajo.';
+    else if (this.usuarioOcupado()) e['nombreUsuario'] = 'Este usuario ya existe. Elige otro, por ejemplo agregando un número.';
     if (this.sedeObligatoria(f.rolCodigo) && !f.sedes.length && !f.tiendaId)
       e['sedes'] = this.rolConTienda(f.rolCodigo) ? 'Selecciona la tienda donde trabaja.' : 'Selecciona la sede donde trabaja.';
     if (!f.clave) e['clave'] = 'Escribe o genera la contraseña inicial.';
@@ -325,19 +389,36 @@ export class UsuariosPage implements OnInit {
     else if (!cumpleComposicion(f.clave)) e['clave'] ='Debe tener de 12 a 100 caracteres, con mayúscula, minúscula, número y símbolo, sin espacios.';
     return e;
   }
-  /** Error de un campo, solo después de intentar guardar. */
-  err(campo: string): string { return this.intentado() ? (this.erroresNuevo()[campo] ?? '') : ''; }
+  /**
+   * Error de un campo: después de intentar guardar o al salir del campo. Hay avisos que se muestran
+   * mientras se escribe porque ya no se corrigen escribiendo más (celular que no empieza con 9, usuario ocupado).
+   */
+  err(campo: string): string {
+    const error = this.erroresNuevo()[campo] ?? '';
+    if (!error) return '';
+    if (this.intentado() || this.tocados().has(campo)) return error;
+    if (campo === 'telefono' && error === 'El celular debe empezar con 9.') return error;
+    if (campo === 'nombreUsuario' && this.usuarioOcupado()) return error;
+    return '';
+  }
 
   generarClaveNueva(): void { this.form.clave = nuevaClave(); this.verClave.set(true); this.claveCopiada.set(false); }
   copiarClave(clave: string): void {
     navigator.clipboard?.writeText(clave).then(() => this.claveCopiada.set(true), () => this.claveCopiada.set(false));
   }
+  copiarClaveCreada(): void {
+    const clave = this.created()?.clave;
+    if (clave) navigator.clipboard?.writeText(clave).then(() => this.claveCreadaCopiada.set(true), () => this.claveCreadaCopiada.set(false));
+  }
+  /** Cierra el resumen del alta (y con él, la contraseña inicial deja de estar en pantalla). */
+  cerrarResumen(): void { this.created.set(null); }
 
   guardar(): void {
     this.created.set(null); this.error.set(''); this.intentado.set(true);
-    const errores = Object.values(this.erroresNuevo());
+    const porCampo = this.erroresNuevo(), errores = Object.values(porCampo);
     if (errores.length) {
-      this.error.set(errores.length === 1 ? errores[0] : `${errores[0]} Revisa también los demás campos marcados.`); return;
+      this.error.set(errores.length === 1 ? errores[0] : `${errores[0]} Revisa también los demás campos marcados.`);
+      this.enfocarPrimerError(porCampo); return;
     }
     // Compatibilidad: quien llene solo "tiendaId" sigue funcionando.
     if (!this.form.sedes.length && this.form.tiendaId) { this.form.sedes = [this.form.tiendaId]; this.form.sedePrincipalId = this.form.tiendaId; }
@@ -350,7 +431,9 @@ export class UsuariosPage implements OnInit {
     const tipoDocumento = this.form.documento.trim() ? this.form.tipoDocumento : null;
     this.api.crear({ ...this.form, tiendaId, tipoDocumento, sedePrincipalId: principal }).subscribe({
       next: value => {
-        this.created.set(value); this.form.clave = ''; this.busy.set(false); this.nuevoAbierto.set(false);
+        // Se muestra el resumen con la contraseña inicial para entregarla; se borra del formulario.
+        this.created.set({ ...value, clave: this.form.clave }); this.verClaveCreada.set(false); this.claveCreadaCopiada.set(false);
+        this.form.clave = ''; this.busy.set(false); this.nuevoAbierto.set(false); this.confirmandoSalida.set(false);
         this.busqueda = ''; this.irPagina(0);
       },
       error: err => { this.error.set(apiError(err)); this.busy.set(false); }
@@ -427,7 +510,11 @@ export class UsuariosPage implements OnInit {
     });
   }
   @HostListener('document:keydown.escape') cerrarDetalle(): void {
-    this.cerrarNuevo(); this.seleccionId.set(null); this.detalle.set(null); this.datos.set(null);
+    if (this.nuevoAbierto()) { this.cerrarNuevo(); return; }
+    // Con cambios sin guardar en "Editar datos", primero se pide confirmar.
+    if (this.editandoDatos() && this.hayCambiosDatos() && !this.confirmandoCancelar()) { this.confirmandoCancelar.set(true); return; }
+    this.editandoDatos.set(false); this.confirmandoCancelar.set(false); this.erroresEdicion.set({});
+    this.seleccionId.set(null); this.detalle.set(null); this.datos.set(null);
     this.historial.set([]); this.confirmando.set(false);
   }
 
@@ -436,7 +523,9 @@ export class UsuariosPage implements OnInit {
     const llenar = (x: DatosTrabajador) => {
       this.datosForm = { nombreCompleto: x.nombreCompleto, nombreUsuario: x.nombreUsuario,
         tipoDocumento: (x.tipoDocumento as TipoDocumento) ?? 'DNI', documento: x.documento ?? '',
-        telefono: x.telefono ?? '', correo: x.correo ?? '' };
+        telefono: celularConEspacios(x.telefono), correo: x.correo ?? '' };
+      this.datosOriginales = { ...this.datosForm };
+      this.erroresEdicion.set({}); this.confirmandoCancelar.set(false);
       this.editandoDatos.set(true);
     };
     if (d) { llenar(d); return; }
@@ -446,13 +535,52 @@ export class UsuariosPage implements OnInit {
       error: err => this.errorDetalle.set(apiError(err))
     });
   }
+  /** Errores de "Editar datos", campo por campo y en el orden en que aparecen (mismas reglas que la API). */
+  erroresDatos(): Record<string, string> {
+    const f = this.datosForm, e: Record<string, string> = {};
+    if (!f.nombreCompleto.trim()) e['nombreCompleto'] = 'Escribe el nombre completo.';
+    const doc = f.documento.trim();
+    if (doc && f.tipoDocumento === 'DNI' && !this.esDni(doc)) e['documento'] = 'El DNI debe tener 8 dígitos.';
+    else if (doc && !/^[A-Za-z0-9-]{5,20}$/.test(doc)) e['documento'] = 'Usa entre 5 y 20 letras, números o guiones.';
+    const celular = errorCelular(f.telefono, 'Escribe el celular del trabajador.');
+    if (celular) e['telefono'] = celular;
+    // El correo es opcional; si se escribe debe tener un formato válido (igual que en la API).
+    const correo = f.correo.trim().toLowerCase();
+    if (correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) e['correo'] = 'Escribe un correo válido, por ejemplo nombre@correo.com.';
+    const usuario = f.nombreUsuario.trim();
+    if (!usuario) e['nombreUsuario'] = 'Escribe el nombre de usuario.';
+    else if (!/^[A-Za-z0-9._-]{3,80}$/.test(usuario)) e['nombreUsuario'] = 'Mínimo 3 caracteres: letras, números, punto, guion o guion bajo.';
+    return e;
+  }
+  errDato(campo: string): string { return this.erroresEdicion()[campo] ?? ''; }
+  /** Al corregir un campo se quita su error. */
+  quitarErrorDato(campo: string): void {
+    if (this.erroresEdicion()[campo]) this.erroresEdicion.update(e => { const { [campo]: _, ...resto } = e; return resto; });
+    this.confirmandoCancelar.set(false);
+  }
+  hayCambiosDatos(): boolean {
+    const o = this.datosOriginales, f = this.datosForm;
+    return !!o && (Object.keys(f) as (keyof typeof f)[]).some(k => (f[k] ?? '').toString().trim() !== (o[k] ?? '').toString().trim());
+  }
+  /** Cancelar "Editar datos": si hay cambios sin guardar, primero se pide confirmar. */
+  cancelarEdicion(): void {
+    if (this.guardandoDatos()) return;
+    if (this.hayCambiosDatos() && !this.confirmandoCancelar()) { this.confirmandoCancelar.set(true); return; }
+    this.descartarEdicion();
+  }
+  descartarEdicion(): void {
+    this.editandoDatos.set(false); this.confirmandoCancelar.set(false); this.erroresEdicion.set({}); this.errorDetalle.set('');
+  }
   guardarDatos(id: number): void {
     if (this.guardandoDatos()) return;
-    if (this.datosForm.tipoDocumento === 'DNI' && this.datosForm.documento.trim() && !this.esDni(this.datosForm.documento)) {
-      this.errorDetalle.set('El DNI debe tener 8 dígitos.'); return;
-    }
-    if (this.datosForm.telefono.trim() && !normalizarCelular(this.datosForm.telefono)) {
-      this.errorDetalle.set('El teléfono debe ser un celular de 9 dígitos que empiece con 9.'); return;
+    this.confirmandoCancelar.set(false);
+    const errores = this.erroresDatos();
+    this.erroresEdicion.set(errores);
+    if (Object.keys(errores).length) {
+      const ids: Record<string, string> = { nombreCompleto: 'editarNombre', documento: 'editarDocumento', telefono: 'editarTelefono',
+        correo: 'editarCorreo', nombreUsuario: 'editarUsuario' };
+      document.getElementById(ids[Object.keys(errores)[0]] ?? '')?.focus();
+      return;
     }
     this.guardandoDatos.set(true); this.errorDetalle.set('');
     const tipoDocumento = this.datosForm.documento.trim() ? this.datosForm.tipoDocumento : null;
