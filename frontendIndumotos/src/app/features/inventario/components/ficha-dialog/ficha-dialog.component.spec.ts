@@ -11,7 +11,11 @@ const SIN_CATALOGO = { motorizacion: null, cilindrada: null, transmision: null, 
 const CB190 = { motorizacion: 'COMBUSTION', cilindrada: 184, transmision: 'Mecánica de 5 velocidades', transmisionTipo: 'Manual' };
 const E_URBAN = { motorizacion: 'ELECTRICA', cilindrada: null, transmision: 'Automática', transmisionTipo: 'Automática' };
 const VACIA = { datos: { anio: null, cilindrada: null, transmision: null, combustible: null, descripcion: null, version: 0 },
-  catalogo: SIN_CATALOGO, actualizadoPor: null, actualizadoEn: null, aviso: null };
+  catalogo: SIN_CATALOGO, fotos: [] as { id: number; mime: string; tamano: number; fecha: string; autor: string }[],
+  actualizadoPor: null, actualizadoEn: null, aviso: null };
+const FOTO = (id: number) => ({ id, mime: 'image/png', tamano: 10, fecha: '2026-11-30T15:00:00Z', autor: 'Rosa Huamán Torres' });
+const archivo = (tipo: string, bytes = 10) => new File([new Uint8Array(bytes)], 'moto', { type: tipo });
+const entrada = (f: File) => ({ files: [f], value: 'x' }) as unknown as HTMLInputElement;
 
 describe('Ficha de motocicleta: características (ficha ampliada)', () => {
   const crear = (permisos: string[]) => {
@@ -149,6 +153,58 @@ describe('Ficha de motocicleta: características (ficha ampliada)', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Año 2026 · 150 cc');
     ficha.alternarHistorialCarac(); ficha.alternarHistorialCarac(); // al volver a abrirlo no consulta de nuevo
+    http.verify();
+  });
+
+  it('muestra las fotos con su autor y solo deja adjuntar o quitar con FICHAS_EDITAR', () => {
+    globalThis.URL.createObjectURL ??= () => 'blob:prueba';
+    globalThis.URL.revokeObjectURL ??= () => {};
+    const { fixture, http, ficha, el } = crear(['INVENTARIO_CONSULTAR']);
+    http.expectOne('/api/v1/motocicletas/7/ficha-ampliada').flush({ ...VACIA, fotos: [FOTO(1)] });
+    http.expectOne('/api/v1/motocicletas/7/fotos/1').flush(new Blob([new Uint8Array([1])], { type: 'image/png' }));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Fotografías');
+    expect(el.textContent).toContain('1 de 3');
+    expect(el.querySelector('.fotos-moto img')).not.toBeNull();
+    expect(ficha.puedeEditarFotos()).toBe(false);
+    expect(el.textContent).not.toContain('Adjuntar foto');
+    http.verify();
+  });
+
+  it('valida la foto antes de enviarla y no pasa de tres', () => {
+    const { fixture, http, ficha } = crear(['INVENTARIO_CONSULTAR', 'FICHAS_EDITAR']);
+    http.expectOne('/api/v1/motocicletas/7/ficha-ampliada').flush(VACIA);
+    fixture.detectChanges();
+    ficha.adjuntarFoto(entrada(archivo('image/gif')));
+    expect(ficha.errorFoto()).toBe('Usa una foto JPG o PNG.');
+    ficha.adjuntarFoto(entrada(archivo('image/png', 5 * 1024 * 1024 + 1)));
+    expect(ficha.errorFoto()).toContain('5 MB');
+    ficha.caracteristicas.set({ ...VACIA, fotos: [FOTO(1), FOTO(2), FOTO(3)] } as never);
+    ficha.adjuntarFoto(entrada(archivo('image/png')));
+    expect(ficha.errorFoto()).toContain('3 fotos');
+    http.expectNone(r => r.method === 'POST');
+    http.verify();
+  });
+
+  it('adjunta y quita una foto con la respuesta de la API', () => {
+    globalThis.URL.createObjectURL ??= () => 'blob:prueba';
+    globalThis.URL.revokeObjectURL ??= () => {};
+    const { fixture, http, ficha } = crear(['INVENTARIO_CONSULTAR', 'FICHAS_EDITAR']);
+    http.expectOne('/api/v1/motocicletas/7/ficha-ampliada').flush(VACIA);
+    fixture.detectChanges();
+    ficha.adjuntarFoto(entrada(archivo('image/jpeg')));
+    const subida = http.expectOne(r => r.method === 'POST' && r.url === '/api/v1/motocicletas/7/fotos');
+    expect((subida.request.body as FormData).get('imagen')).toBeTruthy();
+    subida.flush({ ...VACIA, fotos: [FOTO(5)] });
+    http.expectOne('/api/v1/motocicletas/7/fotos/5').flush(new Blob([new Uint8Array([1])]));
+    expect(ficha.exito()).toBe('Foto adjunta.');
+    expect(ficha.fotos().length).toBe(1);
+    ficha.quitandoFoto.set(FOTO(5));
+    ficha.quitarFoto();
+    http.expectOne(r => r.method === 'DELETE' && r.url === '/api/v1/motocicletas/7/fotos/5').flush(VACIA);
+    expect(ficha.fotos().length).toBe(0);
+    expect(ficha.fotoUrls()[5]).toBeUndefined();
+    expect(ficha.exito()).toBe('Foto quitada.');
     http.verify();
   });
 

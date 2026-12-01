@@ -1,18 +1,19 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   LucideArrowRight, LucideBike, LucideCalendarDays, LucideCheck, LucideCircleAlert, LucideClipboardList,
   LucideFileText, LucideFlag, LucideHash, LucideHistory, LucideMapPin, LucidePencil, LucideShieldCheck,
-  LucideToggleRight, LucideUserRound, LucideWrench
+  LucideToggleRight, LucideUserRound, LucideWrench, LucideCamera, LucideTrash2
 } from '@lucide/angular';
 import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CAMPOS_FICHA, estadoMoto } from '../../../../core/models/estados-moto.model';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { FichaDialogApi } from '../../data/ficha-dialog.api';
-import { Ficha, Guia, Unidad, Evento, Opcion, Accion, Caracteristicas, CambioCaracteristicas, COMBUSTIBLES, TRANSMISIONES } from '../../models/ficha-dialog.model';
+import { Ficha, Guia, Unidad, Evento, Opcion, Accion, Caracteristicas, CambioCaracteristicas, COMBUSTIBLES, TRANSMISIONES,
+  FotoMoto, FOTOS_MAXIMO, FOTO_MAX_BYTES } from '../../models/ficha-dialog.model';
 
 
 /**
@@ -24,7 +25,7 @@ import { Ficha, Guia, Unidad, Evento, Opcion, Accion, Caracteristicas, CambioCar
   imports: [DatePipe, FormsModule, RouterLink, ModalComponent,
     LucideArrowRight, LucideCalendarDays, LucideCheck, LucideCircleAlert, LucideClipboardList, LucideFileText,
     LucideFlag, LucideHash, LucideHistory, LucideMapPin, LucidePencil, LucideShieldCheck, LucideToggleRight,
-    LucideUserRound, LucideWrench],
+    LucideUserRound, LucideWrench, LucideCamera, LucideTrash2],
   templateUrl: './ficha-dialog.component.html',
   styleUrl: './ficha-dialog.component.css'
 })
@@ -54,6 +55,14 @@ export class FichaDialogComponent {
   readonly caracteristicas = signal<Caracteristicas | null>(null);
   readonly transmisiones = TRANSMISIONES;
   readonly historialCarac = signal<CambioCaracteristicas[] | null>(null);
+  // ---------- Fotografías de la moto ----------
+  readonly fotosMaximo = FOTOS_MAXIMO;
+  readonly fotos = computed(() => this.caracteristicas()?.fotos ?? []);
+  /** Direcciones locales (blob) de cada foto ya descargada, por id. */
+  readonly fotoUrls = signal<Record<number, string>>({});
+  readonly quitandoFoto = signal<FotoMoto | null>(null);
+  readonly errorFoto = signal('');
+  readonly puedeEditarFotos = computed(() => this.auth.can('FICHAS_EDITAR') && !!this.caracteristicas());
   readonly verHistorialCarac = signal(false);
   /** Año máximo: el siguiente al actual (un modelo puede salir con el año que viene). */
   readonly anioMaximo = new Date().getFullYear() + 1;
@@ -100,6 +109,8 @@ export class FichaDialogComponent {
   descripcion = '';
 
   constructor() {
+    // Al cerrar la ficha se liberan las fotos descargadas.
+    inject(DestroyRef).onDestroy(() => this.liberarFotos());
     effect(() => {
       const id = this.id();
       untracked(() => this.cargar(id));
@@ -146,8 +157,53 @@ export class FichaDialogComponent {
   /** Ficha ampliada: si falla, el resto de la ficha se sigue mostrando. */
   private cargarCaracteristicas(id: number): void {
     this.api.caracteristicas(id).subscribe({
-      next: c => { this.caracteristicas.set(c); this.historialCarac.set(null); this.verHistorialCarac.set(false); },
+      next: c => { this.aplicarCaracteristicas(c); this.historialCarac.set(null); this.verHistorialCarac.set(false); },
       error: () => this.caracteristicas.set(null)
+    });
+  }
+
+  /** Guarda la ficha y descarga las fotos que aún no se tienen (las quitadas se liberan). */
+  private aplicarCaracteristicas(c: Caracteristicas): void {
+    this.caracteristicas.set(c);
+    const vigentes = new Set(c.fotos.map(f => f.id));
+    const urls = { ...this.fotoUrls() };
+    for (const id of Object.keys(urls).map(Number)) if (!vigentes.has(id)) { URL.revokeObjectURL(urls[id]); delete urls[id]; }
+    this.fotoUrls.set(urls);
+    const moto = this.id();
+    for (const f of c.fotos) if (!urls[f.id]) this.api.foto(moto, f.id).subscribe({
+      next: blob => { if (this.id() === moto) this.fotoUrls.update(u => ({ ...u, [f.id]: URL.createObjectURL(blob) })); },
+      error: () => this.errorFoto.set('No se pudo mostrar una de las fotos.')
+    });
+  }
+
+  private liberarFotos(): void {
+    Object.values(this.fotoUrls()).forEach(url => URL.revokeObjectURL(url));
+    this.fotoUrls.set({});
+  }
+
+  /** Mismas reglas que la API y el móvil: JPG o PNG de hasta 5 MB, máximo 3 por moto. */
+  adjuntarFoto(entrada: HTMLInputElement): void {
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    if (!archivo || this.busy()) return;
+    this.errorFoto.set('');
+    if (!['image/jpeg', 'image/png'].includes(archivo.type)) { this.errorFoto.set('Usa una foto JPG o PNG.'); return; }
+    if (archivo.size > FOTO_MAX_BYTES) { this.errorFoto.set('La foto debe pesar como máximo 5 MB.'); return; }
+    if (this.fotos().length >= FOTOS_MAXIMO) { this.errorFoto.set(`La moto ya tiene ${FOTOS_MAXIMO} fotos. Quita una para adjuntar otra.`); return; }
+    this.busy.set(true); this.exito.set('');
+    this.api.adjuntarFoto(this.id(), archivo).subscribe({
+      next: c => { this.aplicarCaracteristicas(c); this.busy.set(false); this.exito.set('Foto adjunta.'); this.cambiado.emit(); },
+      error: err => { this.busy.set(false); this.errorFoto.set(apiError(err)); }
+    });
+  }
+
+  quitarFoto(): void {
+    const foto = this.quitandoFoto();
+    if (!foto || this.busy()) return;
+    this.busy.set(true); this.errorFoto.set(''); this.exito.set('');
+    this.api.quitarFoto(this.id(), foto.id).subscribe({
+      next: c => { this.quitandoFoto.set(null); this.aplicarCaracteristicas(c); this.busy.set(false); this.exito.set('Foto quitada.'); this.cambiado.emit(); },
+      error: err => { this.quitandoFoto.set(null); this.busy.set(false); this.errorFoto.set(apiError(err)); }
     });
   }
 
@@ -242,7 +298,7 @@ export class FichaDialogComponent {
     this.api.guardarCaracteristicas(this.id(), { anio: c.anio.trim() ? +c.anio : null, cilindrada,
       transmision: this.transmisionFija() ?? texto(c.transmision), combustible, descripcion: texto(c.descripcion),
       version: actual.datos.version }).subscribe({
-      next: guardada => { this.caracteristicas.set(guardada); this.busy.set(false); this.accion.set(null);
+      next: guardada => { this.aplicarCaracteristicas(guardada); this.busy.set(false); this.accion.set(null);
         this.exito.set('Características guardadas.'); this.cambiado.emit(); },
       error: err => {
         this.busy.set(false); this.error.set(apiError(err));

@@ -62,6 +62,38 @@
                 }
               }
             </section>
+            <section class="im-section">
+              <h3 class="im-section-title"><span><svg lucideCamera [size]="16"></svg> Fotografías</span><small>{{ fotos().length }} de {{ fotosMaximo }}</small></h3>
+              @if (errorFoto()) { <p class="im-message im-message--error" role="alert">{{ errorFoto() }}</p> }
+              @if (fotos().length) {
+                <ul class="fotos-moto">
+                  @for (f of fotos(); track f.id; let i = $index) {
+                    <li>
+                      @if (fotoUrls()[f.id]; as url) { <a [href]="url" target="_blank" rel="noopener"><img [src]="url" [alt]="'Foto ' + (i + 1) + ' de la motocicleta'" /></a> }
+                      @else { <span class="foto-cargando" role="status">Cargando…</span> }
+                      <small>{{ f.autor }} · {{ f.fecha | date:'dd/MM/yyyy, HH:mm' }}</small>
+                      @if (puedeEditarFotos()) { <button type="button" class="im-link" (click)="quitandoFoto.set(f)" [disabled]="busy()"><svg lucideTrash2 [size]="14"></svg> Quitar</button> }
+                    </li>
+                  }
+                </ul>
+              } @else { <p class="im-field-hint">Sin fotografías de esta unidad.</p> }
+              @if (quitandoFoto(); as q) {
+                <div class="action-panel" role="alertdialog" aria-label="Quitar foto">
+                  <p>¿Quitar esta foto? Dejará de verse en la web y en el móvil; quedará registrado quién la quitó.</p>
+                  <div class="action-buttons">
+                    <button type="button" class="im-btn im-btn--secondary" (click)="quitandoFoto.set(null)" [disabled]="busy()">Cancelar</button>
+                    <button type="button" class="im-btn im-btn--primary" (click)="quitarFoto()" [disabled]="busy()">{{ busy() ? 'Quitando…' : 'Quitar foto' }}</button>
+                  </div>
+                </div>
+              }
+              @if (puedeEditarFotos()) {
+                <label class="im-btn im-btn--secondary foto-adjuntar" [class.disabled]="busy() || fotos().length >= fotosMaximo">
+                  <svg lucideCamera [size]="16"></svg> Adjuntar foto ({{ fotos().length }}/{{ fotosMaximo }})
+                  <input #archivoFoto type="file" accept="image/jpeg,image/png" hidden (change)="adjuntarFoto(archivoFoto)" [disabled]="busy() || fotos().length >= fotosMaximo" />
+                </label>
+                <p class="im-field-hint">{{ fotos().length >= fotosMaximo ? 'Ya tiene ' + fotosMaximo + ' fotos. Quita una para adjuntar otra.' : 'Hasta 3 fotos JPG o PNG de hasta 5 MB.' }}</p>
+              }
+            </section>
           }
         } @else if (unidad(); as u) {
           <section class="im-section">
