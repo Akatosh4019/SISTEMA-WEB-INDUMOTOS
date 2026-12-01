@@ -1,7 +1,8 @@
+import { FocusDialogDirective } from '../../../../shared/directives/focus-dialog.directive';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ComercialService, MotoComercial, nombreEstado } from '../../data/comercial.api';
 import { DatosVenta, PaginaVentas, RegistroVenta, RegistroVentasService } from '../../data/registro-ventas.api';
@@ -9,11 +10,11 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { apiError } from '../../../../core/http/api-error';
 import { OpcionBuscableComponent } from '../../../../shared/components/opcion-buscable/opcion-buscable.component';
 
-@Component({selector:'app-iniciar-venta',imports:[FormsModule,RouterLink,DatePipe,DecimalPipe,OpcionBuscableComponent],
+@Component({selector:'app-iniciar-venta',imports:[FocusDialogDirective,FormsModule,RouterLink,DatePipe,DecimalPipe,OpcionBuscableComponent],
  templateUrl:'./iniciar-venta.page.html',styleUrls:['../../comercial.page.css','./iniciar-venta.page.css']})
 export class IniciarVentaPage {
   readonly auth=inject(AuthService);private readonly api=inject(ComercialService);private readonly ventas=inject(RegistroVentasService);
-  private readonly route=inject(ActivatedRoute);private readonly destroy=inject(DestroyRef);
+  private readonly router=inject(Router);private readonly route=inject(ActivatedRoute);private readonly destroy=inject(DestroyRef);
   readonly moto=signal<MotoComercial|null>(null);readonly error=signal('');readonly aviso=signal('');readonly cargando=signal(false);readonly guardando=signal(false);
   readonly registros=signal<PaginaVentas|null>(null);readonly errorLista=signal('');readonly cargandoLista=signal(false);
   readonly tiendas=signal<{id:number;nombre:string}[]>([]);readonly nombre=nombreEstado;
@@ -32,7 +33,7 @@ export class IniciarVentaPage {
   form=this.vacio();registroId:number|null=null;ventaConfirmada=false;solicitudId:number|null=null;tiendaId:number|null=null;pagoVerificado=false;
   filtros={buscar:'',desde:'',hasta:''};private clave=crypto.randomUUID();private version=0;private listaPendiente:number|null=null;
   constructor(){
-    this.destroy.onDestroy(()=>this.limpiarAdjuntos());
+    this.destroy.onDestroy(()=>{this.limpiarAdjuntos();this.cerrarConsulta();});
     this.cargarLista();
     if(this.auth.access()?.rolCodigo==='ADMIN')this.api.tiendas().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.tiendas.set(v.filter(t=>t.tipo==='TIENDA')),error:e=>this.error.set(apiError(e))});
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(q=>{
@@ -48,6 +49,21 @@ export class IniciarVentaPage {
     this.api.moto(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:m=>{if(version===this.version){this.moto.set(m);this.cargando.set(false);}},error:e=>{if(version===this.version){this.error.set(apiError(e));this.cargando.set(false);}}});}
   cargarLista(pagina=0){if(this.cargandoLista()){this.listaPendiente=pagina;return;}this.cargandoLista.set(true);this.errorLista.set('');this.ventas.listar(this.filtros.buscar.trim(),this.filtros.desde,this.filtros.hasta,pagina).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:r=>{this.registros.set(r);this.cargandoLista.set(false);this.actualizarListaPendiente();},error:e=>{this.errorLista.set(apiError(e));this.cargandoLista.set(false);this.actualizarListaPendiente();}});}
   private actualizarListaPendiente(){if(this.listaPendiente!==null){const pagina=this.listaPendiente;this.listaPendiente=null;this.cargarLista(pagina);}}
+  readonly consulta=signal<RegistroVenta|null>(null);
+  readonly archivosConsulta=signal<{id:number;nombre:string;tipo:string;tamano:number;url:string}[]>([]);
+  readonly cargandoConsulta=signal(false);readonly errorConsulta=signal('');private versionConsulta=0;
+  ver(r:RegistroVenta){
+    this.cerrarConsulta();this.consulta.set(r);this.cargandoConsulta.set(true);const version=this.versionConsulta;
+    this.ventas.adjuntos(r.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:lista=>{
+      if(version!==this.versionConsulta)return;this.cargandoConsulta.set(false);this.archivosConsulta.set(lista.map(a=>({...a,url:''})));
+      lista.forEach(a=>this.ventas.archivo(r.id,a.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:blob=>{
+        if(version!==this.versionConsulta)return;this.archivosConsulta.update(items=>items.map(item=>item.id===a.id?{...item,url:URL.createObjectURL(blob)}:item));
+      },error:()=>{if(version===this.versionConsulta)this.errorConsulta.set('No se pudo abrir un comprobante. Cierra y vuelve a consultar la venta.');}}));
+    },error:e=>{if(version===this.versionConsulta){this.cargandoConsulta.set(false);this.errorConsulta.set(apiError(e));}}});
+  }
+  @HostListener('document:keydown.escape') cerrarConsulta(){
+    ++this.versionConsulta;this.archivosConsulta().forEach(a=>{if(a.url)URL.revokeObjectURL(a.url);});this.archivosConsulta.set([]);this.consulta.set(null);this.cargandoConsulta.set(false);this.errorConsulta.set('');
+  }
   editar(r:RegistroVenta){if(this.guardando())return;this.limpiarAdjuntos();this.cargarAdjuntos(r.id);const version=++this.version;this.registroId=r.id;this.solicitudId=r.solicitudId;this.ventaConfirmada=r.ventaId!==null;this.form={...r.datos,estadoComprobante:this.legible(r.datos.estadoComprobante),estadoMoto:this.legible(r.datos.estadoMoto),estadoTramite:this.legible(r.datos.estadoTramite)};this.pagoVerificado=false;this.error.set('');this.aviso.set('');this.moto.set(null);this.cargando.set(true);
     this.api.moto(r.motocicletaId).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:m=>{if(version===this.version){this.moto.set(m);this.cargando.set(false);}},error:e=>{if(version===this.version){this.error.set(apiError(e));this.cargando.set(false);}}});}
   guardar(){const m=this.moto();if(!m||this.guardando()||this.cargando()||this.cargandoAdjuntos())return;this.error.set('');this.aviso.set('');
@@ -58,8 +74,14 @@ export class IniciarVentaPage {
     const datos={...this.form,estadoComprobante:codigo(this.form.estadoComprobante),estadoMoto:codigo(this.form.estadoMoto),estadoTramite:codigo(this.form.estadoTramite)};
     if(datos.estadoComprobante==='FINALIZADO'&&!this.ventaConfirmada&&!this.pagoVerificado){this.error.set('Confirma que verificaste el pago y el comprobante antes de finalizar.');return;}
     this.guardando.set(true);this.ventas.guardar(this.registroId,{claveGuardado:this.clave,motocicletaId:m.id,solicitudId:this.solicitudId,tiendaId:this.tiendaId,datos,pagoVerificado:this.pagoVerificado},this.adjuntos().flatMap(a=>a.file?[a.file]:[]),this.adjuntos().flatMap(a=>a.id?[a.id]:[])).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:r=>{
-      this.guardando.set(false);this.limpiarAdjuntos();this.cargarAdjuntos(r.id);this.registroId=r.id;this.ventaConfirmada=r.ventaId!==null;this.aviso.set(`Registro #${r.id} guardado. ${r.ventaId?'La venta quedó confirmada.':'El inventario conserva su disponibilidad.'}`);this.filtros={buscar:'',desde:'',hasta:''};this.cargarLista();
+      this.guardando.set(false);this.cerrarRegistroGuardado();this.aviso.set(`Registro #${r.id} guardado. ${r.ventaId?'La venta quedó confirmada.':'El inventario conserva su disponibilidad.'}`);this.filtros={buscar:'',desde:'',hasta:''};this.cargarLista();
     },error:e=>{this.guardando.set(false);this.error.set(apiError(e));}});
+  }
+  private cerrarRegistroGuardado(){
+    ++this.version;this.limpiarAdjuntos();this.moto.set(null);this.cargando.set(false);
+    this.registroId=null;this.solicitudId=null;this.tiendaId=null;this.ventaConfirmada=false;this.pagoVerificado=false;
+    this.form=this.vacio();this.clave=crypto.randomUUID();this.error.set('');
+    void this.router.navigate([], {relativeTo:this.route,queryParams:{moto:null,solicitud:null},queryParamsHandling:'merge',replaceUrl:true});
   }
   elegirArchivos(event:Event){const input=event.target as HTMLInputElement;this.agregarArchivos(Array.from(input.files??[]));input.value='';}
   soltarArchivos(event:DragEvent){event.preventDefault();this.arrastrando.set(false);if(!this.guardando()&&!this.cargandoAdjuntos())this.agregarArchivos(Array.from(event.dataTransfer?.files??[]));}

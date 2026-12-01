@@ -90,3 +90,5 @@ legend small { margin-left: var(--im-space-2); font-size: var(--im-text-xs); fon
   .adjuntos-grid { gap: 10px; }
   .upload-zone { padding: var(--im-space-5) var(--im-space-3); }
 }
+
+.venta-acciones{flex-wrap:nowrap;gap:8px}.venta-consulta{width:min(850px,100%)}.venta-consulta dd{overflow-wrap:anywhere}.venta-consulta .adjunto-preview{display:flex;text-decoration:none}
