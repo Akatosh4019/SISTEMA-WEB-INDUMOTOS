@@ -25,9 +25,41 @@ export interface DetalleLlegada {
   confirmadoPor: string | null;
   confirmadoEn: string | null;
 }
-export interface PaginaLlegadas { items: Llegada[]; pagina: number; tamano: number; totalElementos: number; totalPaginas: number }
-export interface GuiaImagen { id: number; orden: number; nombreArchivo: string; tipoMime: string; tamano: number }
-export interface FotoVisible extends GuiaImagen { url: string }
-export interface GuiaPapelera { id: number; numeroGuia: string; eliminadoEn: string; eliminadoPor: string | null; motivo: string; venceEn: string }
-export interface EventoGuia { accion: string; usuario: string | null; ocurridoEn: string; motivo: string | null }
-export interface RetiroHistorico { llegadaId: number; numeroGuia: string; usuario: string | null; ocurridoEn: string; motivo: string }
+export interface PaginaLlegadas {
+  items: Llegada[];
+  pagina: number;
+  tamano: number;
+  totalElementos: number;
+  totalPaginas: number;
+}
+export interface GuiaImagen {
+  id: number;
+  orden: number;
+  nombreArchivo: string;
+  tipoMime: string;
+  tamano: number;
+}
+export interface FotoVisible extends GuiaImagen {
+  url: string;
+}
+export interface GuiaPapelera {
+  id: number;
+  numeroGuia: string;
+  eliminadoEn: string;
+  eliminadoPor: string | null;
+  motivo: string;
+  venceEn: string;
+}
+export interface EventoGuia {
+  accion: string;
+  usuario: string | null;
+  ocurridoEn: string;
+  motivo: string | null;
+}
+export interface RetiroHistorico {
+  llegadaId: number;
+  numeroGuia: string;
+  usuario: string | null;
+  ocurridoEn: string;
+  motivo: string;
+}

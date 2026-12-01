@@ -7,12 +7,33 @@ import { Evento, Ficha, Guia, Opcion, Unidad } from '../models/ficha-dialog.mode
 export class FichaDialogApi {
   private readonly http = inject(HttpClient);
 
-  ficha(id: number) { return this.http.get<Ficha>(`/api/v1/motocicletas/${id}`); }
-  guia(llegadaId: number) { return this.http.get<Guia>(`/api/v1/llegadas/${llegadaId}`); }
-  disponibilidad(id: number) { return this.http.get<Unidad>(`/api/v1/motocicletas/${id}/disponibilidad`); }
-  historialDisponibilidad(id: number) { return this.http.get<Evento[]>(`/api/v1/motocicletas/${id}/disponibilidad/historial`); }
-  combinaciones() { return this.http.get<Opcion[]>('/api/v1/catalogo-motocicletas'); }
-  editar(id: number, cambios: unknown) { return this.http.put<Ficha>(`/api/v1/motocicletas/${id}`, cambios); }
-  cambiarDisponibilidad(id: number, estado: string, motivo: string) { return this.http.post<Unidad>(`/api/v1/motocicletas/${id}/disponibilidad`, { estado, motivo }); }
-  reportarDiferencia(datos: { motocicletaId: number; campo: string; valorObservado: string; descripcion: string }) { return this.http.post('/api/v1/diferencias', datos); }
+  ficha(id: number) {
+    return this.http.get<Ficha>(`/api/v1/motocicletas/${id}`);
+  }
+  guia(llegadaId: number) {
+    return this.http.get<Guia>(`/api/v1/llegadas/${llegadaId}`);
+  }
+  disponibilidad(id: number) {
+    return this.http.get<Unidad>(`/api/v1/motocicletas/${id}/disponibilidad`);
+  }
+  historialDisponibilidad(id: number) {
+    return this.http.get<Evento[]>(`/api/v1/motocicletas/${id}/disponibilidad/historial`);
+  }
+  combinaciones() {
+    return this.http.get<Opcion[]>('/api/v1/catalogo-motocicletas');
+  }
+  editar(id: number, cambios: unknown) {
+    return this.http.put<Ficha>(`/api/v1/motocicletas/${id}`, cambios);
+  }
+  cambiarDisponibilidad(id: number, estado: string, motivo: string) {
+    return this.http.post<Unidad>(`/api/v1/motocicletas/${id}/disponibilidad`, { estado, motivo });
+  }
+  reportarDiferencia(datos: {
+    motocicletaId: number;
+    campo: string;
+    valorObservado: string;
+    descripcion: string;
+  }) {
+    return this.http.post('/api/v1/diferencias', datos);
+  }
 }

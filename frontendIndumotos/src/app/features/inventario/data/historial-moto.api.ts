@@ -7,5 +7,7 @@ import { Historial } from '../models/historial-moto.model';
 export class HistorialMotoApi {
   private readonly http = inject(HttpClient);
 
-  historial(id: number, params: HttpParams | Record<string, string | number>) { return this.http.get<Historial>(`/api/v1/motocicletas/${id}/historial-integral`, { params }); }
+  historial(id: number, params: HttpParams | Record<string, string | number>) {
+    return this.http.get<Historial>(`/api/v1/motocicletas/${id}/historial-integral`, { params });
+  }
 }

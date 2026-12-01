@@ -1,12 +1,29 @@
-<app-modal size="xl" panelClass="ficha-modal" [icon]="iconoMoto" eyebrow="Ficha de motocicleta"
-           [title]="titulo()" [subtitle]="subtitulo()" closeLabel="Cerrar ficha" [closeDisabled]="busy()" (closed)="cerrarModal()">
-
+<app-modal
+  size="xl"
+  panelClass="ficha-modal"
+  [icon]="iconoMoto"
+  eyebrow="Ficha de motocicleta"
+  [title]="titulo()"
+  [subtitle]="subtitulo()"
+  closeLabel="Cerrar ficha"
+  [closeDisabled]="busy()"
+  (closed)="cerrarModal()"
+>
   @if (unidad(); as u) {
-    <span modalBadge class="im-badge im-badge--lg" [class]="'im-badge im-badge--lg im-badge--' + estadoMoto(u.estado).tone">{{ estadoMoto(u.estado).label }}</span>
+    <span
+      modalBadge
+      class="im-badge im-badge--lg"
+      [class]="'im-badge im-badge--lg im-badge--' + estadoMoto(u.estado).tone"
+      >{{ estadoMoto(u.estado).label }}</span
+    >
   }
 
-  @if (error()) { <p class="im-message im-message--error" role="alert">{{ error() }}</p> }
-  @if (exito()) { <p class="im-message im-message--success" role="status">{{ exito() }}</p> }
+  @if (error()) {
+    <p class="im-message im-message--error" role="alert">{{ error() }}</p>
+  }
+  @if (exito()) {
+    <p class="im-message im-message--success" role="status">{{ exito() }}</p>
+  }
 
   @if (cargando() && !ficha() && !unidad()) {
     <div class="loading-grid" role="status" aria-label="Cargando ficha">
@@ -18,29 +35,57 @@
       <div class="col">
         @if (ficha(); as f) {
           <section class="im-section">
-            <h3 class="im-section-title"><span><svg lucideHash [size]="16"></svg> Identificación</span></h3>
+            <h3 class="im-section-title"
+              ><span><svg lucideHash [size]="16"></svg> Identificación</span></h3
+            >
             <dl class="im-dl">
-              <div><dt>Marca y modelo</dt><dd>{{ f.marca }} {{ f.modelo }}</dd></div>
-              <div><dt>Color</dt><dd>{{ f.color }}</dd></div>
-              <div><dt>Chasis</dt><dd class="im-mono">{{ f.chasisCompleto }}</dd></div>
-              <div><dt>Número de motor</dt><dd class="im-mono">{{ f.numeroMotor }}</dd></div>
-              <div><dt>DUA / Ítem</dt><dd class="im-mono">{{ f.dua }} / {{ f.itemDua }}</dd></div>
+              <div
+                ><dt>Marca y modelo</dt><dd>{{ f.marca }} {{ f.modelo }}</dd></div
+              >
+              <div
+                ><dt>Color</dt><dd>{{ f.color }}</dd></div
+              >
+              <div
+                ><dt>Chasis</dt><dd class="im-mono">{{ f.chasisCompleto }}</dd></div
+              >
+              <div
+                ><dt>Número de motor</dt><dd class="im-mono">{{ f.numeroMotor }}</dd></div
+              >
+              <div
+                ><dt>DUA / Ítem</dt><dd class="im-mono">{{ f.dua }} / {{ f.itemDua }}</dd></div
+              >
             </dl>
           </section>
           <section class="im-section">
-            <h3 class="im-section-title"><span><svg lucideClipboardList [size]="16"></svg> Registro</span></h3>
+            <h3 class="im-section-title"
+              ><span><svg lucideClipboardList [size]="16"></svg> Registro</span></h3
+            >
             <dl class="im-dl">
-              <div><dt><svg lucideUserRound [size]="15"></svg> Registró</dt><dd>{{ f.creadorUsuario }}</dd></div>
-              <div><dt><svg lucideCalendarDays [size]="15"></svg> Fecha</dt><dd>{{ f.creadoEn | date:'dd/MM/yyyy, HH:mm' }}</dd></div>
+              <div
+                ><dt><svg lucideUserRound [size]="15"></svg> Registró</dt
+                ><dd>{{ f.creadorUsuario }}</dd></div
+              >
+              <div
+                ><dt><svg lucideCalendarDays [size]="15"></svg> Fecha</dt
+                ><dd>{{ f.creadoEn | date: 'dd/MM/yyyy, HH:mm' }}</dd></div
+              >
             </dl>
           </section>
         } @else if (unidad(); as u) {
           <section class="im-section">
-            <h3 class="im-section-title"><span><svg lucideHash [size]="16"></svg> Identificación</span></h3>
+            <h3 class="im-section-title"
+              ><span><svg lucideHash [size]="16"></svg> Identificación</span></h3
+            >
             <dl class="im-dl">
-              <div><dt>Marca y modelo</dt><dd>{{ u.marca }} {{ u.modelo }}</dd></div>
-              <div><dt>Color</dt><dd>{{ u.color }}</dd></div>
-              <div><dt>Chasis</dt><dd class="im-mono">{{ u.chasis }}</dd></div>
+              <div
+                ><dt>Marca y modelo</dt><dd>{{ u.marca }} {{ u.modelo }}</dd></div
+              >
+              <div
+                ><dt>Color</dt><dd>{{ u.color }}</dd></div
+              >
+              <div
+                ><dt>Chasis</dt><dd class="im-mono">{{ u.chasis }}</dd></div
+              >
             </dl>
           </section>
         }
@@ -52,17 +97,36 @@
           <section class="status-card" [class]="'status-card tone-' + estadoMoto(u.estado).tone">
             <div class="status-head">
               <span class="status-icon">
-                @if (u.puedeOfrecerse) { <svg lucideCheck [size]="20"></svg> } @else { <svg lucideCircleAlert [size]="20"></svg> }
+                @if (u.puedeOfrecerse) {
+                  <svg lucideCheck [size]="20"></svg>
+                } @else {
+                  <svg lucideCircleAlert [size]="20"></svg>
+                }
               </span>
               <div>
-                <strong>{{ u.puedeOfrecerse ? 'Se puede ofrecer' : 'No ofrecer por ahora' }}</strong>
+                <strong>{{
+                  u.puedeOfrecerse ? 'Se puede ofrecer' : 'No ofrecer por ahora'
+                }}</strong>
                 <span>{{ u.motivo }}</span>
               </div>
             </div>
             <dl class="im-dl">
-              <div><dt><svg lucideMapPin [size]="15"></svg> Ubicación</dt><dd [class.muted]="!u.ubicacion">{{ u.ubicacion || 'Sin confirmar' }}</dd></div>
-              <div><dt><svg lucideCalendarDays [size]="15"></svg> Último cambio</dt><dd [class.muted]="!u.actualizadoEn">{{ u.actualizadoEn ? (u.actualizadoEn | date:'dd/MM/yyyy, HH:mm') : 'Sin fecha' }}</dd></div>
-              <div><dt><svg lucideUserRound [size]="15"></svg> Registrado por</dt><dd [class.muted]="!u.registradoPor">{{ u.registradoPor || 'Sin responsable' }}</dd></div>
+              <div
+                ><dt><svg lucideMapPin [size]="15"></svg> Ubicación</dt
+                ><dd [class.muted]="!u.ubicacion">{{ u.ubicacion || 'Sin confirmar' }}</dd></div
+              >
+              <div
+                ><dt><svg lucideCalendarDays [size]="15"></svg> Último cambio</dt
+                ><dd [class.muted]="!u.actualizadoEn">{{
+                  u.actualizadoEn ? (u.actualizadoEn | date: 'dd/MM/yyyy, HH:mm') : 'Sin fecha'
+                }}</dd></div
+              >
+              <div
+                ><dt><svg lucideUserRound [size]="15"></svg> Registrado por</dt
+                ><dd [class.muted]="!u.registradoPor">{{
+                  u.registradoPor || 'Sin responsable'
+                }}</dd></div
+              >
             </dl>
           </section>
         }
@@ -75,28 +139,51 @@
               <strong class="im-mono">{{ guia()?.numeroGuia || 'Consultando guía…' }}</strong>
             </div>
             <div class="guide-links">
-              <a class="im-link" routerLink="/app/llegadas" [queryParams]="{ id: f.llegadaId }" (click)="cerrar.emit()">Ver guía <svg lucideArrowRight [size]="15"></svg></a>
-              <a class="im-link" routerLink="/app/inventario" [queryParams]="{ llegadaId: f.llegadaId }" (click)="cerrar.emit()">Motos de esta guía <svg lucideArrowRight [size]="15"></svg></a>
+              <a
+                class="im-link"
+                routerLink="/app/llegadas"
+                [queryParams]="{ id: f.llegadaId }"
+                (click)="cerrar.emit()"
+                >Ver guía <svg lucideArrowRight [size]="15"></svg
+              ></a>
+              <a
+                class="im-link"
+                routerLink="/app/inventario"
+                [queryParams]="{ llegadaId: f.llegadaId }"
+                (click)="cerrar.emit()"
+                >Motos de esta guía <svg lucideArrowRight [size]="15"></svg
+              ></a>
             </div>
           </section>
         }
 
         @if (puedeVerEstado()) {
           <section class="im-section">
-            <h3 class="im-section-title"><span><svg lucideHistory [size]="16"></svg> Historial de disponibilidad</span>
-              @if (eventos().length) { <small>{{ eventos().length }}</small> }</h3>
+            <h3 class="im-section-title"
+              ><span><svg lucideHistory [size]="16"></svg> Historial de disponibilidad</span>
+              @if (eventos().length) {
+                <small>{{ eventos().length }}</small>
+              }
+            </h3>
             @if (eventos().length) {
               <ol class="timeline">
                 @for (e of eventos(); track $index) {
                   <li>
-                    <span class="tl-dot" [class]="'tl-dot tone-' + estadoMoto(e.estado).tone"></span>
-                    <div><strong>{{ estadoMoto(e.estado).label }}</strong>
-                      <span>{{ e.registrador }} · {{ e.fecha | date:'dd/MM/yyyy, HH:mm' }}</span>
-                      <p>{{ e.motivo }}</p></div>
+                    <span
+                      class="tl-dot"
+                      [class]="'tl-dot tone-' + estadoMoto(e.estado).tone"
+                    ></span>
+                    <div
+                      ><strong>{{ estadoMoto(e.estado).label }}</strong>
+                      <span>{{ e.registrador }} · {{ e.fecha | date: 'dd/MM/yyyy, HH:mm' }}</span>
+                      <p>{{ e.motivo }}</p></div
+                    >
                   </li>
                 }
               </ol>
-            } @else { <p class="im-field-hint">Sin cambios manuales registrados.</p> }
+            } @else {
+              <p class="im-field-hint">Sin cambios manuales registrados.</p>
+            }
           </section>
         }
       </div>
@@ -106,60 +193,209 @@
     @switch (accion()) {
       @case ('editar') {
         <form class="action-panel" (ngSubmit)="guardarEdicion()" #formEdicion="ngForm">
-          <h3 class="im-section-title"><span><svg lucidePencil [size]="16"></svg> Editar ficha</span><small>La guía y la fecha de registro no cambian</small></h3>
+          <h3 class="im-section-title"
+            ><span><svg lucidePencil [size]="16"></svg> Editar ficha</span
+            ><small>La guía y la fecha de registro no cambian</small></h3
+          >
           <div class="fields">
-            <label class="im-field"><span>Marca</span>
-              <select class="im-input" name="marca" required [(ngModel)]="cambios.marca" (ngModelChange)="cambios.modelo=''; cambios.color=''">
-                <option value="">Selecciona marca</option>@for (m of marcas(); track m) { <option [value]="m">{{ m }}</option> }
-              </select></label>
-            <label class="im-field"><span>Modelo</span>
-              <select class="im-input" name="modelo" required [(ngModel)]="cambios.modelo" (ngModelChange)="cambios.color=''" [disabled]="!cambios.marca">
-                <option value="">Selecciona modelo</option>@for (m of modelos(cambios.marca); track m) { <option [value]="m">{{ m }}</option> }
-              </select></label>
-            <label class="im-field"><span>Color</span>
-              <select class="im-input" name="color" required [(ngModel)]="cambios.color" [disabled]="!cambios.modelo">
-                <option value="">Selecciona color</option>@for (c of colores(cambios.marca, cambios.modelo); track c) { <option [value]="c">{{ c }}</option> }
-              </select></label>
-            <label class="im-field"><span>Chasis completo</span><input class="im-input im-mono" name="chasis" required maxlength="120" [(ngModel)]="cambios.chasisCompleto" /></label>
-            <label class="im-field"><span>Número de motor</span><input class="im-input im-mono" name="motor" required maxlength="120" [(ngModel)]="cambios.numeroMotor" /></label>
-            <label class="im-field"><span>DUA</span><input class="im-input im-mono" name="dua" required maxlength="120" [(ngModel)]="cambios.dua" /></label>
-            <label class="im-field"><span>Ítem DUA</span><input class="im-input im-mono" name="item" required maxlength="120" [(ngModel)]="cambios.itemDua" /></label>
+            <label class="im-field"
+              ><span>Marca</span>
+              <select
+                class="im-input"
+                name="marca"
+                required
+                [(ngModel)]="cambios.marca"
+                (ngModelChange)="cambios.modelo = ''; cambios.color = ''"
+              >
+                <option value="">Selecciona marca</option>
+                @for (m of marcas(); track m) {
+                  <option [value]="m">{{ m }}</option>
+                }
+              </select></label
+            >
+            <label class="im-field"
+              ><span>Modelo</span>
+              <select
+                class="im-input"
+                name="modelo"
+                required
+                [(ngModel)]="cambios.modelo"
+                (ngModelChange)="cambios.color = ''"
+                [disabled]="!cambios.marca"
+              >
+                <option value="">Selecciona modelo</option>
+                @for (m of modelos(cambios.marca); track m) {
+                  <option [value]="m">{{ m }}</option>
+                }
+              </select></label
+            >
+            <label class="im-field"
+              ><span>Color</span>
+              <select
+                class="im-input"
+                name="color"
+                required
+                [(ngModel)]="cambios.color"
+                [disabled]="!cambios.modelo"
+              >
+                <option value="">Selecciona color</option>
+                @for (c of colores(cambios.marca, cambios.modelo); track c) {
+                  <option [value]="c">{{ c }}</option>
+                }
+              </select></label
+            >
+            <label class="im-field"
+              ><span>Chasis completo</span
+              ><input
+                class="im-input im-mono"
+                name="chasis"
+                required
+                maxlength="120"
+                [(ngModel)]="cambios.chasisCompleto"
+            /></label>
+            <label class="im-field"
+              ><span>Número de motor</span
+              ><input
+                class="im-input im-mono"
+                name="motor"
+                required
+                maxlength="120"
+                [(ngModel)]="cambios.numeroMotor"
+            /></label>
+            <label class="im-field"
+              ><span>DUA</span
+              ><input
+                class="im-input im-mono"
+                name="dua"
+                required
+                maxlength="120"
+                [(ngModel)]="cambios.dua"
+            /></label>
+            <label class="im-field"
+              ><span>Ítem DUA</span
+              ><input
+                class="im-input im-mono"
+                name="item"
+                required
+                maxlength="120"
+                [(ngModel)]="cambios.itemDua"
+            /></label>
           </div>
           <div class="action-buttons">
-            <button type="button" class="im-btn im-btn--secondary" (click)="accion.set(null)" [disabled]="busy()">Cancelar</button>
-            <button type="submit" class="im-btn im-btn--primary" [disabled]="busy() || !formEdicion.valid"><svg lucideCheck [size]="16"></svg> {{ busy() ? 'Guardando…' : 'Guardar cambios' }}</button>
+            <button
+              type="button"
+              class="im-btn im-btn--secondary"
+              (click)="accion.set(null)"
+              [disabled]="busy()"
+              >Cancelar</button
+            >
+            <button
+              type="submit"
+              class="im-btn im-btn--primary"
+              [disabled]="busy() || !formEdicion.valid"
+              ><svg lucideCheck [size]="16"></svg>
+              {{ busy() ? 'Guardando…' : 'Guardar cambios' }}</button
+            >
           </div>
         </form>
       }
       @case ('estado') {
         <div class="action-panel">
-          <h3 class="im-section-title"><span><svg lucideToggleRight [size]="16"></svg> Cambiar disponibilidad</span></h3>
+          <h3 class="im-section-title"
+            ><span><svg lucideToggleRight [size]="16"></svg> Cambiar disponibilidad</span></h3
+          >
           <div class="im-segmented" role="group" aria-label="Nuevo estado">
-            <button type="button" [class.active]="nuevoEstado === 'BLOQUEADA'" (click)="nuevoEstado = 'BLOQUEADA'"><span class="dot" style="background: var(--im-danger)"></span> Bloquear temporalmente</button>
-            <button type="button" [class.active]="nuevoEstado === 'HABILITADA'" (click)="nuevoEstado = 'HABILITADA'"><span class="dot" style="background: var(--im-success)"></span> Habilitar</button>
+            <button
+              type="button"
+              [class.active]="nuevoEstado === 'BLOQUEADA'"
+              (click)="nuevoEstado = 'BLOQUEADA'"
+              ><span class="dot" style="background: var(--im-danger)"></span> Bloquear
+              temporalmente</button
+            >
+            <button
+              type="button"
+              [class.active]="nuevoEstado === 'HABILITADA'"
+              (click)="nuevoEstado = 'HABILITADA'"
+              ><span class="dot" style="background: var(--im-success)"></span> Habilitar</button
+            >
           </div>
-          <label class="im-field"><span>Motivo y fuente <span class="im-required">*</span></span>
-            <textarea class="im-input" rows="3" maxlength="500" [(ngModel)]="motivo" placeholder="Ej. Golpe en el tanque detectado en almacén; foto adjunta al reporte."></textarea></label>
+          <label class="im-field"
+            ><span>Motivo y fuente <span class="im-required">*</span></span>
+            <textarea
+              class="im-input"
+              rows="3"
+              maxlength="500"
+              [(ngModel)]="motivo"
+              placeholder="Ej. Golpe en el tanque detectado en almacén; foto adjunta al reporte."
+            ></textarea>
+          </label>
           <div class="action-buttons">
-            <button type="button" class="im-btn im-btn--secondary" (click)="accion.set(null)" [disabled]="busy()">Cancelar</button>
-            <button type="button" class="im-btn im-btn--primary" (click)="guardarEstado()" [disabled]="busy() || !motivo.trim()">{{ busy() ? 'Guardando…' : 'Guardar estado' }}</button>
+            <button
+              type="button"
+              class="im-btn im-btn--secondary"
+              (click)="accion.set(null)"
+              [disabled]="busy()"
+              >Cancelar</button
+            >
+            <button
+              type="button"
+              class="im-btn im-btn--primary"
+              (click)="guardarEstado()"
+              [disabled]="busy() || !motivo.trim()"
+              >{{ busy() ? 'Guardando…' : 'Guardar estado' }}</button
+            >
           </div>
         </div>
       }
       @case ('reportar') {
         <div class="action-panel">
-          <h3 class="im-section-title"><span><svg lucideFlag [size]="16"></svg> Reportar diferencia</span><small>Llega a Inventarios para investigar</small></h3>
+          <h3 class="im-section-title"
+            ><span><svg lucideFlag [size]="16"></svg> Reportar diferencia</span
+            ><small>Llega a Inventarios para investigar</small></h3
+          >
           <div class="fields">
-            <label class="im-field"><span>Dato que no coincide</span>
-              <select class="im-input" [(ngModel)]="campoReporte">@for (c of campos; track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }</select></label>
-            <label class="im-field"><span>Valor observado <span class="im-required">*</span></span>
-              <input class="im-input" maxlength="300" [(ngModel)]="valorObservado" placeholder="Lo que dice la guía, DUA o la moto" /></label>
+            <label class="im-field"
+              ><span>Dato que no coincide</span>
+              <select class="im-input" [(ngModel)]="campoReporte">
+                @for (c of campos; track c.id) {
+                  <option [value]="c.id">{{ c.nombre }}</option>
+                }
+              </select></label
+            >
+            <label class="im-field"
+              ><span>Valor observado <span class="im-required">*</span></span>
+              <input
+                class="im-input"
+                maxlength="300"
+                [(ngModel)]="valorObservado"
+                placeholder="Lo que dice la guía, DUA o la moto"
+            /></label>
           </div>
-          <label class="im-field"><span>Descripción <span class="im-required">*</span></span>
-            <textarea class="im-input" rows="3" maxlength="1000" [(ngModel)]="descripcion" placeholder="Dónde encontraste la diferencia y cómo la comprobaste"></textarea></label>
+          <label class="im-field"
+            ><span>Descripción <span class="im-required">*</span></span>
+            <textarea
+              class="im-input"
+              rows="3"
+              maxlength="1000"
+              [(ngModel)]="descripcion"
+              placeholder="Dónde encontraste la diferencia y cómo la comprobaste"
+            ></textarea>
+          </label>
           <div class="action-buttons">
-            <button type="button" class="im-btn im-btn--secondary" (click)="accion.set(null)" [disabled]="busy()">Cancelar</button>
-            <button type="button" class="im-btn im-btn--primary" (click)="reportar()" [disabled]="busy() || !valorObservado.trim() || !descripcion.trim()">{{ busy() ? 'Enviando…' : 'Enviar a Inventarios' }}</button>
+            <button
+              type="button"
+              class="im-btn im-btn--secondary"
+              (click)="accion.set(null)"
+              [disabled]="busy()"
+              >Cancelar</button
+            >
+            <button
+              type="button"
+              class="im-btn im-btn--primary"
+              (click)="reportar()"
+              [disabled]="busy() || !valorObservado.trim() || !descripcion.trim()"
+              >{{ busy() ? 'Enviando…' : 'Enviar a Inventarios' }}</button
+            >
           </div>
         </div>
       }
@@ -168,14 +404,36 @@
 
   <div modalFooterStart class="footer-actions">
     @if (puedeEditar()) {
-      <button type="button" class="im-btn im-btn--secondary" [class.active]="accion() === 'editar'" (click)="abrirAccion('editar')"><svg lucidePencil [size]="16"></svg> Editar</button>
+      <button
+        type="button"
+        class="im-btn im-btn--secondary"
+        [class.active]="accion() === 'editar'"
+        (click)="abrirAccion('editar')"
+        ><svg lucidePencil [size]="16"></svg> Editar</button
+      >
     }
     @if (puedeCambiarEstado()) {
-      <button type="button" class="im-btn im-btn--secondary" [class.active]="accion() === 'estado'" (click)="abrirAccion('estado')"><svg lucideShieldCheck [size]="16"></svg> Disponibilidad</button>
+      <button
+        type="button"
+        class="im-btn im-btn--secondary"
+        [class.active]="accion() === 'estado'"
+        (click)="abrirAccion('estado')"
+        ><svg lucideShieldCheck [size]="16"></svg> Disponibilidad</button
+      >
     }
     @if (puedeReportar()) {
-      <button type="button" class="im-btn im-btn--secondary" [class.active]="accion() === 'reportar'" (click)="abrirAccion('reportar')"><svg lucideFlag [size]="16"></svg> Reportar diferencia</button>
+      <button
+        type="button"
+        class="im-btn im-btn--secondary"
+        [class.active]="accion() === 'reportar'"
+        (click)="abrirAccion('reportar')"
+        ><svg lucideFlag [size]="16"></svg> Reportar diferencia</button
+      >
     }
   </div>
-  <div modalFooter><button type="button" class="im-btn im-btn--primary" (click)="cerrarModal()">Listo</button></div>
+  <div modalFooter
+    ><button type="button" class="im-btn im-btn--primary" (click)="cerrarModal()"
+      >Listo</button
+    ></div
+  >
 </app-modal>

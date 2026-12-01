@@ -7,6 +7,10 @@ import { Pagina } from '../models/diferencias.model';
 export class DiferenciasApi {
   private readonly http = inject(HttpClient);
 
-  listar(estado: string, pagina: number) { return this.http.get<Pagina>('/api/v1/diferencias', { params: { estado, pagina } }); }
-  resolver(id: number, datos: { valorCorregido: string; fuente: string; resolucion: string }) { return this.http.post(`/api/v1/diferencias/${id}/resolucion`, datos); }
+  listar(estado: string, pagina: number) {
+    return this.http.get<Pagina>('/api/v1/diferencias', { params: { estado, pagina } });
+  }
+  resolver(id: number, datos: { valorCorregido: string; fuente: string; resolucion: string }) {
+    return this.http.post(`/api/v1/diferencias/${id}/resolucion`, datos);
+  }
 }

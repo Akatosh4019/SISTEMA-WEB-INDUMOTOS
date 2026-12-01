@@ -1,11 +1,32 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  LucideArrowRight, LucideBike, LucideCalendarDays, LucideCheck, LucideCircleAlert, LucideClipboardList,
-  LucideFileText, LucideFlag, LucideHash, LucideHistory, LucideMapPin, LucidePencil, LucideShieldCheck,
-  LucideToggleRight, LucideUserRound
+  LucideArrowRight,
+  LucideBike,
+  LucideCalendarDays,
+  LucideCheck,
+  LucideCircleAlert,
+  LucideClipboardList,
+  LucideFileText,
+  LucideFlag,
+  LucideHash,
+  LucideHistory,
+  LucideMapPin,
+  LucidePencil,
+  LucideShieldCheck,
+  LucideToggleRight,
+  LucideUserRound,
 } from '@lucide/angular';
 import { apiError } from '../../../../core/http/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -14,19 +35,34 @@ import { ModalComponent } from '../../../../shared/components/modal/modal.compon
 import { FichaDialogApi } from '../../data/ficha-dialog.api';
 import { Ficha, Guia, Unidad, Evento, Opcion, Accion } from '../../models/ficha-dialog.model';
 
-
 /**
  * Ficha única de una motocicleta: datos de identificación, estado y ubicación,
  * guía de origen e historial. Las acciones aparecen según los permisos de la cuenta.
  */
 @Component({
   selector: 'app-ficha-dialog',
-  imports: [DatePipe, FormsModule, RouterLink, ModalComponent,
-    LucideArrowRight, LucideCalendarDays, LucideCheck, LucideCircleAlert, LucideClipboardList, LucideFileText,
-    LucideFlag, LucideHash, LucideHistory, LucideMapPin, LucidePencil, LucideShieldCheck, LucideToggleRight,
-    LucideUserRound],
+  imports: [
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    ModalComponent,
+    LucideArrowRight,
+    LucideCalendarDays,
+    LucideCheck,
+    LucideCircleAlert,
+    LucideClipboardList,
+    LucideFileText,
+    LucideFlag,
+    LucideHash,
+    LucideHistory,
+    LucideMapPin,
+    LucidePencil,
+    LucideShieldCheck,
+    LucideToggleRight,
+    LucideUserRound,
+  ],
   templateUrl: './ficha-dialog.component.html',
-  styleUrl: './ficha-dialog.component.css'
+  styleUrl: './ficha-dialog.component.css',
 })
 export class FichaDialogComponent {
   private readonly api = inject(FichaDialogApi);
@@ -58,18 +94,37 @@ export class FichaDialogComponent {
   readonly modelo = computed(() => this.ficha()?.modelo ?? this.unidad()?.modelo ?? '');
   readonly color = computed(() => this.ficha()?.color ?? this.unidad()?.color ?? '');
   readonly chasis = computed(() => this.ficha()?.chasisCompleto ?? this.unidad()?.chasis ?? '');
-  readonly titulo = computed(() => this.marca() ? `${this.marca()} ${this.modelo()}` : 'Cargando ficha…');
-  readonly subtitulo = computed(() => this.chasis() ? `Chasis ${this.chasis()} · ${this.color()}` : '');
-  readonly marcas = computed(() => [...new Set(this.opciones().map(o => o.marca))]);
+  readonly titulo = computed(() =>
+    this.marca() ? `${this.marca()} ${this.modelo()}` : 'Cargando ficha…',
+  );
+  readonly subtitulo = computed(() =>
+    this.chasis() ? `Chasis ${this.chasis()} · ${this.color()}` : '',
+  );
+  readonly marcas = computed(() => [...new Set(this.opciones().map((o) => o.marca))]);
 
   readonly puedeEditar = computed(() => this.auth.can('FICHAS_EDITAR') && !!this.ficha());
   readonly puedeCambiarEstado = computed(() => {
     const u = this.unidad();
-    return this.auth.can('DISPONIBILIDAD_CAMBIAR') && !!u && u.estado !== 'VENDIDA' && u.estado !== 'EN_TRANSITO';
+    return (
+      this.auth.can('DISPONIBILIDAD_CAMBIAR') &&
+      !!u &&
+      u.estado !== 'VENDIDA' &&
+      u.estado !== 'EN_TRANSITO'
+    );
   });
-  readonly puedeReportar = computed(() => this.auth.can('DIFERENCIAS_REPORTAR') && (!!this.ficha() || !!this.unidad()));
+  readonly puedeReportar = computed(
+    () => this.auth.can('DIFERENCIAS_REPORTAR') && (!!this.ficha() || !!this.unidad()),
+  );
 
-  cambios = { marca: '', modelo: '', color: '', chasisCompleto: '', numeroMotor: '', dua: '', itemDua: '' };
+  cambios = {
+    marca: '',
+    modelo: '',
+    color: '',
+    chasisCompleto: '',
+    numeroMotor: '',
+    dua: '',
+    itemDua: '',
+  };
   nuevoEstado: 'BLOQUEADA' | 'HABILITADA' = 'BLOQUEADA';
   motivo = '';
   campoReporte = 'chasisCompleto';
@@ -84,21 +139,33 @@ export class FichaDialogComponent {
   }
 
   private cargar(id: number): void {
-    this.accion.set(null); this.ficha.set(null); this.guia.set(null); this.unidad.set(null);
-    this.eventos.set([]); this.error.set(''); this.exito.set(''); this.cargando.set(true);
+    this.accion.set(null);
+    this.ficha.set(null);
+    this.guia.set(null);
+    this.unidad.set(null);
+    this.eventos.set([]);
+    this.error.set('');
+    this.exito.set('');
+    this.cargando.set(true);
     let pendientes = 0;
-    const listo = () => { if (--pendientes <= 0) this.cargando.set(false); };
+    const listo = () => {
+      if (--pendientes <= 0) this.cargando.set(false);
+    };
     if (this.puedeVerFicha()) {
       pendientes++;
       this.api.ficha(id).subscribe({
-        next: ficha => {
+        next: (ficha) => {
           this.ficha.set(ficha);
           this.api.guia(ficha.llegadaId).subscribe({
-            next: guia => this.guia.set(guia), error: () => this.guia.set(null)
+            next: (guia) => this.guia.set(guia),
+            error: () => this.guia.set(null),
           });
           listo();
         },
-        error: err => { this.error.set(apiError(err)); listo(); }
+        error: (err) => {
+          this.error.set(apiError(err));
+          listo();
+        },
       });
     }
     if (this.puedeVerEstado()) {
@@ -110,71 +177,145 @@ export class FichaDialogComponent {
 
   private cargarEstado(id: number, alTerminar?: () => void): void {
     this.api.disponibilidad(id).subscribe({
-      next: unidad => { this.unidad.set(unidad); alTerminar?.(); },
-      error: err => { this.error.set(apiError(err)); alTerminar?.(); }
+      next: (unidad) => {
+        this.unidad.set(unidad);
+        alTerminar?.();
+      },
+      error: (err) => {
+        this.error.set(apiError(err));
+        alTerminar?.();
+      },
     });
     this.api.historialDisponibilidad(id).subscribe({
-      next: eventos => this.eventos.set(eventos), error: () => this.eventos.set([])
+      next: (eventos) => this.eventos.set(eventos),
+      error: () => this.eventos.set([]),
     });
   }
 
   // ---------- Acciones ----------
 
   abrirAccion(accion: Accion): void {
-    this.error.set(''); this.exito.set('');
-    if (this.accion() === accion) { this.accion.set(null); return; }
+    this.error.set('');
+    this.exito.set('');
+    if (this.accion() === accion) {
+      this.accion.set(null);
+      return;
+    }
     if (accion === 'editar') {
-      const f = this.ficha(); if (!f) return;
-      this.cambios = { marca: f.marca, modelo: f.modelo, color: f.color, chasisCompleto: f.chasisCompleto,
-        numeroMotor: f.numeroMotor, dua: f.dua, itemDua: f.itemDua };
-      if (!this.opciones().length) this.api.combinaciones().subscribe({
-        next: opciones => this.opciones.set(opciones), error: err => this.error.set(apiError(err))
-      });
+      const f = this.ficha();
+      if (!f) return;
+      this.cambios = {
+        marca: f.marca,
+        modelo: f.modelo,
+        color: f.color,
+        chasisCompleto: f.chasisCompleto,
+        numeroMotor: f.numeroMotor,
+        dua: f.dua,
+        itemDua: f.itemDua,
+      };
+      if (!this.opciones().length)
+        this.api.combinaciones().subscribe({
+          next: (opciones) => this.opciones.set(opciones),
+          error: (err) => this.error.set(apiError(err)),
+        });
     }
     if (accion === 'estado') {
       this.nuevoEstado = this.unidad()?.estado === 'BLOQUEADA' ? 'HABILITADA' : 'BLOQUEADA';
       this.motivo = '';
     }
-    if (accion === 'reportar') { this.campoReporte = 'chasisCompleto'; this.valorObservado = ''; this.descripcion = ''; }
+    if (accion === 'reportar') {
+      this.campoReporte = 'chasisCompleto';
+      this.valorObservado = '';
+      this.descripcion = '';
+    }
     this.accion.set(accion);
   }
 
-  modelos(marca: string): string[] { return [...new Set(this.opciones().filter(o => o.marca === marca).map(o => o.modelo))]; }
+  modelos(marca: string): string[] {
+    return [
+      ...new Set(
+        this.opciones()
+          .filter((o) => o.marca === marca)
+          .map((o) => o.modelo),
+      ),
+    ];
+  }
   colores(marca: string, modelo: string): string[] {
-    return [...new Set(this.opciones().filter(o => o.marca === marca && o.modelo === modelo).map(o => o.color))];
+    return [
+      ...new Set(
+        this.opciones()
+          .filter((o) => o.marca === marca && o.modelo === modelo)
+          .map((o) => o.color),
+      ),
+    ];
   }
 
   guardarEdicion(): void {
     if (this.busy()) return;
-    this.busy.set(true); this.error.set('');
+    this.busy.set(true);
+    this.error.set('');
     this.api.editar(this.id(), this.cambios).subscribe({
-      next: ficha => { this.ficha.set(ficha); this.busy.set(false); this.accion.set(null);
-        this.exito.set('Ficha actualizada.'); this.cambiado.emit(); },
-      error: err => { this.error.set(apiError(err)); this.busy.set(false); }
+      next: (ficha) => {
+        this.ficha.set(ficha);
+        this.busy.set(false);
+        this.accion.set(null);
+        this.exito.set('Ficha actualizada.');
+        this.cambiado.emit();
+      },
+      error: (err) => {
+        this.error.set(apiError(err));
+        this.busy.set(false);
+      },
     });
   }
 
   guardarEstado(): void {
     if (this.busy() || !this.motivo.trim()) return;
-    this.busy.set(true); this.error.set('');
+    this.busy.set(true);
+    this.error.set('');
     this.api.cambiarDisponibilidad(this.id(), this.nuevoEstado, this.motivo.trim()).subscribe({
-      next: unidad => { this.unidad.set(unidad); this.busy.set(false); this.accion.set(null);
-        this.exito.set('Estado actualizado.'); this.cargarEstado(this.id()); this.cambiado.emit(); },
-      error: err => { this.error.set(apiError(err)); this.busy.set(false); }
+      next: (unidad) => {
+        this.unidad.set(unidad);
+        this.busy.set(false);
+        this.accion.set(null);
+        this.exito.set('Estado actualizado.');
+        this.cargarEstado(this.id());
+        this.cambiado.emit();
+      },
+      error: (err) => {
+        this.error.set(apiError(err));
+        this.busy.set(false);
+      },
     });
   }
 
   reportar(): void {
     if (this.busy() || !this.valorObservado.trim() || !this.descripcion.trim()) return;
-    this.busy.set(true); this.error.set('');
-    this.api.reportarDiferencia({ motocicletaId: this.id(), campo: this.campoReporte, valorObservado: this.valorObservado.trim(), descripcion: this.descripcion.trim() }).subscribe({
-      next: () => { this.busy.set(false); this.accion.set(null);
-        this.exito.set('Diferencia enviada a Inventarios. La moto queda en revisión.');
-        if (this.puedeVerEstado()) this.cargarEstado(this.id());
-        this.cambiado.emit(); },
-      error: err => { this.error.set(apiError(err)); this.busy.set(false); }
-    });
+    this.busy.set(true);
+    this.error.set('');
+    this.api
+      .reportarDiferencia({
+        motocicletaId: this.id(),
+        campo: this.campoReporte,
+        valorObservado: this.valorObservado.trim(),
+        descripcion: this.descripcion.trim(),
+      })
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.accion.set(null);
+          this.exito.set('Diferencia enviada a Inventarios. La moto queda en revisión.');
+          if (this.puedeVerEstado()) this.cargarEstado(this.id());
+          this.cambiado.emit();
+        },
+        error: (err) => {
+          this.error.set(apiError(err));
+          this.busy.set(false);
+        },
+      });
   }
 
-  cerrarModal(): void { if (!this.busy()) this.cerrar.emit(); }
+  cerrarModal(): void {
+    if (!this.busy()) this.cerrar.emit();
+  }
 }
