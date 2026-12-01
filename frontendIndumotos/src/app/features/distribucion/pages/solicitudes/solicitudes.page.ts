@@ -55,7 +55,7 @@ const POR_PAGINA = 10;
       <div class="im-overlay" (click)="cerrarFormulario()"><section class="im-dialog wide" role="dialog" aria-modal="true" aria-labelledby="form-titulo" (click)="$event.stopPropagation()">
         <div class="im-dialog-header"><div><span class="eyebrow">{{editando() ? 'EDITAR SOLICITUD #' + editando()!.id : 'NUEVO PEDIDO'}}</span><h2 id="form-titulo">{{editando() ? 'Corregir solicitud pendiente' : 'Nueva solicitud'}}</h2></div><button type="button" class="im-dialog-close" (click)="cerrarFormulario()">Cerrar</button></div>
         <form class="im-form" (ngSubmit)="guardar()" (input)="programarBorrador()" (change)="programarBorrador()">
-          <p class="hint">Elige marca, modelo y color entre las combinaciones activas del catálogo.{{editando() ? ' Lo que se pidió antes quedará guardado en el historial.' : ' El borrador se conserva si cierras la ventana.'}}</p>
+          <p class="hint">Elige marca, modelo y color de motos registradas y disponibles.{{editando() ? ' Lo que se pidió antes quedará guardado en el historial.' : ' El borrador se conserva si cierras la ventana.'}}</p>
           <label>Tienda que recibe las motos<select required name="destino" [(ngModel)]="destinoId">
             <option [ngValue]="0">Selecciona una tienda</option>@for (sede of sedes(); track sede.id) { <option [ngValue]="sede.id">{{sede.nombre}}</option> }</select></label>
           @for (linea of lineas; track $index; let i = $index) {
@@ -279,7 +279,7 @@ export class SolicitudesPage implements OnInit, OnDestroy {
   cerrarFormulario(): void { if (!this.guardando()) { this.formAbierto.set(false); this.error.set(''); } }
   guardar(): void {
     if (!this.destinoId || this.lineas.some(l => !this.opciones().some(o => o.marca === l.marca && o.modelo === l.modelo && o.color === l.color) || !Number.isSafeInteger(l.cantidad) || l.cantidad < 1)) {
-      this.error.set('Selecciona una tienda y una combinación válida de marca, modelo y color para cada línea.'); return;
+      this.error.set('Selecciona una tienda y una combinación de motos registradas y disponibles para cada línea.'); return;
     }
     if (this.guardando()) return;
     this.error.set(''); this.guardando.set(true); clearTimeout(this.temporizadorBorrador);
@@ -321,7 +321,7 @@ export class SolicitudesPage implements OnInit, OnDestroy {
   }
 
   private cargarOpciones(): void {
-    if (this.opcionesCargadas) return;
+
     this.opcionesCargadas = true;
     this.api.opciones().subscribe({
       next: opciones => { this.opciones.set(opciones); this.marcas.set([...new Set(opciones.map(o => o.marca))]); },

@@ -1,4 +1,4 @@
-<header class="heading venta-heading"><div><span class="eyebrow">FACTURACIÓN · CONTROL DE VENTAS</span><h1>Registro de ventas</h1><p>Completa el registro de la unidad y consulta las ventas guardadas.</p></div><a class="button secondary" routerLink="/app/ventas/buscar">Seleccionar otra moto</a></header>
+<header class="heading venta-heading"><div><span class="eyebrow">FACTURACIÓN · CONTROL DE VENTAS</span><h1>Registro de ventas</h1><p>Completa el registro de la unidad y consulta las ventas guardadas.</p></div></header>
 @if(aviso()){<p class="success" role="status">{{aviso()}}</p>}
 @if(cargando()){<p class="notice" role="status">Consultando la motocicleta…</p>}
 @if(moto();as m){
@@ -52,7 +52,7 @@
  @else if(ventaConfirmada){<p class="notice">Esta venta ya está confirmada. Puedes actualizar los datos de seguimiento; los datos del comprobante y del pago se conservan.</p>}
  @else{<p class="notice">Guardar un registro en proceso no confirma un pago ni cambia la moto a vendida.</p>}
  @if(error()){<p class="error" role="alert">{{error()}}</p>}
- <div class="actions"><button class="primary" type="submit" [disabled]="guardando()||cargando()||cargandoAdjuntos()">{{guardando()?'Guardando…':registroId?'Guardar cambios':form.estadoComprobante==='FINALIZADO'?'Guardar venta confirmada':'Guardar registro'}}</button></div>
+ <div class="actions"><button class="primary" type="submit" [disabled]="guardando()||cargando()||cargandoAdjuntos()">{{guardando()?'Guardando…':registroId?'Guardar cambios':form.estadoComprobante==='FINALIZADO'?'Guardar venta confirmada':'Guardar registro'}}</button>@if(registroId){<button class="secondary" type="button" (click)="salirSinGuardar()" [disabled]="guardando()">Salir sin guardar</button>}</div>
  </form>
 </section>
 }@else if(!cargando()){<section class="panel"><h2>Selecciona una motocicleta para registrar la venta</h2><p>Abre Buscar motos, verifica la unidad y pulsa Iniciar venta desde su detalle.</p><a class="button primary" routerLink="/app/ventas/buscar">Buscar motos</a></section>}

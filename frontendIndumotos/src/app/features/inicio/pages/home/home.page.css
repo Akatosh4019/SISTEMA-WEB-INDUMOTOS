@@ -95,3 +95,13 @@ h1 .accent { color: var(--im-yellow-500); }
   .card-icon { width: 44px; height: 44px; }
   .card-arrow { display: none; }
 }
+
+/* Comercial: cuatro tareas claras en una cuadrícula de dos columnas. */
+.comercial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.action-card:focus-visible{border-color:var(--im-navy-300);box-shadow:var(--im-shadow-md);transform:translateY(-2px)}
+.action-card:focus-visible .card-icon{background:var(--im-fill-primary);color:var(--im-yellow-500)}
+.action-card:focus-visible .card-arrow{background:var(--im-yellow-500);color:var(--im-on-accent);transform:rotate(45deg)}
+@media(max-width:760px){.comercial-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.action-card,.action-card::before,.card-icon,.card-arrow{transition:none}.action-card:hover,.action-card:focus-visible,.action-card:hover .card-arrow,.action-card:focus-visible .card-arrow{transform:none}}
+
+@media(min-width:1100px){.grid.tres-columnas{grid-template-columns:repeat(3,minmax(0,1fr))}}

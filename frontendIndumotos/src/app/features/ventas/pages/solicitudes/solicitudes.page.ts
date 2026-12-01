@@ -47,6 +47,7 @@ export class SolicitudesVentaPage {
  accionesFacturacion(s:SolicitudVenta):string[]{if(!this.auth.can('VENTA_ATENDER'))return [];
   if(s.estado==='CANCELACION_SOLICITADA')return ['ACEPTAR_CANCELACION','CONTINUAR'];
   return ['PENDIENTE','EN_ATENCION'].includes(s.estado)?['RECHAZAR']:[];}
+ puedeVerificarMoto(s:SolicitudVenta){return ['PENDIENTE','EN_ATENCION'].includes(s.estado);}
  puedeRegistrarVenta(s:SolicitudVenta){return this.auth.can('VENTA_ATENDER')&&this.auth.can('VENTAS_REGISTRAR')&&s.estado==='EN_ATENCION';}
  esMia(s:SolicitudVenta){return s.solicitante===this.auth.access()?.nombreUsuario;}
  activa(s:SolicitudVenta){return ['PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA'].includes(s.estado);}

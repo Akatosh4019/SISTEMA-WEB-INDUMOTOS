@@ -61,6 +61,7 @@ export class InactividadService {
   }
 
   revisar(ahora = Date.now()): void {
+    if (this.auth.sesionCerrada()) { this.detener(); return; }
     if (this.segundosRestantes() !== null) return;
     const inactivo = ahora - this.ultimaActividad;
     if (inactivo >= AVISO_MS) { this.mostrarAviso(); return; }

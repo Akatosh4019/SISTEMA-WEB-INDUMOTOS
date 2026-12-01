@@ -77,6 +77,7 @@ export class IniciarVentaPage {
       this.guardando.set(false);this.cerrarRegistroGuardado();this.aviso.set(`Registro #${r.id} guardado. ${r.ventaId?'La venta quedó confirmada.':'El inventario conserva su disponibilidad.'}`);this.filtros={buscar:'',desde:'',hasta:''};this.cargarLista();
     },error:e=>{this.guardando.set(false);this.error.set(apiError(e));}});
   }
+  salirSinGuardar(){if(this.guardando())return;this.cerrarRegistroGuardado();this.aviso.set('Saliste sin guardar cambios.');}
   private cerrarRegistroGuardado(){
     ++this.version;this.limpiarAdjuntos();this.moto.set(null);this.cargando.set(false);
     this.registroId=null;this.solicitudId=null;this.tiendaId=null;this.ventaConfirmada=false;this.pagoVerificado=false;

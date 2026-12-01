@@ -50,4 +50,14 @@ describe('Registro de ventas según el control de la empresa',()=>{
   const dialog=f.nativeElement.querySelector('[role="dialog"]');expect(dialog.textContent).toContain('CHASIS0002');expect(dialog.textContent).toContain('Sin archivos adjuntos.');expect(dialog.querySelector('input,textarea,select')).toBeNull();
   expect(p.registroId).toBeNull();expect(p.moto()).toBeNull();http.expectNone(r=>r.method==='PUT'||r.method==='POST');p.cerrarConsulta();f.detectChanges();expect(f.nativeElement.querySelector('[role="dialog"]')).toBeNull();http.verify();
  });
+ it('sale sin guardar y vuelve a Buscar motos sin modificar el registro',()=>{
+  const {f,p,http}=preparar();p.registroId=7;p.ventaConfirmada=true;
+  p.form.telefono='111222333';p.agregarArchivos([new File(['foto'],'pago.png',{type:'image/png'})]);f.detectChanges();
+  const salir=[...f.nativeElement.querySelectorAll('button')].find((b:any)=>b.textContent.trim()==='Salir sin guardar') as HTMLButtonElement;
+  expect(salir.type).toBe('button');salir.click();f.detectChanges();
+  expect(p.registroId).toBeNull();expect(p.moto()).toBeNull();expect(p.adjuntos()).toEqual([]);
+  expect(f.nativeElement.textContent).toContain('Selecciona una motocicleta para registrar la venta');
+  expect(f.nativeElement.querySelector('#formulario-venta')).toBeNull();
+  http.expectNone(r=>r.method==='PUT'||r.method==='POST'||r.method==='DELETE');http.verify();
+ });
 });

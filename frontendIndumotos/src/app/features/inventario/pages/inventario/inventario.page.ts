@@ -92,7 +92,9 @@ export class InventarioPage implements OnInit, OnDestroy {
           next: g => this.guiaFiltro.set({ id: g.id, numeroGuia: g.numeroGuia }), error: () => {}
         });
       }
-      if (this.vista() === 'motos' && this.modoInventario() && (!this.inicializado || cambioGuia)) this.cargar(0);
+      if (this.vista() === 'motos' && (!this.inicializado || cambioGuia)) {
+        if(this.modoInventario())this.cargar(0);else this.buscarDisponibilidad(0);
+      }
       this.inicializado = true;
     });
   }
@@ -189,7 +191,7 @@ export class InventarioPage implements OnInit, OnDestroy {
     this.ubicacionId = 0; this.aviso.set('');
     this.aplicados = { ...this.filtros, ubicacionId: 0 };
     if (this.guiaFiltro()) { this.quitarGuia(); return; }
-    if (this.modoInventario()) this.cargar(0); else this.page.set(null);
+    if (this.modoInventario()) this.cargar(0); else this.buscarDisponibilidad(0);
   }
 
   private quitarGuia(): void {
@@ -251,7 +253,7 @@ export class InventarioPage implements OnInit, OnDestroy {
   private buscarDisponibilidad(pagina: number): void {
     const chasis = this.filtros.chasis.trim();
     this.cancelarConsulta();
-    if (chasis.length < 4) { this.page.set(null); return; }
+    if (chasis && chasis.length < 4) { this.page.set(null); return; }
     const consulta = this.consulta;
     this.error.set(''); this.loading.set(true);
     this.consultaEnCurso = this.api.disponibilidad(chasis, pagina).subscribe({

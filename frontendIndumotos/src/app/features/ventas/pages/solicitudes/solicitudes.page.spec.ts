@@ -58,4 +58,16 @@ describe('Solicitudes propias de Comercial',()=>{
  p.motivo='Moto reservada';p.confirmar();const req=http.expectOne('/api/v1/comercial/solicitudes/5/atencion');
  expect(req.request.body).toEqual({accion:'RECHAZAR',motivo:'Moto reservada'});
  });
+ it('conserva datos e historial sin accesos operativos en solicitudes cerradas',()=>{
+ TestBed.configureTestingModule({imports:[SolicitudesVentaPage],providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([])]});
+ TestBed.inject(AuthService).access.set({usuarioId:9,nombreUsuario:'cristian',rolCodigo:'FACTURACION',permisos:[{codigo:'VENTA_ATENDER',permitido:true},{codigo:'VENTAS_REGISTRAR',permitido:true}]});
+ const f=TestBed.createComponent(SolicitudesVentaPage),p=f.componentInstance,http=TestBed.inject(HttpTestingController);
+ http.expectOne(r=>r.url==='/api/v1/comercial/solicitudes').flush({items:[],pagina:0,totalElementos:0});
+ for(const estado of ['CANCELADA','RECHAZADA','VENDIDA','CANCELACION_SOLICITADA']){
+  p.detalle.set({id:2,estado,solicitante:'sixto',moto:{marca:'DAVEST',modelo:'SNAKE',color:'ROJO',chasis:'CHASIS-REAL'}} as any);f.detectChanges();
+  expect(f.nativeElement.textContent).toContain('CHASIS-REAL');expect(f.nativeElement.textContent).toContain('Historial de la solicitud');
+  expect(f.nativeElement.textContent).not.toContain('Verificar esta moto');expect(f.nativeElement.textContent).not.toContain('Registrar venta');
+ }
+ expect(p.puedeVerificarMoto({estado:'EN_ATENCION'} as any)).toBe(true);http.match(r=>r.url.endsWith('/imagen')).forEach(r=>r.flush(null,{status:204,statusText:'No Content'}));http.verify();
+ });
 });

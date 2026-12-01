@@ -34,12 +34,12 @@
         <div class="im-panel-icon"><svg lucideBike [size]="20"></svg></div>
         <div>
           <h2>Motocicletas</h2>
-          <p>{{ modoInventario() ? 'Las más recientes primero. Abre una para ver su ficha completa, su guía y su historial.' : 'Busca por chasis para ver la ubicación y si la moto se puede ofrecer.' }}</p>
+          <p>{{ modoInventario() ? 'Las más recientes primero. Abre una para ver su ficha completa, su guía y su historial.' : 'Todas las motos registradas. Consulta su ubicación y estado o busca una por su chasis.' }}</p>
         </div>
       </div>
 
       <app-filter-bar
-        [searchPlaceholder]="modoInventario() ? 'Chasis completo o sus últimos 4 dígitos' : 'Escribe al menos 4 caracteres del chasis'"
+        [searchPlaceholder]="modoInventario() ? 'Chasis completo o sus últimos 4 dígitos' : 'Buscar por chasis (opcional)'"
         searchLabel="Buscar por chasis" [search]="filtros.chasis" (searchChange)="buscarChasis($event)"
         [hasPanel]="modoInventario()" [hint]="aviso()" [busy]="loading()"
         [chips]="chips()" (chipRemoved)="quitarFiltro($event)" (cleared)="limpiar()"
@@ -103,7 +103,7 @@
       } @else if (loading()) {
         <div class="im-skeleton-list" role="status" aria-label="Cargando motocicletas">@for (i of [1, 2, 3, 4, 5]; track i) { <div class="im-skeleton-row"></div> }</div>
       } @else if (!modoInventario()) {
-        <div class="im-empty"><svg lucideScanSearch [size]="28"></svg><strong>Busca una moto por su chasis</strong><span>Escribe al menos cuatro caracteres para ver su ubicación y si se puede ofrecer.</span></div>
+        <div class="im-empty"><svg lucideScanSearch [size]="28"></svg><strong>No hay motocicletas para mostrar</strong><span>Las motocicletas registradas aparecerán aquí.</span></div>
       }
     </section>
   }

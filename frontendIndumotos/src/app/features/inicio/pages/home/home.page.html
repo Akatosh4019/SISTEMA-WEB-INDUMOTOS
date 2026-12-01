@@ -1,7 +1,7 @@
 <section class="hero">
   <div class="hero-text">
-    <span class="eyebrow">Panel principal · <span class="date">{{ hoy }}</span></span>
-    <h1>{{ saludo }}, <span class="accent">{{ roleName() }}</span></h1>
+    <span class="eyebrow">Panel principal · <span class="date">{{ hoy() }}</span></span>
+    <h1>{{ saludo() }}<span class="accent">{{ nombrePersona() ? ", " + nombrePersona() : "" }}</span></h1>
     <p class="lead">{{ orientacion() }}</p>
   </div>
   <div class="hero-badge" aria-hidden="true">
@@ -16,7 +16,7 @@
 </div>
 
 @if (actions().length) {
-  <div class="grid" aria-label="Accesos a módulos">
+  <div class="grid" [class.comercial-grid]="inicioOperativo()" [class.tres-columnas]="tresColumnas()" aria-label="Accesos a módulos">
     @for (action of actions(); track action.title) {
       <a class="action-card" [routerLink]="action.route" [queryParams]="action.queryParams">
         <span class="card-icon"><svg [lucideIcon]="action.icon" [size]="22" [strokeWidth]="1.9"></svg></span>

@@ -139,6 +139,7 @@ export class ShellPage {
   cerrarPerfil(): void { this.profileOpen.set(false); }
 
   private visible(item: NavItem): boolean {
+    if (item.route === '/app/inventario' && this.auth.access()?.rolCodigo === 'COMERCIAL') return false;
     return item.permissions.length === 0 || item.permissions.some(p => this.auth.can(p));
   }
 

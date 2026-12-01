@@ -40,3 +40,7 @@
   .situation-tiles { grid-template-columns: 1fr; }
   .situation-tile { padding: 14px; }
 }
+
+.selector-contexto{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--im-navy-50);border:1px solid var(--im-border);border-left:4px solid var(--im-yellow);border-radius:13px;padding:18px 20px;margin:18px 0}.selector-contexto strong{font-size:15px;color:var(--im-navy-700)}.selector-contexto p{font-size:12px;line-height:1.5;margin:7px 0 0;color:var(--im-muted)}.selector-contexto button{flex-shrink:0}.elegir-unidad{width:100%}.motivo-seleccion{display:block;font-size:11px;line-height:1.5;color:var(--im-muted);flex-basis:100%}@media(max-width:600px){.selector-contexto{align-items:stretch;flex-direction:column}}
+
+.paginacion-motos{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:24px}.paginas-botones{display:flex;gap:6px;flex-wrap:wrap}.paginas-botones button{min-width:42px;height:42px;padding:8px 13px;border:1px solid var(--im-border);border-radius:9px}.paginas-botones .pagina-activa{background:var(--im-primary,#2b6092);color:#fff;border-color:var(--im-primary,#2b6092)}@media(max-width:600px){.paginacion-motos{flex-direction:column;align-items:flex-start}.paginas-botones{gap:4px}.paginas-botones button{min-width:34px;padding:7px 10px}}

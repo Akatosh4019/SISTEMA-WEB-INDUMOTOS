@@ -12,6 +12,8 @@ export class EnsamblajeApi {
   crear(datos: { motocicletaId: number; mecanico: string; observacion: string; reposicionId: number | null }) {
     return this.http.post<Pedido>(this.base, datos);
   }
+  editar(id:number,cambio:{motocicletaId?:number;mecanico:string;observacion:string;motivo:string;estadoEsperado:string;actualizadoEn:string}){return this.http.put<Pedido>(`${this.base}/${id}`,cambio);}
+  anular(id:number,cambio:{motivo:string;estadoEsperado:string;actualizadoEn:string}){return this.http.post<Pedido>(`${this.base}/${id}/anular`,cambio);}
   ver(id: number) { return this.http.post<Pedido>(`${this.base}/${id}/vista`, {}); }
   historial(id: number) { return this.http.get<EventoArmado[]>(`${this.base}/${id}/historial`); }
   avanzar(id: number, cambio: { estado: string; estadoEsperado: string; actualizadoEn: string; confirmarTerminada: boolean; motivo: string }) {
