@@ -40,3 +40,5 @@
   .situation-tiles { grid-template-columns: 1fr; }
   .situation-tile { padding: 14px; }
 }
+
+.paginacion-motos{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:24px}.paginas-botones{display:flex;gap:6px;flex-wrap:wrap}.paginas-botones button{min-width:42px;height:42px;padding:8px 13px;border:1px solid var(--im-border);border-radius:9px}.paginas-botones .pagina-activa{background:var(--im-primary,#2b6092);color:#fff;border-color:var(--im-primary,#2b6092)}@media(max-width:600px){.paginacion-motos{flex-direction:column;align-items:flex-start}.paginas-botones{gap:4px}.paginas-botones button{min-width:34px;padding:7px 10px}}

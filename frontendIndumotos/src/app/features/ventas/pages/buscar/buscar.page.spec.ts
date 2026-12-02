@@ -9,13 +9,13 @@ function preparar(){TestBed.configureTestingModule({imports:[BuscarMotosPage],pr
  TestBed.inject(AuthService).access.set({usuarioId:1,nombreUsuario:'sixto',rolCodigo:'COMERCIAL',permisos:[{codigo:'VENTA_SOLICITAR',permitido:true}]});
  const f=TestBed.createComponent(BuscarMotosPage);const http=TestBed.inject(HttpTestingController);f.detectChanges();http.expectOne('/api/v1/comercial/ubicaciones').flush([{id:1,nombre:'Almacén Puruchuco'}]);http.expectOne(r=>r.url==='/api/v1/comercial/motos').flush({items:[],pagina:0,totalElementos:0});http.expectOne('/api/v1/comercial/opciones').flush([{marca:'RONCO',modelo:'CITY',color:'GRIS'},{marca:'ARMOT',modelo:'MORA 300',color:'NEGRO VERDE'}]);return {f,http,p:f.componentInstance};}
 describe('Buscador comercial',()=>{
- it('filtra los modelos al escribir y consulta solamente al pulsar Buscar',async()=>{const {f,http,p}=preparar();await f.whenStable();
+ it('filtra los modelos al escribir y consulta al seleccionar',async()=>{const {f,http,p}=preparar();await f.whenStable();
  const campo=f.nativeElement.querySelectorAll('app-opcion-buscable')[1];const input:HTMLInputElement=campo.querySelector('input');
  input.dispatchEvent(new FocusEvent('focus'));f.detectChanges();expect(campo.querySelectorAll('[role=option]')).toHaveLength(2);
  input.value='mora';input.dispatchEvent(new Event('input'));f.detectChanges();expect(campo.querySelectorAll('[role=option]')).toHaveLength(1);
  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));f.detectChanges();await f.whenStable();
- expect(p.filtros.modelo).toBe('MORA 300');http.expectNone(r=>r.url.endsWith('/motos'));
- p.buscar();http.expectOne(r=>r.url==='/api/v1/comercial/motos'&&r.params.get('modelo')==='MORA 300').flush({items:[],pagina:0,totalElementos:0});
+ expect(p.filtros.modelo).toBe('MORA 300');
+ http.expectOne(r=>r.url==='/api/v1/comercial/motos'&&r.params.get('modelo')==='MORA 300').flush({items:[],pagina:0,totalElementos:0});
  f.detectChanges();expect(f.nativeElement.textContent).toContain('No hay coincidencias');http.match(r=>r.url.endsWith('/imagen')).forEach(r=>r.flush(null,{status:404,statusText:'Not Found'}));http.verify();});
  it('oculta filtros al inicio y envía ubicación al buscar',()=>{const {f,http,p}=preparar();
  expect(p.filtrosAbiertos()).toBe(false);expect(f.nativeElement.querySelector('#filtros-motos').hidden).toBe(true);
@@ -24,6 +24,7 @@ describe('Buscador comercial',()=>{
  it('ofrece solamente las combinaciones registradas de la marca elegida',()=>{const {p,http}=preparar();
  expect(p.marcas()).toEqual(['RONCO','ARMOT']);expect(p.modelos()).not.toContain('AGGRESSOR 200X');
  p.filtros.modelo='CITY';p.filtros.color='GRIS';p.cambiarMarca('ARMOT');expect(p.filtros.modelo).toBe('');expect(p.filtros.color).toBe('');expect(p.modelos()).toEqual(['MORA 300']);expect(p.colores()).toEqual(['NEGRO VERDE']);
+ http.expectOne(r=>r.url.endsWith('/motos')&&r.params.get('marca')==='ARMOT').flush({items:[],pagina:0,totalElementos:0});
  p.filtros.marca='RONCO';expect(p.modelos()).toEqual(['CITY']);expect(p.colores()).toEqual(['GRIS']);http.match(r=>r.url.endsWith('/imagen')).forEach(r=>r.flush(null,{status:404,statusText:'Not Found'}));http.verify();});
  it('consulta por chasis sin exigir marca, modelo ni color',()=>{const {f,http,p}=preparar();p.filtros.chasis='1234';p.buscar();
  http.expectOne(r=>r.url==='/api/v1/comercial/motos'&&r.params.get('chasis')==='1234'&&r.params.get('marca')==='').flush({items:[moto,{...moto,id:2,chasis:'OTRO1234',puedeSolicitar:false,disponibilidad:'VENDIDA'}],pagina:0,totalElementos:2});f.detectChanges();
@@ -63,16 +64,29 @@ describe('Buscador comercial',()=>{
   p.buscar();http.expectOne(r=>r.url==='/api/v1/comercial/motos').flush({error:'Error al consultar inventario'},{status:500,statusText:'Internal Server Error'});expect(p.error()).toContain('No se pudo completar la operación');http.verify();
  });
 
- it.each(['COMERCIAL','FACTURACION','ALMACEN','INVENTARIOS','ADMIN'])('reúne las 25 motos al entrar como %s sin pulsar Buscar ni cambiar de página',(rol)=>{
+ it.each(['COMERCIAL','FACTURACION','ALMACEN','INVENTARIOS','ADMIN'])('pagina las 25 motos al entrar como %s',(rol)=>{
   TestBed.configureTestingModule({imports:[BuscarMotosPage],providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([])]});
   TestBed.inject(AuthService).access.set({usuarioId:3,nombreUsuario:'cristian',rolCodigo:rol,permisos:[]});
   const f=TestBed.createComponent(BuscarMotosPage),http=TestBed.inject(HttpTestingController),p=f.componentInstance;
   http.expectOne('/api/v1/comercial/ubicaciones').flush([]);http.expectOne('/api/v1/comercial/opciones').flush([]);
   const motos=Array.from({length:25},(_,i)=>({...moto,id:i+29,chasis:'REAL'+i}));
   http.expectOne(r=>r.url==='/api/v1/comercial/motos'&&r.params.get('pagina')==='0').flush({items:motos.slice(0,10),pagina:0,totalElementos:25});
-  http.expectOne(r=>r.url==='/api/v1/comercial/motos'&&r.params.get('pagina')==='1').flush({items:motos.slice(10,20),pagina:1,totalElementos:25});
+  expect(p.resultado()?.items).toHaveLength(10);
+  expect(p.totalPaginas()).toBe(3);
+  p.irPagina(2);
   http.expectOne(r=>r.url==='/api/v1/comercial/motos'&&r.params.get('pagina')==='2').flush({items:motos.slice(20),pagina:2,totalElementos:25});
-  expect(p.resultado()?.items).toHaveLength(25);expect(p.busy()).toBe(false);expect(p.inventarioCompleto()).toBe(true);http.verify();
+  expect(p.resultado()?.items).toHaveLength(5);expect(p.resultado()?.pagina).toBe(2);expect(p.busy()).toBe(false);http.verify();
+ });
+
+ it('utiliza la ilustración del modelo y color cuando la API no devuelve foto',()=>{
+  const {p,f,http}=preparar();
+  p.abrir({...moto,modelo:'TR 150RX',color:'Rojo'});
+  f.detectChanges();
+  http.expectOne('/api/v1/comercial/motos/1/imagen').flush(null,{status:204,statusText:'No Content'});
+  f.detectChanges();
+  expect(f.nativeElement.querySelector('.detail-photo img').getAttribute('src'))
+   .toBe('/motos-referenciales/tr150rx-rojo.png');
+  http.verify();
  });
 
 });

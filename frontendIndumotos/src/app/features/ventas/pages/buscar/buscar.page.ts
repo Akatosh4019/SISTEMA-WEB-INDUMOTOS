@@ -1,4 +1,4 @@
-import { forkJoin, map, of, switchMap } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { FotoMotoComponent } from '../../components/foto-moto/foto-moto.component';
 import { OpcionBuscableComponent } from '../../../../shared/components/opcion-buscable/opcion-buscable.component';
 import { FocusDialogDirective } from '../../../../shared/directives/focus-dialog.directive';
@@ -17,7 +17,7 @@ export class BuscarMotosPage {
  readonly seleccion=signal<MotoComercial|null>(null);readonly solicitando=signal(false);readonly busy=signal(false);readonly enviando=signal(false);
  readonly orientacion=signal('');readonly error=signal('');readonly errorDetalle=signal('');readonly aviso=signal('');readonly actualizado=signal<Date|null>(null);
  readonly nombre=nombreEstado;readonly texto=datosMoto;
- private version=0;private readonly route=inject(ActivatedRoute);solicitudOrigen:number|null=null;
+ private consulta?:Subscription;private version=0;private readonly route=inject(ActivatedRoute);solicitudOrigen:number|null=null;
  readonly filtrosAbiertos=signal(false);readonly ubicaciones=signal<{id:number;nombre:string}[]>([]);
  filtros: {marca:string;modelo:string;color:string;chasis:string;ubicacionId?:string}={marca:'',modelo:'',color:'',chasis:'',ubicacionId:''};requiereArmado=false;observacion='';
  constructor(){this.api.ubicaciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.ubicaciones.set(v),error:e=>this.error.set(apiError(e))});this.api.opciones().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>this.opciones.set(v),error:e=>this.error.set(apiError(e))});
@@ -35,26 +35,37 @@ export class BuscarMotosPage {
  }
  muestraBloqueo(m:MotoComercial){return !['DISPONIBLE','VENDIDA'].includes(m.disponibilidad)&&!!m.motivo&&m.motivo!=='Sin bloqueo registrado';}
 
- inventarioCompleto(){return !Object.values(this.filtros).some(v=>v.trim());}
- cambiarMarca(valor:string){if(valor===this.filtros.marca)return;this.filtros.marca=valor;this.filtros.modelo='';this.filtros.color='';this.cambio();}
- cambiarModelo(valor:string){if(valor===this.filtros.modelo)return;this.filtros.modelo=valor;this.filtros.color='';this.cambio();}
+ cambiarMarca(valor:string){if(valor===this.filtros.marca)return;this.filtros.marca=valor;this.filtros.modelo='';this.filtros.color='';this.filtrarAutomaticamente();}
+ cambiarModelo(valor:string){if(valor===this.filtros.modelo)return;this.filtros.modelo=valor;this.filtros.color='';this.filtrarAutomaticamente();}
+ cambiarColor(valor:string){if(valor===this.filtros.color)return;this.filtros.color=valor;this.filtrarAutomaticamente();}
+ cambiarUbicacion(valor:string){if(valor===this.filtros.ubicacionId)return;this.filtros.ubicacionId=valor;this.filtrarAutomaticamente();}
+ private filtrarAutomaticamente(){
+  this.cambio();
+  const chasis=this.filtros.chasis.trim();
+  if(!chasis||chasis.length>=4)this.buscar();
+ }
  marcas(){return [...new Set(this.opciones().map(o=>o.marca))];}
  modelos(){return [...new Set(this.opciones().filter(o=>!this.filtros.marca || o.marca===this.filtros.marca).map(o=>o.modelo))];}
  colores(){return [...new Set(this.opciones().filter(o=>(!this.filtros.marca||o.marca===this.filtros.marca)&&(!this.filtros.modelo||o.modelo===this.filtros.modelo)).map(o=>o.color))];}
- cambio(){this.version++;this.resultado.set(null);this.error.set('');this.orientacion.set('');this.aviso.set('');}
+ cambio(){this.consulta?.unsubscribe();this.busy.set(false);this.version++;this.resultado.set(null);this.error.set('');this.orientacion.set('');this.aviso.set('');}
  buscar(pagina=0){if(this.busy())return;this.error.set('');this.orientacion.set('');
  if(this.filtros.chasis.trim() && this.filtros.chasis.trim().length<4){this.error.set('Escribe el chasis completo o sus últimos cuatro caracteres.');return;}
  this.busy.set(true);const version=++this.version;const filtros=Object.fromEntries(Object.entries(this.filtros).map(([k,v])=>[k,v.trim()])) as typeof this.filtros;
- this.api.buscar(filtros,pagina).pipe(switchMap(primera=>{
-  if(Object.values(filtros).some(v=>v.trim())||primera.totalElementos<=primera.items.length)return of(primera);
-  const paginas=Math.ceil(primera.totalElementos/10);
-  return forkJoin(Array.from({length:paginas-1},(_,i)=>this.api.buscar(filtros,i+1))).pipe(map(resto=>({...primera,pagina:0,items:[...primera.items,...resto.flatMap(p=>p.items)]})));
- }),takeUntilDestroyed(this.destroy)).subscribe({next:v=>{if(version!==this.version){this.busy.set(false);return;}this.resultado.set(v);this.actualizado.set(new Date());this.busy.set(false);},error:e=>{this.resultado.set(null);
+ this.consulta=this.api.buscar(filtros,pagina).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:v=>{if(version!==this.version){this.busy.set(false);return;}this.resultado.set(v);this.actualizado.set(new Date());this.busy.set(false);},error:e=>{this.resultado.set(null);
  const mensaje=apiError(e);
  if(e.status===400&&!Object.values(filtros).some(v=>v.trim())&&mensaje==='Selecciona un filtro o escribe el chasis para buscar.'){
   this.orientacion.set('Puedes buscar por chasis o utilizar los filtros para encontrar una moto.');
  }else this.error.set(mensaje);
  this.busy.set(false);}});}
+ totalPaginas(){return Math.max(1,Math.ceil((this.resultado()?.totalElementos??0)/10));}
+ paginasVisibles(){
+  const actual=this.resultado()?.pagina??0,total=this.totalPaginas();
+  const inicio=Math.max(0,Math.min(actual-2,total-5));
+  return Array.from({length:Math.min(5,total)},(_,i)=>inicio+i);
+ }
+ irPagina(pagina:number){
+  if(Number.isInteger(pagina)&&pagina>=0&&pagina<this.totalPaginas()&&pagina!==this.resultado()?.pagina)this.buscar(pagina);
+ }
  limpiar(){this.filtros={marca:'',modelo:'',color:'',chasis:'',ubicacionId:''};this.cambio();this.buscar();}
  abrir(m:MotoComercial,solicitar=false){this.seleccion.set(m);this.solicitando.set(solicitar);this.errorDetalle.set('');this.requiereArmado=false;this.observacion='';}
  @HostListener('document:keydown.escape') cerrar(){if(!this.enviando())this.seleccion.set(null);}
