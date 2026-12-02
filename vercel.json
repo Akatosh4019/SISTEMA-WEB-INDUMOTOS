@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "cd frontendIndumotos && npm ci",
+  "buildCommand": "cd frontendIndumotos && npm run build",
+  "outputDirectory": "frontendIndumotos/dist/frontendIndumotos/browser",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://indumotos-api.onrender.com/api/:path*"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/app/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/cambiar-clave",
+      "destination": "/index.html"
+    }
+  ]
+}
