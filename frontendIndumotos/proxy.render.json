@@ -1,0 +1,8 @@
+{
+  "/api/**": {
+    "target": "https://indumotos-api.onrender.com",
+    "secure": true,
+    "changeOrigin": true,
+    "logLevel": "warn"
+  }
+}

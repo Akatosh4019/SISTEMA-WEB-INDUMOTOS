@@ -1,0 +1,4 @@
+services:
+  gateway:
+    environment:
+      INDUMOTOS_API_URL: https://indumotos-api.onrender.com
